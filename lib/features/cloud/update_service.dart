@@ -19,9 +19,10 @@ import 'update_launcher_stub.dart'
 class AppVersion {
   const AppVersion._();
 
-  /// معادل `version: 1.1.0+2` در pubspec.yaml
-  static const String current = '1.1.0';
-  static const int build = 2;
+  /// معادل `version: 1.1.1+3` در pubspec.yaml؛ در انتشار وب شمارهٔ اجرا
+  /// با --dart-define=BUILD_NUMBER تزریق می‌شود تا کش قدیمی تشخیص داده شود.
+  static const String current = '1.1.1';
+  static const int build = int.fromEnvironment('BUILD_NUMBER', defaultValue: 3);
 
   static String get displayFa =>
       'نسخه ${FaNum.convert(current)} (ساخت ${FaNum.ofInt(build)})';
@@ -142,6 +143,36 @@ class UpdateService extends ChangeNotifier {
       await _store.load();
       UpdateInfo? info;
 
+      // ۰) وب: version.json خود سایت با دورزدن کش؛ اگر بیلد تازه منتشر
+      // شده باشد، کاربر به بارگذاری مجدد هدایت می‌شود.
+      if (kIsWeb) {
+        try {
+          final uri = Uri.base.resolve(
+            'version.json?ts=${DateTime.now().millisecondsSinceEpoch}',
+          );
+          final res = await http
+              .get(uri, headers: const {'Cache-Control': 'no-cache'})
+              .timeout(const Duration(seconds: 8));
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+            if (decoded is Map) {
+              final remoteBuild =
+                  int.tryParse('${decoded['build_number']}') ?? 0;
+              if (remoteBuild > AppVersion.build) {
+                info = UpdateInfo(
+                  version: decoded['version']?.toString() ?? AppVersion.current,
+                  build: remoteBuild,
+                  changelogFa: 'نسخه تازه منتشر شده است.',
+                  downloadUrl: '',
+                );
+              }
+            }
+          }
+        } catch (_) {
+          // بررسی وب اختیاری است؛ منابع دیگر ادامه می‌دهند.
+        }
+      }
+
       // ۱) Supabase
       if (_store.hasConfig) {
         await _store.initializeIfConfigured();
@@ -246,7 +277,7 @@ class UpdateService extends ChangeNotifier {
       if (info.downloadUrl.isNotEmpty) {
         await launcher.openExternalUrl(info.downloadUrl);
       } else {
-        launcher.reloadPage();
+        launcher.reloadPage(info.build.toString());
       }
       return;
     }

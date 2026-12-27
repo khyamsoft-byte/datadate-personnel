@@ -6,4 +6,4 @@
 Future<bool> openExternalUrl(String url) async => false;
 
 /// بارگذاری مجدد صفحه (فقط وب).
-void reloadPage() {}
+void reloadPage([String? version]) {}
