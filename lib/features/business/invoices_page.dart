@@ -482,38 +482,40 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'چاپ',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => printInvoicePdf(
-                    inv,
-                    provider.profile,
-                    settings: provider.appSettings,
-                    customerBalance: provider.customerBalanceForInvoice(inv),
-                    itemBarcodes: provider.itemBarcodesFor(inv),
+                if (inv.effectiveStatus != InvoiceStatus.draft)
+                  IconButton(
+                    tooltip: 'چاپ',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => printInvoicePdf(
+                      inv,
+                      provider.profile,
+                      settings: provider.appSettings,
+                      customerBalance: provider.customerBalanceForInvoice(inv),
+                      itemBarcodes: provider.itemBarcodesFor(inv),
+                    ),
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedPrinter,
+                      color: pal.textSecondary,
+                      size: 19,
+                    ),
                   ),
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedPrinter,
-                    color: pal.textSecondary,
-                    size: 19,
+                if (inv.effectiveStatus != InvoiceStatus.draft)
+                  IconButton(
+                    tooltip: 'اشتراک‌گذاری PDF',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => shareInvoicePdf(
+                      inv,
+                      provider.profile,
+                      settings: provider.appSettings,
+                      customerBalance: provider.customerBalanceForInvoice(inv),
+                      itemBarcodes: provider.itemBarcodesFor(inv),
+                    ),
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedShare08,
+                      color: pal.textSecondary,
+                      size: 19,
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'اشتراک‌گذاری PDF',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => shareInvoicePdf(
-                    inv,
-                    provider.profile,
-                    settings: provider.appSettings,
-                    customerBalance: provider.customerBalanceForInvoice(inv),
-                    itemBarcodes: provider.itemBarcodesFor(inv),
-                  ),
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedShare08,
-                    color: pal.textSecondary,
-                    size: 19,
-                  ),
-                ),
                 PopupMenuButton<String>(
                   icon: HugeIcon(
                     icon: HugeIcons.strokeRoundedMoreVertical,

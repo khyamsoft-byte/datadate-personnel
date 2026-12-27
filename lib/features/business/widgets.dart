@@ -497,6 +497,10 @@ class BizTextField extends StatelessWidget {
     this.suffix,
     this.suffixIcon,
     this.obscure = false,
+    this.focusNode,
+    this.textInputAction,
+    this.onSubmitted,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -508,6 +512,10 @@ class BizTextField extends StatelessWidget {
   final String? suffix;
   final Widget? suffixIcon;
   final bool obscure;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -528,6 +536,10 @@ class BizTextField extends StatelessWidget {
           ),
           TextField(
             controller: controller,
+            focusNode: focusNode,
+            autofocus: autofocus,
+            textInputAction: textInputAction,
+            onSubmitted: onSubmitted,
             keyboardType: keyboardType,
             maxLines: maxLines,
             obscureText: obscure,

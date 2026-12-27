@@ -1,0 +1,189 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:datetime/app/theme/app_palette.dart';
+import 'package:datetime/data/local/app_database.dart';
+import 'package:datetime/features/business/business_models.dart';
+import 'package:datetime/features/business/business_provider.dart';
+import 'package:datetime/features/business/invoice_form_page.dart';
+import 'package:datetime/features/business/invoices_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _fonts(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final entry in {
+      'Vazirmatn': [
+        'assets/fonts/Vazirmatn-Regular.ttf',
+        'assets/fonts/Vazirmatn-Medium.ttf',
+        'assets/fonts/Vazirmatn-SemiBold.ttf',
+        'assets/fonts/Vazirmatn-Bold.ttf',
+      ],
+      'Lalezar': ['assets/fonts/Lalezar-Regular.ttf'],
+    }.entries) {
+      final loader = FontLoader(entry.key);
+      for (final path in entry.value) {
+        final bytes = await File(path).readAsBytes();
+        loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+      }
+      await loader.load();
+    }
+    await rootBundle.load('assets/icons3d/invoice.png');
+  });
+}
+
+Future<void> _capture(WidgetTester tester, GlobalKey key, String path) async {
+  await tester.pump(const Duration(milliseconds: 700));
+  final boundary =
+      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await File(path).writeAsBytes(bytes!.buffer.asUint8List());
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('فلو سریع فاکتور و اسنک‌بار صدور', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _fonts(tester);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final provider = BusinessSuiteProvider();
+    await provider.addCustomer(BizCustomer(id: 'c1', name: 'علی رضایی'));
+    final key = GlobalKey();
+    final router = GoRouter(
+      initialLocation: '/invoices/new',
+      routes: [
+        GoRoute(path: '/invoices', builder: (_, _) => const InvoicesPage()),
+        GoRoute(
+          path: '/invoices/new',
+          builder: (_, _) => const InvoiceFormPage(initialCustomerId: 'c1'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: provider),
+          ChangeNotifierProvider(create: (_) => AppDatabase()),
+        ],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            fontFamily: 'Vazirmatn',
+            scaffoldBackgroundColor: const Color(0xFFF4F4F1),
+            extensions: const [AppPalette.pastelPink],
+          ),
+          routerConfig: router,
+          builder: (_, child) => RepaintBoundary(
+            key: key,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: child!,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // چاپ/اشتراک قبل از صدور نیست.
+    expect(find.byTooltip('چاپ PDF'), findsNothing);
+    expect(find.byTooltip('اشتراک‌گذاری PDF'), findsNothing);
+    // یک ردیف خالی آماده است؛ دکمه افزودن ردیف بعدی را با انیمیشن می‌آورد.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('invoice-add-next-item')),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('نام کالا/خدمت *'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('invoice-add-next-item')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('نام کالا/خدمت *'), findsNWidgets(2));
+
+    // پر کردن ردیف اول و صدور.
+    final nameFields = find.byType(TextField);
+    final focused = find.byWidgetPredicate(
+      (w) => w is EditableText && w.focusNode.hasFocus,
+    );
+    await tester.enterText(focused, 'کوتاهی مو');
+    expect(nameFields, findsWidgets);
+    await tester.tap(find.text('صدور فاکتور'));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.byKey(const ValueKey('invoice-issued-snack')), findsOneWidget);
+    await _capture(tester, key, 'ui-preview/36-invoice-issued-snack.png');
+
+    // سوایپ اسنک‌بار: می‌مانیم در لیست فاکتورها، پیش‌نمایش باز نمی‌شود.
+    await tester.fling(
+      find.byKey(const ValueKey('invoice-issued-snack')),
+      const Offset(-400, 0),
+      1200,
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.byKey(const ValueKey('invoice-issued-snack')), findsNothing);
+    expect(find.text('چاپ'), findsNothing);
+  });
+
+  testWidgets('پیش‌نمایش و قابل پرداخت آخر فرم', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _fonts(tester);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final provider = BusinessSuiteProvider();
+    await provider.addCustomer(BizCustomer(id: 'c1', name: 'علی رضایی'));
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: provider),
+          ChangeNotifierProvider(create: (_) => AppDatabase()),
+        ],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            fontFamily: 'Vazirmatn',
+            scaffoldBackgroundColor: const Color(0xFFF4F4F1),
+            extensions: const [AppPalette.pastelPink],
+          ),
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) =>
+                    const InvoiceFormPage(initialCustomerId: 'c1'),
+              ),
+            ],
+          ),
+          builder: (_, child) => RepaintBoundary(
+            key: key,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: child!,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.scrollUntilVisible(
+      find.text('قابل پرداخت'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('پیش‌نمایش زنده سربرگ'), findsOneWidget);
+    expect(find.text('قابل پرداخت'), findsOneWidget);
+    await _capture(tester, key, 'ui-preview/37-invoice-form-end.png');
+  });
+}
