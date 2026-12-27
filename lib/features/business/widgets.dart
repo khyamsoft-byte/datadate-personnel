@@ -10,6 +10,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/responsive/app_shell.dart';
+import '../../core/widgets/app_top_bar.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 
@@ -359,65 +360,57 @@ class BizScaffold extends StatelessWidget {
       backgroundColor: Colors.transparent,
       floatingActionButton: floatingActionButton,
       floatingActionButtonLocation: floatingActionButtonLocation,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            // ترتیب ثابت اپ‌بار در RTL: منو، عنوان، آیکون‌ها گوشهٔ چپ.
-            // با اسکرول رو به پایین اپ‌بار بالا می‌رود و غیب می‌شود.
-            AnimatedSize(
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: hideAppBar
-                  ? const SizedBox(width: double.infinity, height: 0)
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Row(
-                        children: [
-                          if (ShellMenuScope.maybeOf(context)?.isMobile ??
-                              false) ...[
-                            Material(
-                              color: BizColors.black,
-                              shape: const CircleBorder(),
-                              child: IconButton(
-                                tooltip: 'منو',
-                                onPressed: () => ShellMenuScope.maybeOf(
+      body: Column(
+        children: [
+          // ترتیب ثابت اپ‌بار در RTL: منو، عنوان، آیکون‌ها گوشهٔ چپ.
+          // با اسکرول رو به پایین اپ‌بار بالا می‌رود و غیب می‌شود.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: hideAppBar
+                ? const SizedBox(width: double.infinity, height: 0)
+                : AppBarGlassSurface(
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        child: Row(
+                          children: [
+                            if (ShellMenuScope.maybeOf(context)?.isMobile ??
+                                false) ...[
+                              AppBarMenuButton(
+                                onTap: () => ShellMenuScope.maybeOf(
                                   context,
                                 )?.openDrawer(),
-                                icon: const HugeIcon(
-                                  icon: HugeIcons.strokeRoundedMenu01,
-                                  color: BizColors.lime,
+                              ),
+                              const SizedBox(width: 12),
+                            ],
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: lalezar(22, pal.textPrimary),
+                              ),
+                            ),
+                            ...actions,
+                            if (showBackButton && context.canPop())
+                              IconButton(
+                                tooltip: 'بازگشت',
+                                onPressed: () => context.pop(),
+                                icon: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedArrowRight01,
+                                  color: pal.textPrimary,
                                   size: 22,
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
                           ],
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: lalezar(22, pal.textPrimary),
-                            ),
-                          ),
-                          ...actions,
-                          if (showBackButton && context.canPop())
-                            IconButton(
-                              tooltip: 'بازگشت',
-                              onPressed: () => context.pop(),
-                              icon: HugeIcon(
-                                icon: HugeIcons.strokeRoundedArrowRight01,
-                                color: pal.textPrimary,
-                                size: 22,
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
-            ),
-            Expanded(child: body),
-          ],
-        ),
+                  ),
+          ),
+          Expanded(child: body),
+        ],
       ),
     );
   }

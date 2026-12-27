@@ -7,6 +7,111 @@ import '../responsive/app_shell.dart';
 import 'app_buttons.dart';
 import 'badges.dart';
 
+/// سطح اپ‌بار: لبه‌های بالا صاف و چسبیده به بالای صفحه، گوشه‌های پایین
+/// گرد، شیشهٔ شفاف لیکوئید گلس؛ مبنای اپ‌بار همهٔ بخش‌ها
+/// (تنظیمات، فاکتورها، پرسنل، فاکتور جدید، پروفایل کسب‌وکار).
+class AppBarGlassSurface extends StatelessWidget {
+  const AppBarGlassSurface({super.key, required this.child});
+
+  final Widget child;
+
+  static const double bottomRadius = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final tint = pal.isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.white.withValues(alpha: 0.22);
+    return RepaintBoundary(
+      child: GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        width: double.infinity,
+        color: tint,
+        settings: LiquidGlassSettings(
+          glassColor: tint,
+          blur: 10,
+          saturation: 1.2,
+          backerColor: pal.isDark
+              ? const Color(0xFF141416).withValues(alpha: 0.42)
+              : Colors.white.withValues(alpha: 0.16),
+        ),
+        shape: const LiquidVerticalRoundedSuperellipse(
+          topRadius: 0,
+          bottomRadius: bottomRadius,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: tint,
+            border: Border(
+              bottom: BorderSide(
+                color: Colors.white.withValues(alpha: 0.35),
+                width: 0.8,
+              ),
+            ),
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(bottomRadius),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// دکمهٔ منوی اپ‌بار: کانتینر مشکی لیکوئید گلس با آیکون لیمویی،
+/// یکدست در همهٔ بخش‌ها (از جمله تنظیمات).
+class AppBarMenuButton extends StatelessWidget {
+  const AppBarMenuButton({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'منو',
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: GlassContainer(
+            useOwnLayer: true,
+            quality: GlassQuality.premium,
+            shape: const LiquidRoundedSuperellipse(borderRadius: 22),
+            color: const Color(0xFF141416).withValues(alpha: 0.88),
+            settings: LiquidGlassSettings(
+              glassColor: const Color(0xFF141416).withValues(alpha: 0.88),
+              blur: 6,
+              saturation: 1.15,
+              backerColor: const Color(0xFF141416).withValues(alpha: 0.92),
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.22),
+                  width: 0.8,
+                ),
+              ),
+              child: const Center(
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedMenu01,
+                  color: Color(0xFFBFE35C),
+                  size: 22,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// نوار بالای صفحه؛ دو حالت: لوگوی دیتادیت و عنوان ساده.
 class AppTopBar extends StatelessWidget {
   const AppTopBar({
@@ -45,177 +150,162 @@ class AppTopBar extends StatelessWidget {
     final pal = context.pal;
     final compactLogoHeader = MediaQuery.sizeOf(context).width < 400;
     final narrowHeader = MediaQuery.sizeOf(context).width < 360;
-    return GlassContainer(
-      useOwnLayer: true,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-      child: Container(
-        decoration: BoxDecoration(
-          color: pal.backgroundAlt.withValues(alpha: 0.085),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.30)),
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              narrowHeader ? 12 : 14,
-              8,
-              narrowHeader ? 12 : 14,
-              10,
-            ),
-            child: Column(
-              children: [
-                if (showLogo)
-                  Row(
-                    children: [
-                      if (onMenu != null ||
-                          (ShellMenuScope.maybeOf(context)?.isMobile ??
-                              false)) ...[
-                        CircleIconButton(
-                          icon: HugeIcons.strokeRoundedMenu01,
-                          size: 40,
-                          onTap:
-                              onMenu ??
-                              () =>
-                                  ShellMenuScope.maybeOf(context)?.openDrawer(),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                      const _DataDateLogo(),
-                      const Spacer(),
-                      if (onSearch != null && !narrowHeader) ...[
-                        HugeIconCircleButton(
-                          icon: HugeIcons.strokeRoundedSearch01,
-                          size: 30,
-                          tooltip: 'جست‌وجوی سراسری',
-                          onTap: onSearch,
-                        ),
-                      ],
-                      if (!compactLogoHeader) ...actions,
-                      if (!compactLogoHeader && actions.isNotEmpty)
-                        const SizedBox(width: 8),
-                      if (onBell != null) ...[
-                        CircleIconButton(
-                          icon: HugeIcons.strokeRoundedNotification01,
-                          size: 40,
-                          badge: hasNotification,
-                          onTap: onBell,
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (onProfile != null)
-                        GestureDetector(
-                          onTap: onProfile,
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: pal.surfaceAlt,
-                              border: Border.all(color: pal.borderStrong),
-                            ),
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedUser,
-                              size: 20,
-                              color: pal.textSecondary,
-                            ),
+    return AppBarGlassSurface(
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            narrowHeader ? 12 : 14,
+            8,
+            narrowHeader ? 12 : 14,
+            10,
+          ),
+          child: Column(
+            children: [
+              if (showLogo)
+                Row(
+                  children: [
+                    if (onMenu != null ||
+                        (ShellMenuScope.maybeOf(context)?.isMobile ??
+                            false)) ...[
+                      AppBarMenuButton(
+                        onTap:
+                            onMenu ??
+                            () => ShellMenuScope.maybeOf(context)?.openDrawer(),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    const _DataDateLogo(),
+                    const Spacer(),
+                    if (onSearch != null && !narrowHeader) ...[
+                      HugeIconCircleButton(
+                        icon: HugeIcons.strokeRoundedSearch01,
+                        size: 30,
+                        tooltip: 'جست‌وجوی سراسری',
+                        onTap: onSearch,
+                      ),
+                    ],
+                    if (!compactLogoHeader) ...actions,
+                    if (!compactLogoHeader && actions.isNotEmpty)
+                      const SizedBox(width: 8),
+                    if (onBell != null) ...[
+                      CircleIconButton(
+                        icon: HugeIcons.strokeRoundedNotification01,
+                        size: 40,
+                        badge: hasNotification,
+                        onTap: onBell,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    if (onProfile != null)
+                      GestureDetector(
+                        onTap: onProfile,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: pal.surfaceAlt,
+                            border: Border.all(color: pal.borderStrong),
+                          ),
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedUser,
+                            size: 20,
+                            color: pal.textSecondary,
                           ),
                         ),
+                      ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    // ترتیب ثابت RTL: منو، عنوان، آیکون‌ها گوشهٔ چپ.
+                    if (onMenu != null ||
+                        (ShellMenuScope.maybeOf(context)?.isMobile ??
+                            false)) ...[
+                      AppBarMenuButton(
+                        onTap:
+                            onMenu ??
+                            () => ShellMenuScope.maybeOf(context)?.openDrawer(),
+                      ),
+                      const SizedBox(width: 10),
                     ],
-                  )
-                else
-                  Row(
-                    children: [
-                      // ترتیب ثابت RTL: منو، عنوان، آیکون‌ها گوشهٔ چپ.
-                      if (onMenu != null ||
-                          (ShellMenuScope.maybeOf(context)?.isMobile ??
-                              false)) ...[
-                        CircleIconButton(
-                          icon: HugeIcons.strokeRoundedMenu01,
-                          size: 40,
-                          onTap:
-                              onMenu ??
-                              () =>
-                                  ShellMenuScope.maybeOf(context)?.openDrawer(),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                      if (title != null)
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: centerTitle
-                                ? CrossAxisAlignment.center
-                                : CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title!,
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  color: pal.textPrimary,
-                                ),
+                    if (title != null)
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: centerTitle
+                              ? CrossAxisAlignment.center
+                              : CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title!,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: pal.textPrimary,
                               ),
-                              if (subtitle != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    subtitle!,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: pal.textMuted,
-                                      letterSpacing: 0.4,
-                                    ),
+                            ),
+                            if (subtitle != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  subtitle!,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: pal.textMuted,
+                                    letterSpacing: 0.4,
                                   ),
                                 ),
-                            ],
-                          ),
-                        )
-                      else
-                        const Spacer(),
-                      if (leading != null) leading!,
-                      ...actions,
-                      if (actions.isNotEmpty) const SizedBox(width: 8),
-                      if (onSearch != null) ...[
-                        HugeIconCircleButton(
-                          icon: HugeIcons.strokeRoundedSearch01,
-                          size: 30,
-                          tooltip: 'جست‌وجوی سراسری',
-                          onTap: onSearch,
+                              ),
+                          ],
                         ),
-                      ],
-                      if (onBell != null) ...[
-                        CircleIconButton(
-                          icon: HugeIcons.strokeRoundedNotification01,
-                          size: 40,
-                          badge: hasNotification,
-                          onTap: onBell,
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (onProfile != null)
-                        GestureDetector(
-                          onTap: onProfile,
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: pal.surfaceAlt,
-                              border: Border.all(color: pal.borderStrong),
-                            ),
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedUser,
-                              size: 20,
-                              color: pal.textSecondary,
-                            ),
-                          ),
-                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (leading != null) leading!,
+                    ...actions,
+                    if (actions.isNotEmpty) const SizedBox(width: 8),
+                    if (onSearch != null) ...[
+                      HugeIconCircleButton(
+                        icon: HugeIcons.strokeRoundedSearch01,
+                        size: 30,
+                        tooltip: 'جست‌وجوی سراسری',
+                        onTap: onSearch,
+                      ),
                     ],
-                  ),
-                if (bottom != null) ...[const SizedBox(height: 10), bottom!],
-              ],
-            ),
+                    if (onBell != null) ...[
+                      CircleIconButton(
+                        icon: HugeIcons.strokeRoundedNotification01,
+                        size: 40,
+                        badge: hasNotification,
+                        onTap: onBell,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    if (onProfile != null)
+                      GestureDetector(
+                        onTap: onProfile,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: pal.surfaceAlt,
+                            border: Border.all(color: pal.borderStrong),
+                          ),
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedUser,
+                            size: 20,
+                            color: pal.textSecondary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              if (bottom != null) ...[const SizedBox(height: 10), bottom!],
+            ],
           ),
         ),
       ),
