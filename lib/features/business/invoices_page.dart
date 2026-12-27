@@ -24,6 +24,38 @@ Color invoiceStatusColor(BuildContext context, InvoiceStatus status) {
   };
 }
 
+/// برچسب نمایشی وضعیت پرداخت در لیست (نیمه‌پرداخت به‌جای پرداخت جزئی).
+String invoiceStatusDisplayLabel(Invoice inv) {
+  if (inv.isOverdue) return 'سررسید گذشته';
+  return switch (inv.effectiveStatus) {
+    InvoiceStatus.paid => 'پرداخت‌شده',
+    InvoiceStatus.partial => 'نیمه‌پرداخت',
+    InvoiceStatus.unpaid => 'پرداخت‌نشده',
+    InvoiceStatus.draft => 'پیش‌نویس',
+  };
+}
+
+enum _InvoiceFilter {
+  all('همه'),
+  paid('پرداخت‌شده'),
+  partial('نیمه‌پرداخت'),
+  unpaid('پرداخت‌نشده'),
+  overdue('سررسید گذشته'),
+  draft('پیش‌نویس');
+
+  const _InvoiceFilter(this.label);
+  final String label;
+
+  bool matches(Invoice inv) => switch (this) {
+    _InvoiceFilter.all => true,
+    _InvoiceFilter.paid => inv.effectiveStatus == InvoiceStatus.paid,
+    _InvoiceFilter.partial => inv.effectiveStatus == InvoiceStatus.partial,
+    _InvoiceFilter.unpaid => inv.effectiveStatus == InvoiceStatus.unpaid,
+    _InvoiceFilter.overdue => inv.isOverdue,
+    _InvoiceFilter.draft => inv.effectiveStatus == InvoiceStatus.draft,
+  };
+}
+
 class InvoicesPage extends StatefulWidget {
   const InvoicesPage({super.key});
 
@@ -32,13 +64,36 @@ class InvoicesPage extends StatefulWidget {
 }
 
 class _InvoicesPageState extends State<InvoicesPage> {
-  InvoiceStatus? _filter;
+  _InvoiceFilter _filter = _InvoiceFilter.all;
   String _query = '';
 
   void _openForm([String? invoiceId]) {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => InvoiceFormPage(invoiceId: invoiceId)),
     );
+  }
+
+  bool _matchesQuery(Invoice inv, BusinessSuiteProvider provider, String q) {
+    if (q.isEmpty) return true;
+    final haystacks = <String>[
+      inv.number,
+      FaNum.convert(inv.number),
+      inv.customerName,
+      inv.displayTitle,
+      inv.tag.label,
+      inv.staffName,
+      inv.notes,
+      for (final item in inv.items) item.name,
+      // متن پیگیری‌های همان مشتری هم در جستجوی سراسری می‌آید.
+      for (final f in provider.followUps)
+        if (f.customerId == inv.customerId ||
+            f.customerName == inv.customerName) ...[
+          f.note,
+          f.status.label,
+          f.customerName,
+        ],
+    ];
+    return haystacks.any((h) => h.contains(q));
   }
 
   Future<void> _recordPayment(Invoice invoice) async {
@@ -125,13 +180,14 @@ class _InvoicesPageState extends State<InvoicesPage> {
     final pal = context.pal;
     final provider = context.watch<BusinessSuiteProvider>();
     final all = provider.invoices;
-    final visible = all.where((inv) {
-      if (_filter != null && inv.effectiveStatus != _filter) return false;
-      if (_query.isEmpty) return true;
-      return inv.customerName.contains(_query) ||
-          inv.number.contains(_query) ||
-          inv.staffName.contains(_query);
-    }).toList();
+    final q = _query.trim();
+    final visible = all
+        .where((inv) => _filter.matches(inv) && _matchesQuery(inv, provider, q))
+        .toList();
+    final openCount = all.where((i) => i.remaining > 0).length;
+    final overdueCount = all.where((i) => i.isOverdue).length;
+    final resultsTotal = visible.fold<num>(0, (s, i) => s + i.grandTotal);
+    final debtorsRemaining = visible.fold<num>(0, (s, i) => s + i.remaining);
 
     return BizScaffold(
       title: 'فاکتورها',
@@ -147,247 +203,385 @@ class _InvoicesPageState extends State<InvoicesPage> {
             size: 22,
           ),
         ),
+        FilledButton.icon(
+          onPressed: () => context.push('/invoices/new'),
+          style: FilledButton.styleFrom(
+            backgroundColor: BizColors.lime,
+            foregroundColor: BizColors.onLime,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(99),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          ),
+          icon: const HugeIcon(
+            icon: HugeIcons.strokeRoundedAdd01,
+            color: BizColors.onLime,
+            size: 18,
+          ),
+          label: Text(
+            'فاکتور جدید',
+            style: vazir(13, BizColors.onLime, weight: FontWeight.w800),
+          ),
+        ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: BizColors.lime,
-        foregroundColor: BizColors.onLime,
-        onPressed: () => context.push('/invoices/new'),
-        icon: const HugeIcon(
-          icon: HugeIcons.strokeRoundedAdd01,
-          color: BizColors.onLime,
-          size: 20,
-        ),
-        label: Text(
-          'فاکتور جدید',
-          style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
-          BizHero(
-            title: 'فروش و مطالبات',
-            subtitle: '${FaNum.ofInt(all.length)} فاکتور ثبت شده',
-            trailing: const Biz3dIcon('invoice', size: 80),
-            child: Row(
+      body: !provider.loaded
+          ? const BizSkeletonList()
+          : Column(
               children: [
-                _heroStat('فروش کل', provider.totalSales),
-                _heroStat('دریافت‌شده', provider.totalCollected),
-                _heroStat('مانده طلب', provider.totalReceivable),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    children: [
+                      Text(
+                        '${FaNum.ofInt(openCount)} فاکتور باز · '
+                        '${FaNum.ofInt(overdueCount)} سررسید گذشته',
+                        style: vazir(12.5, pal.textSecondary),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        onChanged: (v) => setState(() => _query = v),
+                        style: vazir(14, pal.textPrimary),
+                        decoration: InputDecoration(
+                          hintText: 'جستجو در فاکتور، مشتری، کالا، پیگیری…',
+                          hintStyle: vazir(13, pal.textMuted),
+                          prefixIcon: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Center(
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedSearch01,
+                                color: pal.textMuted,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                          prefixIconConstraints: const BoxConstraints(
+                            maxWidth: 48,
+                            maxHeight: 48,
+                          ),
+                          filled: true,
+                          fillColor: pal.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(99),
+                            borderSide: BorderSide(color: pal.border),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(99),
+                            borderSide: BorderSide(color: pal.border),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(99),
+                            borderSide: const BorderSide(
+                              color: BizColors.limeDeep,
+                              width: 1.6,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ChipFilterRow(
+                        children: [
+                          for (final f in _InvoiceFilter.values)
+                            TagChip(
+                              label: f.label,
+                              colorValue: switch (f) {
+                                _InvoiceFilter.all => 0xFF141416,
+                                _InvoiceFilter.paid => 0xFF2E9E7B,
+                                _InvoiceFilter.partial => 0xFFE8A13A,
+                                _InvoiceFilter.unpaid => 0xFFE05252,
+                                _InvoiceFilter.overdue => 0xFFB3261E,
+                                _InvoiceFilter.draft => 0xFF9E9E9E,
+                              },
+                              showDot: f != _InvoiceFilter.all,
+                              selected: _filter == f,
+                              onTap: () => setState(() => _filter = f),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'فاکتورهای اخیر',
+                              style: lalezar(17, pal.textPrimary),
+                            ),
+                          ),
+                          Text(
+                            'چاپ و اشتراک',
+                            style: vazir(
+                              12,
+                              BizColors.limeDeep,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      if (visible.isEmpty)
+                        BizEmptyState(
+                          icon3d: 'invoice',
+                          title: all.isEmpty
+                              ? 'هنوز فاکتوری ثبت نشده'
+                              : 'فاکتوری پیدا نشد',
+                          message: all.isEmpty
+                              ? 'اولین فاکتور را با سربرگ اختصاصی کسب‌وکارتان صادر کنید.'
+                              : 'فیلتر یا عبارت جستجو را تغییر دهید.',
+                          actionLabel: all.isEmpty ? 'صدور فاکتور' : null,
+                          onAction: all.isEmpty
+                              ? () => context.push('/invoices/new')
+                              : null,
+                        )
+                      else
+                        BizCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < visible.length; i++) ...[
+                                if (i > 0)
+                                  Divider(height: 1, color: pal.border),
+                                _invoiceRow(visible[i], provider),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                // فوتر مشکی جمع نتایج
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: BizColors.black,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'جمع نتایج · مانده بدهکاران ${Fmt.compactMoneyShort(debtorsRemaining)}',
+                              style: vazir(12, BizColors.lime),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              Fmt.money(resultsTotal),
+                              style: lalezar(19, Colors.white),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE05252).withValues(alpha: .22),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          'مانده ${Fmt.compactMoneyShort(debtorsRemaining)}',
+                          style: vazir(
+                            11.5,
+                            const Color(0xFFFFB3A3),
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            onChanged: (v) => setState(() => _query = v.trim()),
-            style: vazir(14, pal.textPrimary),
-            decoration: InputDecoration(
-              hintText: 'جستجو: مشتری، شماره فاکتور یا پرسنل',
-              hintStyle: vazir(13, pal.textMuted),
-              prefixIcon: HugeIcon(
-                icon: HugeIcons.strokeRoundedSearch01,
-                color: pal.textMuted,
-                size: 20,
-              ),
-              filled: true,
-              fillColor: pal.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: pal.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: pal.border),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: [
-              BizChip(
-                label: 'همه',
-                color: pal.textSecondary,
-                selected: _filter == null,
-                onTap: () => setState(() => _filter = null),
-              ),
-              for (final s in InvoiceStatus.values)
-                BizChip(
-                  label: s.label,
-                  color: invoiceStatusColor(context, s),
-                  selected: _filter == s,
-                  onTap: () => setState(() => _filter = s),
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (visible.isEmpty)
-            BizEmptyState(
-              icon3d: 'invoice',
-              title: all.isEmpty ? 'هنوز فاکتوری ثبت نشده' : 'فاکتوری پیدا نشد',
-              message: all.isEmpty
-                  ? 'اولین فاکتور را با سربرگ اختصاصی کسب‌وکارتان صادر کنید.'
-                  : 'فیلتر یا عبارت جستجو را تغییر دهید.',
-              actionLabel: all.isEmpty ? 'صدور فاکتور' : null,
-              onAction: all.isEmpty
-                  ? () => context.push('/invoices/new')
-                  : null,
-            )
-          else
-            for (var i = 0; i < visible.length; i++) ...[
-              StaggeredEntrance(
-                index: i,
-                child: _invoiceCard(visible[i], provider),
-              ),
-              const SizedBox(height: 10),
-            ],
-        ],
-      ),
     );
   }
 
-  Widget _heroStat(String label, num value) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: vazir(11.5, Colors.white.withValues(alpha: .6))),
-        CounterText(
-          value: value,
-          money: true,
-          style: lalezar(17, BizColors.lime),
-        ),
-      ],
-    ),
-  );
-
-  Widget _invoiceCard(Invoice inv, BusinessSuiteProvider provider) {
+  Widget _invoiceRow(Invoice inv, BusinessSuiteProvider provider) {
     final pal = context.pal;
     final status = inv.effectiveStatus;
-    return BizCard(
+    return InkWell(
       onTap: () => _openForm(inv.id),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: BizColors.black,
-                  borderRadius: BorderRadius.circular(13),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const Biz3dIcon('invoice', size: 46),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        inv.isCashSale && inv.customerName.isEmpty
+                            ? 'فروش نقدی'
+                            : inv.customerName,
+                        style: vazir(
+                          15,
+                          pal.textPrimary,
+                          weight: FontWeight.w800,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        'فاکتور ${FaNum.convert(inv.number)} · '
+                        '${JalaliDate.fromDateTime(inv.issuedAt).long}',
+                        style: vazir(12, pal.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedInvoice,
-                  color: BizColors.lime,
-                  size: 21,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      inv.customerName,
-                      style: vazir(
-                        15,
-                        pal.textPrimary,
-                        weight: FontWeight.w800,
-                      ),
+                      Fmt.compactMoneyShort(inv.grandTotal),
+                      style: lalezar(16, pal.textPrimary),
                     ),
                     Text(
-                      'شماره ${FaNum.convert(inv.number)} | ${JalaliDate.fromDateTime(inv.issuedAt).numeric}'
-                      '${inv.staffName.isEmpty ? '' : ' | ${inv.staffName}'}',
-                      style: vazir(12, pal.textSecondary),
+                      inv.remaining > 0
+                          ? 'مانده ${Fmt.compactMoneyShort(inv.remaining)}'
+                          : 'تسویه‌شده',
+                      style: vazir(
+                        11.5,
+                        inv.remaining > 0 ? pal.danger : pal.success,
+                        weight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              BizChip(
-                label: status.label,
-                color: invoiceStatusColor(context, status),
-              ),
-              PopupMenuButton<String>(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedMoreVertical,
-                  color: pal.textMuted,
-                  size: 20,
-                ),
-                onSelected: (action) async {
-                  switch (action) {
-                    case 'edit':
-                      _openForm(inv.id);
-                    case 'duplicate':
-                      await provider.duplicateInvoice(inv.id);
-                      if (mounted) {
-                        showBizSnack(
-                          context,
-                          'نسخه تکراری به‌صورت پیش‌نویس ساخته شد.',
-                        );
-                      }
-                    case 'pay':
-                      await _recordPayment(inv);
-                    case 'paid':
-                      await provider.markInvoicePaid(inv.id);
-                      if (mounted) showBizSnack(context, 'فاکتور تسویه شد.');
-                    case 'pdf':
-                      await shareInvoicePdf(inv, provider.profile);
-                    case 'print':
-                      await printInvoicePdf(inv, provider.profile);
-                    case 'delete':
-                      await provider.deleteInvoice(inv.id);
-                      if (mounted) showBizSnack(context, 'فاکتور حذف شد.');
-                  }
-                },
-                itemBuilder: (_) => [
-                  _menu('edit', 'ویرایش'),
-                  _menu('duplicate', 'تکثیر فاکتور'),
-                  if (inv.remaining > 0) _menu('pay', 'ثبت پرداخت جزئی'),
-                  if (inv.remaining > 0) _menu('paid', 'تسویه کامل'),
-                  _menu('pdf', 'اشتراک‌گذاری PDF'),
-                  _menu('print', 'چاپ'),
-                  _menu('delete', 'حذف'),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                Fmt.money(inv.grandTotal),
-                style: lalezar(17, pal.textPrimary),
-              ),
-              if (inv.remaining > 0)
-                Text(
-                  'مانده: ${Fmt.money(inv.remaining)}',
-                  style: vazir(12.5, pal.danger, weight: FontWeight.w700),
-                )
-              else
-                Text(
-                  'تسویه‌شده',
-                  style: vazir(12.5, pal.success, weight: FontWeight.w700),
-                ),
-              if (inv.isOverdue)
-                BizChip(label: 'سررسید گذشته', color: pal.danger),
-            ],
-          ),
-          if (inv.grandTotal > 0 && inv.paidAmount > 0) ...[
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: (inv.paidAmount / inv.grandTotal).clamp(0, 1).toDouble(),
-                minHeight: 6,
-                backgroundColor: pal.border,
-                color: BizColors.limeDeep,
-              ),
+              ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        BizChip(
+                          label: invoiceStatusDisplayLabel(inv),
+                          color: inv.isOverdue
+                              ? pal.danger
+                              : invoiceStatusColor(context, status),
+                        ),
+                        if (inv.tag != InvoiceTag.none) ...[
+                          const SizedBox(width: 8),
+                          TagChip(
+                            label: inv.tag.label,
+                            colorValue: inv.tag.colorValue,
+                            showDot: false,
+                          ),
+                        ],
+                        if (inv.dueAt != null && inv.remaining > 0) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            'سررسید ${JalaliDate.fromDateTime(inv.dueAt!).short}',
+                            style: vazir(11.5, pal.textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'چاپ',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => printInvoicePdf(inv, provider.profile),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedPrinter,
+                    color: pal.textSecondary,
+                    size: 19,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'اشتراک‌گذاری PDF',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => shareInvoicePdf(inv, provider.profile),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedShare08,
+                    color: pal.textSecondary,
+                    size: 19,
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedMoreVertical,
+                    color: pal.textMuted,
+                    size: 20,
+                  ),
+                  onSelected: (action) async {
+                    switch (action) {
+                      case 'edit':
+                        _openForm(inv.id);
+                      case 'duplicate':
+                        await provider.duplicateInvoice(inv.id);
+                        if (mounted) {
+                          showBizSnack(
+                            context,
+                            'نسخه تکراری به‌صورت پیش‌نویس ساخته شد.',
+                          );
+                        }
+                      case 'pay':
+                        await _recordPayment(inv);
+                      case 'paid':
+                        await provider.markInvoicePaid(inv.id);
+                        if (mounted) showBizSnack(context, 'فاکتور تسویه شد.');
+                      case 'pdf':
+                        await shareInvoicePdf(inv, provider.profile);
+                      case 'print':
+                        await printInvoicePdf(inv, provider.profile);
+                      case 'delete':
+                        await provider.deleteInvoice(inv.id);
+                        if (mounted) showBizSnack(context, 'فاکتور حذف شد.');
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    _menu('edit', 'ویرایش'),
+                    _menu('duplicate', 'تکثیر فاکتور'),
+                    if (inv.remaining > 0) _menu('pay', 'ثبت پرداخت جزئی'),
+                    if (inv.remaining > 0) _menu('paid', 'تسویه کامل'),
+                    _menu('pdf', 'اشتراک‌گذاری PDF'),
+                    _menu('print', 'چاپ'),
+                    _menu('delete', 'حذف'),
+                  ],
+                ),
+              ],
+            ),
+            if (inv.grandTotal > 0 && inv.paidAmount > 0) ...[
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: (inv.paidAmount / inv.grandTotal)
+                      .clamp(0, 1)
+                      .toDouble(),
+                  minHeight: 6,
+                  backgroundColor: pal.border,
+                  color: BizColors.limeDeep,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

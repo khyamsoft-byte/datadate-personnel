@@ -18,6 +18,7 @@ import 'widgets.dart';
 class _ItemDraft {
   _ItemDraft([InvoiceItem? item])
     : id = item?.id ?? BusinessSuiteProvider.newId(),
+      inventoryItemId = item?.inventoryItemId,
       name = TextEditingController(text: item?.name ?? ''),
       qty = TextEditingController(text: amountText(item?.qty ?? 1)),
       unit = TextEditingController(text: item?.unit ?? 'عدد'),
@@ -26,6 +27,15 @@ class _ItemDraft {
         text: amountText(item?.discountPercent ?? 0),
       ),
       tax = TextEditingController(text: amountText(item?.taxPercent ?? 0));
+
+  factory _ItemDraft.fromInventory(InventoryItem item) {
+    final draft = _ItemDraft();
+    draft.inventoryItemId = item.id;
+    draft.name.text = item.name;
+    draft.unit.text = item.unit;
+    draft.price.text = amountText(item.salePrice);
+    return draft;
+  }
 
   final String id;
   String? inventoryItemId;
@@ -39,6 +49,7 @@ class _ItemDraft {
     unitPrice: parseAmount(price.text),
     discountPercent: parseAmount(discount.text),
     taxPercent: parseAmount(tax.text),
+    inventoryItemId: inventoryItemId,
   );
 
   void dispose() {
@@ -48,7 +59,8 @@ class _ItemDraft {
   }
 }
 
-/// ساخت/ویرایش فاکتور با پیش‌نمایش زنده سربرگ، PDF، چاپ و تاریخچه پرداخت.
+/// ساخت/ویرایش فاکتور: چهار بخش جمع‌شوندهٔ شماره‌دار مطابق کانسپت مرحلهٔ ۲،
+/// با پیش‌نمایش سربرگ، PDF/چاپ/اشتراک و تاریخچهٔ پرداخت جزئی.
 class InvoiceFormPage extends StatefulWidget {
   const InvoiceFormPage({
     super.key,
@@ -70,24 +82,33 @@ class InvoiceFormPage extends StatefulWidget {
 }
 
 class _InvoiceFormPageState extends State<InvoiceFormPage> {
+  final _title = TextEditingController(text: 'فروش');
   final _number = TextEditingController();
   final _customer = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
   final _national = TextEditingController();
   final _totalDiscount = TextEditingController(text: '0');
+  final _taxPercent = TextEditingController(text: '0');
   final _shipping = TextEditingController(text: '0');
+  final _settlementDays = TextEditingController();
   final _notes = TextEditingController();
   final _terms = TextEditingController();
   final List<_ItemDraft> _items = [];
+  final List<bool> _expanded = [true, true, true, true];
   String? _staffId;
   String? _customerId;
   String? _projectId;
+  bool _isCashSale = false;
+  bool _discountIsPercent = false;
+  bool _settlementByDays = true;
+  InvoiceTag _tag = InvoiceTag.none;
+  num _roundingUnit = 0;
   InvoiceStatus _status = InvoiceStatus.unpaid;
   LetterheadTemplate _letterhead = LetterheadTemplate.minimal;
   DateTime _issuedAt = DateTime.now();
   DateTime? _dueAt;
-  bool _showPreview = true;
+  bool _showPreview = false;
   bool _init = false;
   String? _savedId;
 
@@ -111,7 +132,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     _letterhead = src?.letterhead ?? provider.profile.defaultLetterhead;
     if (src == null) {
       _number.text = provider.nextInvoiceNumber();
-      _items.add(_ItemDraft());
       final preset = provider.customerById(widget.initialCustomerId);
       if (preset != null) {
         _customerId = preset.id;
@@ -121,12 +141,17 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
         _national.text = preset.nationalId;
       }
     } else {
+      _title.text = src.title.isEmpty ? 'فروش' : src.title;
       _number.text = src.number;
       _customer.text = src.customerName;
       _phone.text = src.customerPhone;
       _address.text = src.customerAddress;
       _national.text = src.customerNationalId;
-      _totalDiscount.text = amountText(src.totalDiscount);
+      _discountIsPercent = src.totalDiscountPercent > 0;
+      _totalDiscount.text = amountText(
+        _discountIsPercent ? src.totalDiscountPercent : src.totalDiscount,
+      );
+      _taxPercent.text = amountText(src.taxPercent);
       _shipping.text = amountText(src.shippingCost);
       _notes.text = src.notes;
       _terms.text = src.paymentTerms;
@@ -135,24 +160,32 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           ? widget.initialCustomerId
           : src.customerId;
       _projectId = src.projectId;
+      _isCashSale = src.isCashSale;
+      _tag = src.tag;
+      _roundingUnit = src.roundingUnit;
       _status = src.status;
       _issuedAt = src.issuedAt;
       _dueAt = src.dueAt;
+      if (src.settlementDays != null) {
+        _settlementDays.text = '${src.settlementDays}';
+      }
       _items.addAll(src.items.map(_ItemDraft.new));
-      if (_items.isEmpty) _items.add(_ItemDraft());
     }
   }
 
   @override
   void dispose() {
     for (final c in [
+      _title,
       _number,
       _customer,
       _phone,
       _address,
       _national,
       _totalDiscount,
+      _taxPercent,
       _shipping,
+      _settlementDays,
       _notes,
       _terms,
     ]) {
@@ -164,40 +197,65 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     super.dispose();
   }
 
-  Invoice _draft(AppDatabase db) {
+  Invoice _draft(AppDatabase db, {InvoiceStatus? status}) {
     final staff = db.employees.where((e) => e.id == _staffId).firstOrNull;
     final existing = _existing;
+    final items = _items.map((i) => i.toItem()).toList();
+    final subtotal = items.fold<num>(0, (s, i) => s + i.gross);
+    final itemsDiscount = items.fold<num>(0, (s, i) => s + i.discountAmount);
+    final discountValue = parseAmount(_totalDiscount.text);
+    final totalDiscount = _discountIsPercent
+        ? (subtotal - itemsDiscount) * discountValue / 100
+        : discountValue;
     return Invoice(
       id: existing?.id ?? widget.initial?.id ?? BusinessSuiteProvider.newId(),
       number: _number.text.trim(),
-      customerName: _customer.text.trim(),
+      customerName: _customer.text.trim().isEmpty && _isCashSale
+          ? 'فروش نقدی'
+          : _customer.text.trim(),
       customerPhone: _phone.text.trim(),
       customerAddress: _address.text.trim(),
       customerNationalId: _national.text.trim(),
       staffId: _staffId,
-      customerId: _customerId ?? '',
+      customerId: _isCashSale ? '' : (_customerId ?? ''),
       projectId: _projectId,
       staffName: staff?.fullName ?? existing?.staffName ?? '',
-      items: _items.map((i) => i.toItem()).toList(),
-      totalDiscount: parseAmount(_totalDiscount.text),
+      items: items,
+      totalDiscount: totalDiscount < 0 ? 0 : totalDiscount,
       shippingCost: parseAmount(_shipping.text),
       notes: _notes.text.trim(),
       paymentTerms: _terms.text.trim(),
-      status: _status,
+      status: status ?? _status,
       issuedAt: _issuedAt,
       dueAt: _dueAt,
       letterhead: _letterhead,
       payments: existing?.payments ?? widget.initial?.payments ?? const [],
+      title: _title.text.trim(),
+      tag: _tag,
+      taxPercent: parseAmount(_taxPercent.text),
+      roundingUnit: _roundingUnit,
+      totalDiscountPercent: _discountIsPercent ? discountValue : 0,
+      isCashSale: _isCashSale,
+      settlementDays: _dueAt == null
+          ? null
+          : _dueAt!
+                .difference(
+                  DateTime(_issuedAt.year, _issuedAt.month, _issuedAt.day),
+                )
+                .inDays,
       createdAt: existing?.createdAt,
     );
   }
 
-  String? _validate(Invoice draft) {
+  String? _validate(Invoice draft, BusinessSuiteProvider provider) {
     if (draft.number.isEmpty) return 'شماره فاکتور را وارد کنید.';
-    if (draft.customerId.isEmpty) {
-      return 'ابتدا مشتری را انتخاب کنید یا مشتری جدید بسازید؛ فاکتور بدون مشتری ذخیره نمی‌شود.';
+    if (provider.invoiceNumberExists(draft.number, excludeId: draft.id)) {
+      return 'شماره فاکتور ${FaNum.convert(draft.number)} قبلاً ثبت شده؛ شمارهٔ دیگری انتخاب کنید.';
     }
-    if (draft.customerName.isEmpty) return 'نام خریدار الزامی است.';
+    if (!_isCashSale && draft.customerId.isEmpty) {
+      return 'ابتدا مشتری را انتخاب کنید، مشتری جدید بسازید یا «فروش نقدی» را فعال کنید.';
+    }
+    if (draft.customerName.isEmpty) return 'نام روی فاکتور الزامی است.';
     if (draft.items.isEmpty || draft.items.every((i) => i.name.isEmpty)) {
       return 'حداقل یک ردیف کالا یا خدمت اضافه کنید.';
     }
@@ -212,52 +270,205 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
         return 'درصد مالیات «${item.name}» باید بین صفر تا صد باشد.';
       }
     }
-    if (draft.dueAt != null && draft.dueAt!.isBefore(draft.issuedAt)) {
-      return 'تاریخ سررسید نمی‌تواند قبل از تاریخ صدور باشد.';
+    if (draft.taxPercent < 0 || draft.taxPercent > 100) {
+      return 'درصد مالیات کل باید بین صفر تا صد باشد.';
+    }
+    if (_discountIsPercent &&
+        (draft.totalDiscountPercent < 0 || draft.totalDiscountPercent > 100)) {
+      return 'درصد تخفیف کل باید بین صفر تا صد باشد.';
+    }
+    if (draft.dueAt != null &&
+        draft.dueAt!.isBefore(
+          DateTime(
+            draft.issuedAt.year,
+            draft.issuedAt.month,
+            draft.issuedAt.day,
+          ),
+        )) {
+      return 'تاریخ تسویه نمی‌تواند قبل از تاریخ صدور باشد.';
     }
     return null;
   }
 
-  Future<Invoice?> _save() async {
+  Future<Invoice?> _save({bool draft = false}) async {
     final db = context.read<AppDatabase>();
     final provider = context.read<BusinessSuiteProvider>();
-    final draft = _draft(db);
-    final error = _validate(draft);
+    final status = draft
+        ? InvoiceStatus.draft
+        : (_status == InvoiceStatus.draft ? InvoiceStatus.unpaid : _status);
+    final invoice = _draft(db, status: status);
+    final error = _validate(invoice, provider);
     if (error != null) {
       showBizSnack(context, error, error: true);
       return null;
     }
-    await provider.updateInvoice(draft);
-    _savedId = draft.id;
+    await provider.updateInvoice(invoice);
+    _savedId = invoice.id;
+    _status = status;
     if (mounted) {
       setState(() {});
-      showBizSnack(context, 'فاکتور ${FaNum.convert(draft.number)} ذخیره شد.');
+      showBizSnack(
+        context,
+        draft
+            ? 'پیش‌نویس فاکتور ${FaNum.convert(invoice.number)} ذخیره شد.'
+            : 'فاکتور ${FaNum.convert(invoice.number)} ذخیره شد.',
+      );
     }
-    return draft;
+    return invoice;
   }
 
-  Future<void> _pickDate({required bool due}) async {
-    final initial = due
-        ? (_dueAt ?? DateTime.now().add(const Duration(days: 7)))
-        : _issuedAt;
-    final picked = await showDatePicker(
+  Future<void> _saveAndShow() async {
+    final saved = await _save();
+    if (saved == null || !mounted) return;
+    final provider = context.read<BusinessSuiteProvider>();
+    await showModalBottomSheet<void>(
       context: context,
-      initialDate: initial,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      helpText: due ? 'تاریخ سررسید' : 'تاریخ صدور',
-      cancelText: 'لغو',
-      confirmText: 'تأیید',
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'فاکتور ${FaNum.convert(saved.number)}',
+                  style: lalezar(19, ctx.pal.textPrimary),
+                ),
+                const SizedBox(height: 12),
+                InvoicePreview(invoice: saved, profile: provider.profile),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: BizButton(
+                        label: 'چاپ',
+                        icon: HugeIcons.strokeRoundedPrinter,
+                        dark: true,
+                        expand: true,
+                        onPressed: () =>
+                            printInvoicePdf(saved, provider.profile),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: BizButton(
+                        label: 'اشتراک PDF',
+                        icon: HugeIcons.strokeRoundedShare08,
+                        expand: true,
+                        onPressed: () =>
+                            shareInvoicePdf(saved, provider.profile),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// انتخاب تاریخ شمسی با سه انتخاب‌گر سال/ماه/روز.
+  Future<void> _pickJalaliDate({required bool due}) async {
+    final initial = JalaliDate.fromDateTime(
+      due ? (_dueAt ?? _issuedAt.add(const Duration(days: 7))) : _issuedAt,
+    );
+    var year = initial.year;
+    var month = initial.month;
+    var day = initial.day;
+    final picked = await showDialog<JalaliDate>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final monthLength = JalaliDate(year, month, 1).monthLength;
+          if (day > monthLength) day = monthLength;
+          return AlertDialog(
+            title: Text(
+              due ? 'تاریخ تسویه (شمسی)' : 'تاریخ صدور (شمسی)',
+              style: lalezar(18, ctx.pal.textPrimary),
+            ),
+            content: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: day,
+                    decoration: const InputDecoration(labelText: 'روز'),
+                    items: [
+                      for (var d = 1; d <= monthLength; d++)
+                        DropdownMenuItem(value: d, child: Text(FaNum.ofInt(d))),
+                    ],
+                    onChanged: (v) => setLocal(() => day = v ?? day),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: DropdownButtonFormField<int>(
+                    initialValue: month,
+                    decoration: const InputDecoration(labelText: 'ماه'),
+                    items: [
+                      for (var m = 1; m <= 12; m++)
+                        DropdownMenuItem(
+                          value: m,
+                          child: Text(JalaliDate.monthNames[m - 1]),
+                        ),
+                    ],
+                    onChanged: (v) => setLocal(() => month = v ?? month),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: year,
+                    decoration: const InputDecoration(labelText: 'سال'),
+                    items: [
+                      for (var y = initial.year - 5; y <= initial.year + 5; y++)
+                        DropdownMenuItem(
+                          value: y,
+                          child: Text(FaNum.convert('$y')),
+                        ),
+                    ],
+                    onChanged: (v) => setLocal(() => year = v ?? year),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
+              ),
+              BizButton(
+                label: 'تأیید',
+                onPressed: () =>
+                    Navigator.pop(ctx, JalaliDate(year, month, day)),
+              ),
+            ],
+          );
+        },
+      ),
     );
     if (picked != null && mounted) {
       setState(() {
         if (due) {
-          _dueAt = picked;
+          _dueAt = picked.toDateTime();
+          _settlementByDays = false;
         } else {
-          _issuedAt = picked;
+          _issuedAt = picked.toDateTime();
         }
       });
     }
+  }
+
+  void _setDue(DateTime date) {
+    setState(() {
+      _dueAt = DateTime(date.year, date.month, date.day);
+      _settlementDays.text =
+          '${_dueAt!.difference(DateTime(_issuedAt.year, _issuedAt.month, _issuedAt.day)).inDays}';
+    });
   }
 
   Future<void> _recordPayment(Invoice invoice) async {
@@ -333,44 +544,62 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     if (mounted) setState(() {});
   }
 
+  /// ساخت سریع مشتری از داخل فرم فاکتور (مشتری‌محور بودن حفظ می‌شود).
   Future<void> _quickCreateCustomer() async {
     final name = TextEditingController(text: _customer.text);
     final phone = TextEditingController(text: _phone.text);
     final address = TextEditingController(text: _address.text);
     final national = TextEditingController(text: _national.text);
+    CustomerTag? tag;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('مشتری جدید', style: lalezar(18, ctx.pal.textPrimary)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              BizTextField(controller: name, label: 'نام مشتری *'),
-              BizTextField(
-                controller: phone,
-                label: 'تلفن',
-                keyboardType: TextInputType.phone,
-              ),
-              BizTextField(controller: address, label: 'نشانی', maxLines: 2),
-              BizTextField(
-                controller: national,
-                label: 'کد ملی/شناسه',
-                keyboardType: TextInputType.number,
-              ),
-            ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('مشتری جدید', style: lalezar(18, ctx.pal.textPrimary)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BizTextField(controller: name, label: 'نام مشتری *'),
+                BizTextField(
+                  controller: phone,
+                  label: 'تلفن',
+                  keyboardType: TextInputType.phone,
+                ),
+                BizTextField(controller: address, label: 'نشانی', maxLines: 2),
+                BizTextField(
+                  controller: national,
+                  label: 'کد ملی/اقتصادی',
+                  keyboardType: TextInputType.number,
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final t in CustomerTag.values)
+                      TagChip(
+                        label: t.label,
+                        colorValue: t.colorValue,
+                        selected: tag == t,
+                        onTap: () => setLocal(() => tag = t),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
+            ),
+            BizButton(
+              label: 'ساخت و انتخاب',
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
-          ),
-          BizButton(
-            label: 'ساخت و انتخاب',
-            onPressed: () => Navigator.pop(ctx, true),
-          ),
-        ],
       ),
     );
     if (ok != true || !mounted) return;
@@ -378,16 +607,20 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       showBizSnack(context, 'نام مشتری الزامی است.', error: true);
       return;
     }
+    final parts = name.text.trim().split(RegExp(r'\s+'));
     final customer = BizCustomer(
       id: BusinessSuiteProvider.newId(),
-      name: name.text.trim(),
+      firstName: parts.first,
+      lastName: parts.skip(1).join(' '),
       phone: phone.text.trim(),
       address: address.text.trim(),
       nationalId: national.text.trim(),
+      tag: tag,
     );
     await context.read<BusinessSuiteProvider>().addCustomer(customer);
     if (!mounted) return;
     setState(() {
+      _isCashSale = false;
       _customerId = customer.id;
       _customer.text = customer.name;
       _phone.text = customer.phone;
@@ -395,6 +628,98 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       _national.text = customer.nationalId;
     });
     showBizSnack(context, 'مشتری «${customer.name}» ساخته و انتخاب شد.');
+  }
+
+  Future<void> _pickFromInventory() async {
+    final provider = context.read<BusinessSuiteProvider>();
+    if (provider.inventory.isEmpty) {
+      showBizSnack(
+        context,
+        'انبار خالی است؛ ابتدا در بخش کالا و انبارداری کالا ثبت کنید.',
+        error: true,
+      );
+      return;
+    }
+    var query = '';
+    final picked = await showModalBottomSheet<InventoryItem>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final visible = provider.inventory
+              .where((i) => query.isEmpty || i.name.contains(query))
+              .toList();
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'انتخاب کالا از انبار',
+                    style: lalezar(18, ctx.pal.textPrimary),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    onChanged: (v) => setLocal(() => query = v.trim()),
+                    style: vazir(14, ctx.pal.textPrimary),
+                    decoration: InputDecoration(
+                      hintText: 'جستجوی کالا…',
+                      hintStyle: vazir(13, ctx.pal.textMuted),
+                      filled: true,
+                      fillColor: ctx.pal.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: ctx.pal.border),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Flexible(
+                    child: visible.isEmpty
+                        ? const BizEmptyState(
+                            icon3d: 'invoice',
+                            title: 'کالایی پیدا نشد',
+                            message: 'عبارت جستجو را تغییر دهید.',
+                          )
+                        : ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final item in visible)
+                                ListTile(
+                                  title: Text(
+                                    item.name,
+                                    style: vazir(
+                                      14,
+                                      ctx.pal.textPrimary,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'موجودی ${FaNum.convert(amountText(item.stockQty))} ${item.unit} · ${Fmt.money(item.salePrice)}',
+                                    style: vazir(12, ctx.pal.textSecondary),
+                                  ),
+                                  trailing: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedAdd01,
+                                    color: BizColors.limeDeep,
+                                    size: 20,
+                                  ),
+                                  onTap: () => Navigator.pop(ctx, item),
+                                ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _items.add(_ItemDraft.fromInventory(picked)));
+    }
   }
 
   @override
@@ -405,6 +730,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     final draft = _draft(db);
     final existing = _existing;
     final employees = db.employees.where((e) => e.isActive).toList();
+    final issuedJalali = JalaliDate.fromDateTime(_issuedAt);
 
     return BizScaffold(
       title: existing == null && widget.invoiceId == null
@@ -436,409 +762,904 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           ),
         ),
       ],
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+      body: Column(
         children: [
-          BizHero(
-            title: 'مبلغ قابل پرداخت',
-            subtitle: moneyInWords(draft.grandTotal),
-            trailing: const Biz3dIcon('invoice', size: 72),
-            child: CounterText(
-              value: draft.grandTotal,
-              money: true,
-              style: lalezar(30, BizColors.lime),
-            ),
-          ),
-          const SectionTitle('مشخصات فاکتور'),
-          Row(
-            children: [
-              Expanded(
-                child: BizTextField(
-                  controller: _number,
-                  label: 'شماره فاکتور',
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _dateField(
-                  label: 'تاریخ صدور (شمسی)',
-                  value: JalaliDate.fromDateTime(_issuedAt).long,
-                  onTap: () => _pickDate(due: false),
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: _dateField(
-                  label: 'سررسید (شمسی)',
-                  value: _dueAt == null
-                      ? 'بدون سررسید'
-                      : JalaliDate.fromDateTime(_dueAt!).long,
-                  onTap: () => _pickDate(due: true),
-                  onClear: _dueAt == null
-                      ? null
-                      : () => setState(() => _dueAt = null),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _staffId,
-                    decoration: _dropdownDecoration('پرسنل مرتبط (پورسانت)'),
-                    style: vazir(14, pal.textPrimary),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('بدون پرسنل'),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              children: [
+                // ۱ مشخصات فاکتور
+                _section(
+                  index: 0,
+                  title: 'مشخصات فاکتور',
+                  subtitle:
+                      'عنوان ${_title.text.trim().isEmpty ? 'فروش' : _title.text.trim()} · شماره ${FaNum.convert(_number.text)} · ${issuedJalali.long}',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: BizTextField(
+                              controller: _title,
+                              label: 'عنوان فاکتور',
+                              hint: 'فروش',
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: BizTextField(
+                              controller: _number,
+                              label: 'شماره فاکتور (خودکار)',
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                        ],
                       ),
-                      for (final e in employees)
-                        DropdownMenuItem<String?>(
-                          value: e.id,
+                      if (_number.text.trim().isNotEmpty &&
+                          provider.invoiceNumberExists(
+                            _number.text.trim(),
+                            excludeId: draft.id,
+                          ))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
                           child: Text(
-                            e.title.isEmpty
-                                ? e.fullName
-                                : '${e.fullName} — ${e.title}',
+                            'این شماره قبلاً برای فاکتور دیگری ثبت شده است.',
+                            style: vazir(
+                              12.5,
+                              pal.danger,
+                              weight: FontWeight.w700,
+                            ),
                           ),
                         ),
+                      _dateField(
+                        label: 'تاریخ صدور (شمسی)',
+                        value: issuedJalali.long,
+                        onTap: () => _pickJalaliDate(due: false),
+                      ),
+                      Text(
+                        'تگ رنگی',
+                        style: vazir(
+                          13,
+                          pal.textSecondary,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final t in InvoiceTag.values)
+                            TagChip(
+                              label: t.label,
+                              colorValue: t.colorValue,
+                              selected: _tag == t,
+                              onTap: () => setState(() => _tag = t),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String?>(
+                              initialValue: _staffId,
+                              decoration: _dropdownDecoration(
+                                'پرسنل مرتبط (پورسانت)',
+                              ),
+                              style: vazir(14, pal.textPrimary),
+                              items: [
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('بدون پرسنل'),
+                                ),
+                                for (final e in employees)
+                                  DropdownMenuItem<String?>(
+                                    value: e.id,
+                                    child: Text(
+                                      e.title.isEmpty
+                                          ? e.fullName
+                                          : '${e.fullName} — ${e.title}',
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (v) => setState(() => _staffId = v),
+                            ),
+                          ),
+                          if (provider.projects.isNotEmpty) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: DropdownButtonFormField<String?>(
+                                initialValue: _projectId,
+                                decoration: _dropdownDecoration('پروژه مرتبط'),
+                                style: vazir(14, pal.textPrimary),
+                                items: [
+                                  const DropdownMenuItem<String?>(
+                                    value: null,
+                                    child: Text('بدون پروژه'),
+                                  ),
+                                  for (final project in provider.projects)
+                                    DropdownMenuItem<String?>(
+                                      value: project.id,
+                                      child: Text(project.name),
+                                    ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _projectId = v),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ],
-                    onChanged: (v) => setState(() => _staffId = v),
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (provider.projects.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: DropdownButtonFormField<String?>(
-                initialValue: _projectId,
-                decoration: _dropdownDecoration('پروژه مرتبط (اختیاری)'),
-                style: vazir(14, pal.textPrimary),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('بدون پروژه'),
-                  ),
-                  for (final project in provider.projects)
-                    DropdownMenuItem<String?>(
-                      value: project.id,
-                      child: Text(project.name),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _projectId = v),
-              ),
-            ),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final s in InvoiceStatus.values)
-                BizChip(
-                  label: s.label,
-                  color: invoiceStatusColor(context, s),
-                  selected: _status == s,
-                  onTap: () => setState(() => _status = s),
-                ),
-            ],
-          ),
-          const SectionTitle('خریدار'),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: DropdownButtonFormField<String?>(
-              initialValue: _customerId,
-              decoration: _dropdownDecoration('انتخاب از مشتریان ثبت‌شده'),
-              style: vazir(14, pal.textPrimary),
-              items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('— انتخاب مشتری (الزامی) —'),
-                ),
-                for (final c in provider.customers)
-                  DropdownMenuItem<String?>(
-                    value: c.id,
-                    child: Text(
-                      c.phone.isEmpty ? c.name : '${c.name} — ${c.phone}',
-                    ),
-                  ),
-              ],
-              onChanged: (id) {
-                setState(() {
-                  _customerId = id;
-                  final c = provider.customerById(id);
-                  if (c != null) {
-                    _customer.text = c.name;
-                    _phone.text = c.phone;
-                    _address.text = c.address;
-                    _national.text = c.nationalId;
-                  }
-                });
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: BizButton(
-              label: 'ساخت سریع مشتری جدید',
-              icon: HugeIcons.strokeRoundedUserAdd01,
-              dark: true,
-              expand: true,
-              onPressed: _quickCreateCustomer,
-            ),
-          ),
-          BizTextField(
-            controller: _customer,
-            label: 'نام خریدار *',
-            onChanged: (_) => setState(() {}),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: BizTextField(
-                  controller: _phone,
-                  label: 'تلفن خریدار',
-                  keyboardType: TextInputType.phone,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: BizTextField(
-                  controller: _national,
-                  label: 'کد ملی/شناسه',
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            ],
-          ),
-          BizTextField(
-            controller: _address,
-            label: 'نشانی خریدار',
-            maxLines: 2,
-            onChanged: (_) => setState(() {}),
-          ),
-          SectionTitle(
-            'اقلام فاکتور',
-            action: BizButton(
-              label: 'افزودن ردیف',
-              icon: HugeIcons.strokeRoundedAdd01,
-              onPressed: () => setState(() => _items.add(_ItemDraft())),
-            ),
-          ),
-          for (var i = 0; i < _items.length; i++) _itemCard(i),
-          const SectionTitle('جمع‌بندی'),
-          Row(
-            children: [
-              Expanded(
-                child: BizTextField(
-                  controller: _totalDiscount,
-                  label: 'تخفیف کلی',
-                  suffix: 'تومان',
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: BizTextField(
-                  controller: _shipping,
-                  label: 'هزینه ارسال',
-                  suffix: 'تومان',
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            ],
-          ),
-          BizCard(
-            child: Column(
-              children: [
-                _sumRow('جمع اقلام', draft.subtotal),
-                if (draft.itemsDiscount > 0)
-                  _sumRow('تخفیف اقلام', -draft.itemsDiscount),
-                if (draft.totalDiscount > 0)
-                  _sumRow('تخفیف کلی', -draft.totalDiscount),
-                if (draft.itemsTax > 0) _sumRow('مالیات', draft.itemsTax),
-                if (draft.shippingCost > 0)
-                  _sumRow('ارسال', draft.shippingCost),
-                const Divider(height: 18),
-                _sumRow('مبلغ قابل پرداخت', draft.grandTotal, grand: true),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    'به حروف: ${moneyInWords(draft.grandTotal)}',
-                    style: vazir(
-                      12.5,
-                      pal.textSecondary,
-                      weight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SectionTitle('توضیحات و شرایط'),
-          BizTextField(
-            controller: _terms,
-            label: 'شرایط پرداخت',
-            hint: 'مثلاً: ۵۰٪ پیش‌پرداخت، مابقی هنگام تحویل',
-            onChanged: (_) => setState(() {}),
-          ),
-          BizTextField(
-            controller: _notes,
-            label: 'توضیحات',
-            maxLines: 2,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SectionTitle('سربرگ فاکتور'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final t in LetterheadTemplate.values)
-                BizChip(
-                  label: t.label,
-                  color: BizColors.limeDeep,
-                  selected: _letterhead == t,
-                  onTap: () => setState(() => _letterhead = t),
-                ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'پیش‌نمایش زنده',
-                    style: vazir(
-                      13.5,
-                      pal.textPrimary,
-                      weight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Switch(
-                  value: _showPreview,
-                  activeThumbColor: BizColors.limeDeep,
-                  onChanged: (v) => setState(() => _showPreview = v),
-                ),
-              ],
-            ),
-          ),
-          if (_showPreview)
-            InvoicePreview(invoice: draft, profile: provider.profile),
-          if (existing != null) ...[
-            SectionTitle(
-              'تاریخچه پرداخت',
-              action: existing.remaining > 0
-                  ? BizButton(
-                      label: 'ثبت پرداخت',
-                      icon: HugeIcons.strokeRoundedCash01,
-                      onPressed: () => _recordPayment(existing),
-                    )
-                  : null,
-            ),
-            if (existing.payments.isEmpty)
-              const BizEmptyState(
-                icon3d: 'invoice',
-                title: 'پرداختی ثبت نشده',
-                message: 'پرداخت‌های جزئی این فاکتور اینجا نمایش داده می‌شود.',
-              )
-            else
-              for (final p in existing.payments)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: BizCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        HugeIcon(
-                          icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-                          color: pal.success,
-                          size: 20,
+                const SizedBox(height: 12),
+                // ۲ طرف حساب
+                _section(
+                  index: 1,
+                  title: 'طرف حساب',
+                  subtitle: _isCashSale
+                      ? 'فروش نقدی · نام روی فاکتور'
+                      : '${_customer.text.trim().isEmpty ? 'مشتری انتخاب نشده' : _customer.text.trim()} · نام روی فاکتور',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _modeButton(
+                              label: 'انتخاب مشتری',
+                              selected: !_isCashSale,
+                              onTap: () => setState(() => _isCashSale = false),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _modeButton(
+                              label: 'فروش نقدی',
+                              selected: _isCashSale,
+                              onTap: () => setState(() => _isCashSale = true),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      if (!_isCashSale) ...[
+                        DropdownButtonFormField<String?>(
+                          initialValue: _customerId,
+                          decoration: _dropdownDecoration(
+                            'انتخاب از مشتریان ثبت‌شده',
+                          ),
+                          style: vazir(14, pal.textPrimary),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('— انتخاب مشتری (الزامی) —'),
+                            ),
+                            for (final c in provider.customers)
+                              DropdownMenuItem<String?>(
+                                value: c.id,
+                                child: Text(
+                                  c.phone.isEmpty
+                                      ? c.name
+                                      : '${c.name} — ${c.phone}',
+                                ),
+                              ),
+                          ],
+                          onChanged: (id) {
+                            setState(() {
+                              _customerId = id;
+                              final c = provider.customerById(id);
+                              if (c != null) {
+                                _customer.text = c.name;
+                                _phone.text = c.phone;
+                                _address.text = c.address;
+                                _national.text = c.nationalId;
+                              }
+                            });
+                          },
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            '${p.method} | ${JalaliDate.fromDateTime(p.date).numeric}'
-                            '${p.note.isEmpty ? '' : ' | ${p.note}'}',
-                            style: vazir(13, pal.textPrimary),
+                        const SizedBox(height: 12),
+                        BizButton(
+                          label: 'ساخت سریع مشتری جدید',
+                          icon: HugeIcons.strokeRoundedUserAdd01,
+                          dark: true,
+                          expand: true,
+                          onPressed: _quickCreateCustomer,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      BizTextField(
+                        controller: _customer,
+                        label: _isCashSale
+                            ? 'نام روی فاکتور (اختیاری)'
+                            : 'نام روی فاکتور *',
+                        hint: _isCashSale ? 'فروش نقدی' : null,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: BizTextField(
+                              controller: _phone,
+                              label: 'تلفن خریدار',
+                              keyboardType: TextInputType.phone,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: BizTextField(
+                              controller: _national,
+                              label: 'کد ملی/اقتصادی',
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                        ],
+                      ),
+                      BizTextField(
+                        controller: _address,
+                        label: 'نشانی خریدار',
+                        maxLines: 2,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // ۳ آیتم‌ها
+                _section(
+                  index: 2,
+                  title: 'آیتم‌ها',
+                  subtitle: _items.isEmpty
+                      ? 'هنوز آیتمی اضافه نشده'
+                      : '${FaNum.ofInt(_items.length)} ردیف · ${Fmt.money(draft.subtotal)}',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: BizButton(
+                              label: 'افزودن از انبار',
+                              icon: HugeIcons.strokeRoundedPackage,
+                              dark: true,
+                              expand: true,
+                              onPressed: _pickFromInventory,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: BizButton(
+                              label: 'خدمت / ردیف دستی',
+                              icon: HugeIcons.strokeRoundedAdd01,
+                              expand: true,
+                              onPressed: () =>
+                                  setState(() => _items.add(_ItemDraft())),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (_items.isEmpty)
+                        const BizEmptyState(
+                          icon3d: 'invoice',
+                          title: 'آیتمی در فاکتور نیست',
+                          message:
+                              'از انبار کالا انتخاب کنید یا یک خدمت/ردیف دستی اضافه کنید.',
+                        )
+                      else
+                        for (var i = 0; i < _items.length; i++) _itemCard(i),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // ۴ تنظیمات و تسویه
+                _section(
+                  index: 3,
+                  title: 'تنظیمات و تسویه',
+                  subtitle:
+                      'مالیات ${FaNum.convert(amountText(parseAmount(_taxPercent.text)))}٪ · '
+                      '${_roundingUnit > 0 ? 'رند ${FaNum.convert(amountText(_roundingUnit))} تومان' : 'بدون رند'} · تخفیف کل',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: BizTextField(
+                              controller: _taxPercent,
+                              label: 'مالیات کل',
+                              suffix: '٪',
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: BizTextField(
+                              controller: _shipping,
+                              label: 'هزینه ارسال',
+                              suffix: 'تومان',
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        'رند شدن مبلغ نهایی',
+                        style: vazir(
+                          13,
+                          pal.textSecondary,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final unit in [0, 100, 500, 1000, 5000])
+                            BizChip(
+                              label: unit == 0
+                                  ? 'بدون رند'
+                                  : '${FaNum.convert('$unit')} تومان',
+                              color: BizColors.limeDeep,
+                              selected: _roundingUnit == unit,
+                              onTap: () => setState(() => _roundingUnit = unit),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: BizTextField(
+                              controller: _totalDiscount,
+                              label: 'تخفیف کل',
+                              suffix: _discountIsPercent ? '٪' : 'تومان',
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: _modeButton(
+                                      label: 'تومان',
+                                      selected: !_discountIsPercent,
+                                      onTap: () => setState(
+                                        () => _discountIsPercent = false,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: _modeButton(
+                                      label: '٪',
+                                      selected: _discountIsPercent,
+                                      onTap: () => setState(
+                                        () => _discountIsPercent = true,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        'نحوه تسویه',
+                        style: vazir(
+                          13,
+                          pal.textSecondary,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _modeButton(
+                              label: 'تسویه تا چند روز',
+                              selected: _settlementByDays,
+                              onTap: () =>
+                                  setState(() => _settlementByDays = true),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _modeButton(
+                              label: 'تاریخ مشخص',
+                              selected: !_settlementByDays,
+                              onTap: () =>
+                                  setState(() => _settlementByDays = false),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (_settlementByDays)
+                        BizTextField(
+                          controller: _settlementDays,
+                          label: 'تسویه تا چند روز دیگر؟',
+                          suffix: 'روز',
+                          keyboardType: TextInputType.number,
+                          onChanged: (v) {
+                            final days = parseAmount(v).toInt();
+                            setState(() {
+                              _dueAt = days > 0
+                                  ? DateTime(
+                                      _issuedAt.year,
+                                      _issuedAt.month,
+                                      _issuedAt.day,
+                                    ).add(Duration(days: days))
+                                  : null;
+                            });
+                          },
+                        )
+                      else
+                        _dateField(
+                          label: 'تاریخ تسویه (شمسی)',
+                          value: _dueAt == null
+                              ? 'بدون سررسید'
+                              : JalaliDate.fromDateTime(_dueAt!).long,
+                          onTap: () => _pickJalaliDate(due: true),
+                          onClear: _dueAt == null
+                              ? null
+                              : () => setState(() {
+                                  _dueAt = null;
+                                  _settlementDays.clear();
+                                }),
+                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final (label, date) in _settlementPresets())
+                            BizChip(
+                              label: label,
+                              color: BizColors.limeDeep,
+                              selected:
+                                  _dueAt != null &&
+                                  _dueAt!.year == date.year &&
+                                  _dueAt!.month == date.month &&
+                                  _dueAt!.day == date.day,
+                              onTap: () => _setDue(date),
+                            ),
+                          BizChip(
+                            label: 'بدون سررسید',
+                            color: pal.textMuted,
+                            selected: _dueAt == null,
+                            onTap: () => setState(() {
+                              _dueAt = null;
+                              _settlementDays.clear();
+                            }),
+                          ),
+                        ],
+                      ),
+                      if (_dueAt != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          'سررسید: ${JalaliDate.fromDateTime(_dueAt!).long}',
+                          style: vazir(
+                            12.5,
+                            BizColors.limeDeep,
+                            weight: FontWeight.w800,
                           ),
                         ),
-                        Text(
-                          Fmt.money(p.amount),
+                      ],
+                      const SizedBox(height: 14),
+                      BizTextField(
+                        controller: _terms,
+                        label: 'شرایط پرداخت',
+                        hint: 'مثلاً: ۵۰٪ پیش‌پرداخت، مابقی هنگام تحویل',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      BizTextField(
+                        controller: _notes,
+                        label: 'یادداشت چاپی روی فاکتور',
+                        maxLines: 2,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final s in InvoiceStatus.values)
+                            BizChip(
+                              label: s.label,
+                              color: invoiceStatusColor(context, s),
+                              selected: _status == s,
+                              onTap: () => setState(() => _status = s),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                // خلاصه زنده
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: BizColors.black,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _darkSumRow('جمع اقلام', draft.subtotal),
+                      if (draft.itemsDiscount > 0)
+                        _darkSumRow('تخفیف اقلام', -draft.itemsDiscount),
+                      if (draft.totalDiscount > 0)
+                        _darkSumRow('تخفیف کل', -draft.totalDiscount),
+                      if (draft.itemsTax > 0)
+                        _darkSumRow('مالیات اقلام', draft.itemsTax),
+                      if (draft.invoiceTax > 0)
+                        _darkSumRow('مالیات کل', draft.invoiceTax),
+                      if (draft.shippingCost > 0)
+                        _darkSumRow('ارسال', draft.shippingCost),
+                      if (draft.roundingAmount != 0)
+                        _darkSumRow('رند شدن', draft.roundingAmount),
+                      const Divider(color: Colors.white24, height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'قابل پرداخت',
+                            style: vazir(
+                              14,
+                              Colors.white,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
+                          CounterText(
+                            value: draft.grandTotal,
+                            money: true,
+                            style: lalezar(22, BizColors.lime),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'به حروف: ${moneyInWords(draft.grandTotal)}',
+                        style: vazir(12, Colors.white.withValues(alpha: .65)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SectionTitle('سربرگ فاکتور'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final t in LetterheadTemplate.values)
+                      BizChip(
+                        label: t.label,
+                        color: BizColors.limeDeep,
+                        selected: _letterhead == t,
+                        onTap: () => setState(() => _letterhead = t),
+                      ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'پیش‌نمایش زنده سربرگ',
                           style: vazir(
-                            13,
+                            13.5,
                             pal.textPrimary,
                             weight: FontWeight.w800,
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'حذف پرداخت',
-                          onPressed: () async {
-                            await provider.removePayment(existing.id, p.id);
-                            if (mounted) setState(() {});
-                          },
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedDelete02,
-                            color: pal.danger,
-                            size: 19,
+                      ),
+                      Switch(
+                        value: _showPreview,
+                        activeThumbColor: BizColors.limeDeep,
+                        onChanged: (v) => setState(() => _showPreview = v),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_showPreview)
+                  InvoicePreview(invoice: draft, profile: provider.profile),
+                if (existing != null) ...[
+                  SectionTitle(
+                    'تاریخچه پرداخت',
+                    action: existing.remaining > 0
+                        ? BizButton(
+                            label: 'ثبت پرداخت',
+                            icon: HugeIcons.strokeRoundedCash01,
+                            onPressed: () => _recordPayment(existing),
+                          )
+                        : null,
+                  ),
+                  if (existing.payments.isEmpty)
+                    const BizEmptyState(
+                      icon3d: 'invoice',
+                      title: 'پرداختی ثبت نشده',
+                      message:
+                          'پرداخت‌های جزئی این فاکتور اینجا نمایش داده می‌شود.',
+                    )
+                  else
+                    for (final p in existing.payments)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: BizCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
+                          child: Row(
+                            children: [
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                                color: pal.success,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '${p.method} | ${JalaliDate.fromDateTime(p.date).numeric}'
+                                  '${p.note.isEmpty ? '' : ' | ${p.note}'}',
+                                  style: vazir(13, pal.textPrimary),
+                                ),
+                              ),
+                              Text(
+                                Fmt.money(p.amount),
+                                style: vazir(
+                                  13,
+                                  pal.textPrimary,
+                                  weight: FontWeight.w800,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'حذف پرداخت',
+                                onPressed: () async {
+                                  await provider.removePayment(
+                                    existing.id,
+                                    p.id,
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                                icon: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedDelete02,
+                                  color: pal.danger,
+                                  size: 19,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  if (existing.remaining > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'مانده قابل پرداخت: ${Fmt.money(existing.remaining)}',
+                        style: vazir(14, pal.danger, weight: FontWeight.w900),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          // نوار ذخیره پایین
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            decoration: BoxDecoration(
+              color: pal.background,
+              border: Border(top: BorderSide(color: pal.border)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: FilledButton(
+                    onPressed: _saveAndShow,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BizColors.lime,
+                      foregroundColor: BizColors.onLime,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    child: Text(
+                      'قابل پرداخت ${Fmt.compactMoneyShort(draft.grandTotal)} · ذخیره و نمایش',
+                      style: vazir(
+                        13.5,
+                        BizColors.onLime,
+                        weight: FontWeight.w900,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final saved = await _save(draft: true);
+                      if (saved == null || !mounted) return;
+                      if (context.canPop()) context.pop();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: pal.textPrimary,
+                      side: BorderSide(color: pal.border),
+                      backgroundColor: pal.surface,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    child: Text(
+                      'ذخیره پیش‌نویس',
+                      style: vazir(
+                        13.5,
+                        pal.textPrimary,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<(String, DateTime)> _settlementPresets() {
+    final base = DateTime(_issuedAt.year, _issuedAt.month, _issuedAt.day);
+    final jalali = JalaliDate.fromDateTime(base);
+    final endOfMonth = JalaliDate(
+      jalali.year,
+      jalali.month,
+      jalali.monthLength,
+    ).toDateTime();
+    return [
+      ('فردا', base.add(const Duration(days: 1))),
+      ('هفته دیگر', base.add(const Duration(days: 7))),
+      (
+        'آخر ماه',
+        endOfMonth.isAfter(base)
+            ? endOfMonth
+            : jalali
+                  .addMonths(1)
+                  .let(
+                    (j) =>
+                        JalaliDate(j.year, j.month, j.monthLength).toDateTime(),
+                  ),
+      ),
+      ('دو ماهه', jalali.addMonths(2).toDateTime()),
+      ('سه ماهه', jalali.addMonths(3).toDateTime()),
+      ('شش ماهه', jalali.addMonths(6).toDateTime()),
+    ];
+  }
+
+  Widget _section({
+    required int index,
+    required String title,
+    required String subtitle,
+    required Widget child,
+  }) {
+    final pal = context.pal;
+    final expanded = _expanded[index];
+    return BizCard(
+      padding: EdgeInsets.zero,
+      radius: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _expanded[index] = !expanded),
+            borderRadius: BorderRadius.circular(24),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: BizColors.black,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      FaNum.ofInt(index + 1),
+                      style: lalezar(15, BizColors.lime),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: vazir(
+                            15,
+                            pal.textPrimary,
+                            weight: FontWeight.w900,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: vazir(11.5, pal.textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                ),
-            if (existing.remaining > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'مانده قابل پرداخت: ${Fmt.money(existing.remaining)}',
-                  style: vazir(14, pal.danger, weight: FontWeight.w900),
-                ),
+                  HugeIcon(
+                    icon: expanded
+                        ? HugeIcons.strokeRoundedArrowUp01
+                        : HugeIcons.strokeRoundedArrowDown01,
+                    color: pal.textMuted,
+                    size: 20,
+                  ),
+                ],
               ),
-          ],
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: BizButton(
-                  label: 'ذخیره فاکتور',
-                  icon: HugeIcons.strokeRoundedTick02,
-                  expand: true,
-                  onPressed: () async {
-                    final saved = await _save();
-                    if (saved != null && mounted && context.canPop())
-                      context.pop();
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: BizButton(
-                  label: 'PDF و اشتراک',
-                  icon: HugeIcons.strokeRoundedPdf01,
-                  dark: true,
-                  expand: true,
-                  onPressed: () async {
-                    final saved = await _save();
-                    if (saved != null)
-                      await shareInvoicePdf(saved, provider.profile);
-                  },
-                ),
-              ),
-            ],
+            ),
           ),
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: child,
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _modeButton({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final pal = context.pal;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? BizColors.black : pal.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? BizColors.black : pal.border),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: vazir(
+            13,
+            selected ? BizColors.lime : pal.textPrimary,
+            weight: FontWeight.w800,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }
@@ -922,11 +1743,19 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
 
   Widget _itemCard(int index) {
     final pal = context.pal;
+    final provider = context.read<BusinessSuiteProvider>();
     final item = _items[index];
     final total = item.toItem().total;
+    final stock = provider.inventoryById(item.inventoryItemId);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: BizCard(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: pal.background,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: pal.border),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -934,29 +1763,29 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
               children: [
                 Expanded(
                   child: Text(
-                    'ردیف ${FaNum.ofInt(index + 1)}',
-                    style: lalezar(15, pal.textPrimary),
+                    'ردیف ${FaNum.ofInt(index + 1)}'
+                    '${stock != null ? ' · از انبار (موجودی ${FaNum.convert(amountText(stock.stockQty))} ${stock.unit})' : ''}',
+                    style: lalezar(14, pal.textPrimary),
                   ),
                 ),
                 Text(
                   Fmt.money(total),
                   style: vazir(13, BizColors.limeDeep, weight: FontWeight.w900),
                 ),
-                if (_items.length > 1)
-                  IconButton(
-                    tooltip: 'حذف ردیف',
-                    onPressed: () => setState(() {
-                      _items.removeAt(index).dispose();
-                    }),
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedDelete02,
-                      color: pal.danger,
-                      size: 19,
-                    ),
+                IconButton(
+                  tooltip: 'حذف ردیف',
+                  onPressed: () => setState(() {
+                    _items.removeAt(index).dispose();
+                  }),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedDelete02,
+                    color: pal.danger,
+                    size: 19,
                   ),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             BizTextField(
               controller: item.name,
               label: 'نام کالا/خدمت *',
@@ -1023,29 +1852,23 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     );
   }
 
-  Widget _sumRow(String label, num value, {bool grand = false}) {
-    final pal = context.pal;
+  Widget _darkSumRow(String label, num value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: vazir(
-              grand ? 15 : 13,
-              pal.textPrimary,
-              weight: grand ? FontWeight.w900 : FontWeight.w500,
-            ),
-          ),
+          Text(label, style: vazir(13, Colors.white.withValues(alpha: .75))),
           Text(
             Fmt.money(value),
-            style: grand
-                ? lalezar(18, BizColors.limeDeep)
-                : vazir(13, pal.textPrimary, weight: FontWeight.w700),
+            style: vazir(13, Colors.white, weight: FontWeight.w700),
           ),
         ],
       ),
     );
   }
+}
+
+extension<T> on T {
+  R let<R>(R Function(T) f) => f(this);
 }
