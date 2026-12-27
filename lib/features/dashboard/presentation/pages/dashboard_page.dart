@@ -992,6 +992,22 @@ class _ChecksCard extends StatelessWidget {
                 color: Colors.white,
               ),
             ),
+            if (checks.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                'جمع نزدیک و گذشته: ${Fmt.money(dashboard.upcomingChecksTotal)}'
+                '${dashboard.overdueChecksCount > 0 ? ' · ${FaNum.ofInt(dashboard.overdueChecksCount)} سررسیدگذشته' : ''}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: dashboard.overdueChecksCount > 0
+                      ? const Color(0xFFFF9D9D)
+                      : Colors.white60,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (checks.isEmpty)
               const Expanded(

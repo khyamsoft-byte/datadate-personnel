@@ -6,6 +6,7 @@ import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/jalali.dart';
+import '../../core/widgets/jalali_picker.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
 import 'image_picker_helper.dart';
@@ -15,37 +16,49 @@ import 'widgets.dart';
 /// اعلان سیستمی در این نسخه فعال نیست (پلاگین نوتیفیکیشن موجود نیست)؛
 /// یادآوری‌ها در همین صفحه و بنر مرکز اعلان نمایش داده می‌شوند.
 class ChecksPage extends StatefulWidget {
-  const ChecksPage({super.key,this.autoAdd=false});
- final bool autoAdd;
+  const ChecksPage({super.key, this.autoAdd = false});
+  final bool autoAdd;
 
   @override
   State<ChecksPage> createState() => _ChecksPageState();
 }
 
 class _ChecksPageState extends State<ChecksPage> {
- @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>_createCheck());}
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoAdd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _createCheck());
+    }
+  }
+
   CheckDirection? _direction;
   CheckStatus? _status;
   bool _onlyUpcoming = false;
   String _query = '';
 
-  Future<void> _createCheck() async {
+  Future<void> _createCheck({BizCheck? existing}) async {
     final provider = context.read<BusinessSuiteProvider>();
-    final amount = TextEditingController();
-    final bank = TextEditingController();
-    final number = TextEditingController();
-    final note = TextEditingController();
-    var direction = CheckDirection.received;
-    String? customerId;
-    String? invoiceId;
-    String? projectId;
-    var dueAt = DateTime.now().add(const Duration(days: 7));
-    String? photo;
+    final amount = TextEditingController(
+      text: existing == null ? '' : amountText(existing.amount),
+    );
+    final bank = TextEditingController(text: existing?.bank ?? '');
+    final number = TextEditingController(text: existing?.checkNumber ?? '');
+    final note = TextEditingController(text: existing?.note ?? '');
+    var direction = existing?.direction ?? CheckDirection.received;
+    String? customerId = existing?.customerId;
+    String? invoiceId = existing?.invoiceId;
+    String? projectId = existing?.projectId;
+    var dueAt = existing?.dueAt ?? DateTime.now().add(const Duration(days: 7));
+    String? photo = existing?.photoDataUrl;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text('چک جدید', style: lalezar(18, ctx.pal.textPrimary)),
+          title: Text(
+            existing == null ? 'چک جدید' : 'ویرایش چک',
+            style: lalezar(18, ctx.pal.textPrimary),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -57,6 +70,9 @@ class _ChecksPageState extends State<ChecksPage> {
                     for (final d in CheckDirection.values)
                       BizChip(
                         label: 'چک ${d.label}',
+                        icon: d == CheckDirection.received
+                            ? HugeIcons.strokeRoundedMoneyReceive01
+                            : HugeIcons.strokeRoundedMoneySend01,
                         color: BizColors.limeDeep,
                         selected: direction == d,
                         onTap: () => setLocal(() => direction = d),
@@ -141,16 +157,14 @@ class _ChecksPageState extends State<ChecksPage> {
                   dark: true,
                   expand: true,
                   onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: dueAt,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2100),
-                      helpText: 'تاریخ سررسید چک',
-                      cancelText: 'لغو',
-                      confirmText: 'تأیید',
+                    final picked = await showJalaliDatePicker(
+                      ctx,
+                      initial: JalaliDate.fromDateTime(dueAt),
+                      title: 'تاریخ سررسید چک',
                     );
-                    if (picked != null) setLocal(() => dueAt = picked);
+                    if (picked != null) {
+                      setLocal(() => dueAt = picked.toDateTime());
+                    }
                   },
                 ),
                 const SizedBox(height: 10),
@@ -182,7 +196,7 @@ class _ChecksPageState extends State<ChecksPage> {
               child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
             ),
             BizButton(
-              label: 'ثبت چک',
+              label: existing == null ? 'ثبت چک' : 'ذخیره تغییرات',
               onPressed: () => Navigator.pop(ctx, true),
             ),
           ],
@@ -196,23 +210,30 @@ class _ChecksPageState extends State<ChecksPage> {
       return;
     }
     final customer = provider.customerById(customerId);
-    await provider.addCheck(
-      BizCheck(
-        id: BusinessSuiteProvider.newId(),
-        direction: direction,
-        amount: value,
-        dueAt: dueAt,
-        customerId: customerId,
-        customerName: customer?.name ?? '',
-        bank: bank.text.trim(),
-        checkNumber: number.text.trim(),
-        invoiceId: invoiceId,
-        projectId: projectId,
-        photoDataUrl: photo,
-        note: note.text.trim(),
-      ),
+    final check = BizCheck(
+      id: existing?.id ?? BusinessSuiteProvider.newId(),
+      direction: direction,
+      amount: value,
+      dueAt: dueAt,
+      customerId: customerId,
+      customerName: customer?.name ?? existing?.customerName ?? '',
+      bank: bank.text.trim(),
+      checkNumber: number.text.trim(),
+      status: existing?.status ?? CheckStatus.pending,
+      invoiceId: invoiceId,
+      projectId: projectId,
+      photoDataUrl: photo,
+      note: note.text.trim(),
+      createdAt: existing?.createdAt,
     );
-    if (mounted) showBizSnack(context, 'چک ثبت شد.');
+    if (existing == null) {
+      await provider.addCheck(check);
+    } else {
+      await provider.updateCheck(check);
+    }
+    if (mounted) {
+      showBizSnack(context, existing == null ? 'چک ثبت شد.' : 'چک ویرایش شد.');
+    }
   }
 
   Widget _dropdown<T>(
@@ -274,79 +295,50 @@ class _ChecksPageState extends State<ChecksPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 BizHero(
-                  title: 'چک‌های در انتظار',
+                  title: 'چک‌های نزدیک',
                   subtitle:
-                      'دریافتی: ${Fmt.money(provider.pendingReceivedChecksTotal)} | پرداختی: ${Fmt.money(provider.pendingIssuedChecksTotal)}',
-                  trailing: const Biz3dIcon('license', size: 84),
-                  child: CounterText(
-                    value: provider.upcomingChecksTotal,
-                    money: true,
-                    style: lalezar(24, BizColors.lime),
+                      'جمع چک‌های نزدیک سررسید و سررسیدگذشته · یادآوری '
+                      '${FaNum.ofInt(provider.checkReminderDays)} روز قبل فعال است',
+                  trailing: const Biz3dIcon('license', size: 76),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CounterText(
+                        value: provider.upcomingChecksTotal,
+                        money: true,
+                        style: lalezar(28, BizColors.lime),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _heroGlassBox(
+                            'دریافتی در انتظار',
+                            provider.pendingReceivedChecksTotal,
+                            HugeIcons.strokeRoundedMoneyReceive01,
+                          ),
+                          const SizedBox(width: 9),
+                          _heroGlassBox(
+                            'پرداختی در انتظار',
+                            provider.pendingIssuedChecksTotal,
+                            HugeIcons.strokeRoundedMoneySend01,
+                          ),
+                          const SizedBox(width: 9),
+                          _heroGlassBox(
+                            'سررسیدگذشته',
+                            provider.overdueChecksTotal,
+                            HugeIcons.strokeRoundedAlert02,
+                            danger: provider.overdueChecksTotal > 0,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                if (upcoming.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: BizColors.black,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: provider.overdueChecksTotal > 0
-                            ? pal.danger
-                            : BizColors.lime,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedAlert02,
-                              color: provider.overdueChecksTotal > 0
-                                  ? pal.danger
-                                  : BizColors.lime,
-                              size: 21,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                'مرکز یادآوری: ${FaNum.ofInt(upcoming.length)} چک نزدیک سررسید یا سررسیدگذشته',
-                                style: vazir(
-                                  13.5,
-                                  Colors.white,
-                                  weight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        for (final c in upcoming.take(5))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 7),
-                            child: Text(
-                              '${c.direction.label} ${Fmt.money(c.amount)}'
-                              '${c.customerName.isEmpty ? '' : ' — ${c.customerName}'}'
-                              ' | ${c.daysUntilDue < 0
-                                  ? '${FaNum.ofInt(-c.daysUntilDue)} روز از سررسید گذشته'
-                                  : c.daysUntilDue == 0
-                                  ? 'سررسید امروز'
-                                  : '${FaNum.ofInt(c.daysUntilDue)} روز مانده'}',
-                              style: vazir(
-                                12.5,
-                                c.isOverdue
-                                    ? const Color(0xFFFFB4B4)
-                                    : Colors.white.withValues(alpha: .85),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 14),
+                _reminderBanner(provider),
                 const SectionTitle('یادآوری سررسید'),
                 BizCard(
+                  glass: true,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -359,6 +351,7 @@ class _ChecksPageState extends State<ChecksPage> {
                               label: days == 0
                                   ? 'فقط سررسیدگذشته'
                                   : '${FaNum.ofInt(days)} روز قبل',
+                              icon: HugeIcons.strokeRoundedNotification01,
                               color: BizColors.limeDeep,
                               selected: provider.checkReminderDays == days,
                               onTap: () => provider.setCheckReminderDays(days),
@@ -404,6 +397,7 @@ class _ChecksPageState extends State<ChecksPage> {
                   children: [
                     BizChip(
                       label: 'همه',
+                      icon: HugeIcons.strokeRoundedMoney01,
                       color: pal.textSecondary,
                       selected:
                           _direction == null &&
@@ -418,6 +412,9 @@ class _ChecksPageState extends State<ChecksPage> {
                     for (final d in CheckDirection.values)
                       BizChip(
                         label: d.label,
+                        icon: d == CheckDirection.received
+                            ? HugeIcons.strokeRoundedMoneyReceive01
+                            : HugeIcons.strokeRoundedMoneySend01,
                         color: BizColors.limeDeep,
                         selected: _direction == d,
                         onTap: () => setState(
@@ -427,6 +424,7 @@ class _ChecksPageState extends State<ChecksPage> {
                     for (final s in CheckStatus.values)
                       BizChip(
                         label: s.label,
+                        icon: _statusIcon(s),
                         color: _statusColor(s),
                         selected: _status == s,
                         onTap: () =>
@@ -434,6 +432,7 @@ class _ChecksPageState extends State<ChecksPage> {
                       ),
                     BizChip(
                       label: 'نزدیک سررسید',
+                      icon: HugeIcons.strokeRoundedNotification01,
                       color: pal.warning,
                       selected: _onlyUpcoming,
                       onTap: () =>
@@ -477,6 +476,166 @@ class _ChecksPageState extends State<ChecksPage> {
     };
   }
 
+  List<List<dynamic>> _statusIcon(CheckStatus status) => switch (status) {
+    CheckStatus.pending => HugeIcons.strokeRoundedClock01,
+    CheckStatus.collected => HugeIcons.strokeRoundedCheckmarkCircle02,
+    CheckStatus.bounced => HugeIcons.strokeRoundedCancel01,
+    CheckStatus.transferred => HugeIcons.strokeRoundedArrowLeftRight,
+  };
+
+  /// باکس گلس داخل هیروی مشکی چک‌ها.
+  Widget _heroGlassBox(
+    String label,
+    num value,
+    List<List<dynamic>> icon, {
+    bool danger = false,
+  }) {
+    return Expanded(
+      child: GlassPanel(
+        dark: true,
+        radius: 16,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                HugeIcon(
+                  icon: icon,
+                  color: danger ? const Color(0xFFFF9D9D) : BizColors.lime,
+                  size: 15,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                Fmt.compactMoney(value),
+                maxLines: 1,
+                style: vazir(
+                  14.5,
+                  danger ? const Color(0xFFFFB4B4) : Colors.white,
+                  weight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// بنر یادآوری سررسید مطابق کانسپت: کهربایی، با شمار چک‌های این هفته
+  /// و سررسیدگذشته‌ها؛ وقتی چکی نزدیک نیست حالت آرام سبز نشان می‌دهد.
+  Widget _reminderBanner(BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final overdue = provider.overdueChecks;
+    final thisWeek = provider.checksDueWithin(7);
+    final hasAlert = overdue.isNotEmpty || thisWeek.isNotEmpty;
+    final bg = overdue.isNotEmpty
+        ? pal.danger.withValues(alpha: .12)
+        : hasAlert
+        ? const Color(0xFFFBF0DC)
+        : BizColors.lime.withValues(alpha: .16);
+    final fg = overdue.isNotEmpty
+        ? pal.danger
+        : hasAlert
+        ? const Color(0xFF9A6A14)
+        : BizColors.limeDeep;
+    final message = overdue.isNotEmpty
+        ? '${FaNum.ofInt(overdue.length)} چک سررسیدگذشته دارید · '
+              '${Fmt.money(provider.overdueChecksTotal)}'
+              '${thisWeek.isEmpty ? '' : ' · ${FaNum.ofInt(thisWeek.length)} چک این هفته سررسید می‌شود'}'
+        : thisWeek.isNotEmpty
+        ? '${FaNum.ofInt(thisWeek.length)} چک این هفته سررسید می‌شود · '
+              'یادآوری ${FaNum.ofInt(provider.checkReminderDays)} روز قبل فعال است'
+        : 'چکی نزدیک سررسید نیست · یادآوری '
+              '${FaNum.ofInt(provider.checkReminderDays)} روز قبل فعال است';
+    return GlassPanel(
+      radius: 18,
+      tint: bg,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              HugeIcon(
+                icon: overdue.isNotEmpty
+                    ? HugeIcons.strokeRoundedAlert02
+                    : HugeIcons.strokeRoundedNotification01,
+                color: fg,
+                size: 20,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  message,
+                  style: vazir(13, fg, weight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          for (final c in [...overdue, ...thisWeek].take(4))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'چک ${c.direction.label} ${Fmt.money(c.amount)}'
+                '${c.customerName.isEmpty ? '' : ' · ${c.customerName}'}'
+                ' · ${c.daysUntilDue < 0
+                    ? '${FaNum.ofInt(-c.daysUntilDue)} روز از سررسید گذشته'
+                    : c.daysUntilDue == 0
+                    ? 'سررسید امروز'
+                    : '${FaNum.ofInt(c.daysUntilDue)} روز مانده'}',
+                style: vazir(
+                  12,
+                  c.isOverdue ? pal.danger : pal.textSecondary,
+                  weight: c.isOverdue ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteCheck(BizCheck check) async {
+    final provider = context.read<BusinessSuiteProvider>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('حذف چک', style: lalezar(18, ctx.pal.textPrimary)),
+        content: Text(
+          'چک ${check.direction.label} ${Fmt.money(check.amount)} حذف شود؟',
+          style: vazir(13, ctx.pal.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('انصراف', style: vazir(13, ctx.pal.textSecondary)),
+          ),
+          BizButton(
+            label: 'حذف',
+            dark: true,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await provider.deleteCheck(check.id);
+  }
+
   Widget _checkCard(BizCheck check, BusinessSuiteProvider provider) {
     final pal = context.pal;
     final photo = bizImageProvider(check.photoDataUrl);
@@ -484,10 +643,30 @@ class _ChecksPageState extends State<ChecksPage> {
         ? null
         : provider.invoiceById(check.invoiceId!);
     final project = provider.projectById(check.projectId);
+    final nearDue =
+        check.status == CheckStatus.pending &&
+        check.daysUntilDue >= 0 &&
+        check.daysUntilDue <= provider.checkReminderDays;
+    final stateLabel = check.isOverdue
+        ? 'سررسیدگذشته'
+        : check.status == CheckStatus.collected
+        ? 'تسویه'
+        : nearDue
+        ? 'نزدیک'
+        : check.status.label;
+    final stateColor = check.isOverdue
+        ? pal.danger
+        : check.status == CheckStatus.collected
+        ? pal.success
+        : nearDue
+        ? const Color(0xFFD98E1B)
+        : _statusColor(check.status);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: pal.surface,
+        color: check.isOverdue
+            ? pal.danger.withValues(alpha: .06)
+            : pal.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: check.isOverdue ? pal.danger : pal.border,
@@ -500,78 +679,114 @@ class _ChecksPageState extends State<ChecksPage> {
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
-                  color: check.direction == CheckDirection.received
-                      ? BizColors.lime
-                      : BizColors.black,
-                  borderRadius: BorderRadius.circular(14),
+                  color: BizColors.black,
+                  borderRadius: BorderRadius.circular(15),
                 ),
                 alignment: Alignment.center,
-                child: HugeIcon(
-                  icon: check.direction == CheckDirection.received
-                      ? HugeIcons.strokeRoundedLogin03
-                      : HugeIcons.strokeRoundedLogout03,
-                  color: check.direction == CheckDirection.received
-                      ? BizColors.onLime
-                      : BizColors.lime,
-                  size: 20,
+                child: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedBanknote,
+                  color: BizColors.lime,
+                  size: 23,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      Fmt.money(check.amount),
-                      style: lalezar(18, pal.textPrimary),
+                      'چک ${check.direction.label}'
+                      '${check.customerName.isEmpty ? '' : ' · ${check.customerName}'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: vazir(
+                        14.5,
+                        pal.textPrimary,
+                        weight: FontWeight.w800,
+                      ),
                     ),
                     Text(
                       [
-                        'چک ${check.direction.label}',
-                        if (check.customerName.isNotEmpty) check.customerName,
-                        if (check.bank.isNotEmpty) check.bank,
+                        if (check.bank.isNotEmpty) 'بانک ${check.bank}',
                         if (check.checkNumber.isNotEmpty)
-                          'شماره ${FaNum.convert(check.checkNumber)}',
-                      ].join(' | '),
-                      style: vazir(12, pal.textSecondary),
+                          FaNum.convert(check.checkNumber),
+                        'سررسید ${JalaliDate.fromDateTime(check.dueAt).short}',
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: vazir(11.5, pal.textSecondary),
                     ),
                   ],
                 ),
               ),
-              BizChip(
-                label: check.status.label,
-                color: _statusColor(check.status),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    Fmt.money(check.amount, withUnit: false),
+                    style: lalezar(17, pal.textPrimary),
+                  ),
+                  Text(
+                    check.status == CheckStatus.collected
+                        ? 'وصول شد'
+                        : check.status != CheckStatus.pending
+                        ? check.status.label
+                        : check.daysUntilDue < 0
+                        ? '${FaNum.ofInt(-check.daysUntilDue)} روز گذشته'
+                        : check.daysUntilDue == 0
+                        ? 'سررسید امروز'
+                        : '${FaNum.ofInt(check.daysUntilDue)} روز مانده',
+                    style: vazir(
+                      11,
+                      check.isOverdue ? pal.danger : pal.textMuted,
+                      weight: check.isOverdue
+                          ? FontWeight.w800
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
               BizChip(
+                label: stateLabel,
+                icon: check.isOverdue
+                    ? HugeIcons.strokeRoundedAlert02
+                    : _statusIcon(check.status),
+                color: stateColor,
+              ),
+              BizChip(
                 label: 'سررسید ${JalaliDate.fromDateTime(check.dueAt).long}',
+                icon: HugeIcons.strokeRoundedCalendar03,
                 color: check.isOverdue ? pal.danger : pal.textSecondary,
               ),
-              if (check.status == CheckStatus.pending)
-                BizChip(
-                  label: check.daysUntilDue < 0
-                      ? '${FaNum.ofInt(-check.daysUntilDue)} روز گذشته'
-                      : check.daysUntilDue == 0
-                      ? 'امروز'
-                      : '${FaNum.ofInt(check.daysUntilDue)} روز مانده',
-                  color: check.isOverdue ? pal.danger : BizColors.limeDeep,
-                ),
               if (invoice != null)
                 BizChip(
                   label: 'فاکتور ${FaNum.convert(invoice.number)}',
+                  icon: HugeIcons.strokeRoundedInvoice01,
                   color: BizColors.limeDeep,
                 ),
               if (project != null)
-                BizChip(label: project.name, color: pal.textSecondary),
+                BizChip(
+                  label: project.name,
+                  icon: HugeIcons.strokeRoundedBriefcase01,
+                  color: pal.textSecondary,
+                ),
+              if (photo != null)
+                BizChip(
+                  label: 'عکس چک',
+                  icon: HugeIcons.strokeRoundedImage01,
+                  color: BizColors.limeDeep,
+                ),
             ],
           ),
           if (check.note.isNotEmpty)
@@ -587,12 +802,12 @@ class _ChecksPageState extends State<ChecksPage> {
                 child: Image(image: photo, height: 130, fit: BoxFit.cover),
               ),
             ),
-          if (check.status == CheckStatus.pending) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (check.status == CheckStatus.pending) ...[
                 BizButton(
                   label: 'وصول شد',
                   icon: HugeIcons.strokeRoundedCheckmarkCircle02,
@@ -608,20 +823,35 @@ class _ChecksPageState extends State<ChecksPage> {
                 ),
                 BizChip(
                   label: 'واگذار شد',
+                  icon: HugeIcons.strokeRoundedArrowLeftRight,
                   color: pal.textSecondary,
                   onTap: () => provider.setCheckStatus(
                     check.id,
                     CheckStatus.transferred,
                   ),
                 ),
+              ] else
                 BizChip(
-                  label: 'حذف',
-                  color: pal.danger,
-                  onTap: () => provider.deleteCheck(check.id),
+                  label: 'بازگردانی به در انتظار',
+                  icon: HugeIcons.strokeRoundedClock01,
+                  color: BizColors.limeDeep,
+                  onTap: () =>
+                      provider.setCheckStatus(check.id, CheckStatus.pending),
                 ),
-              ],
-            ),
-          ],
+              BizChip(
+                label: 'ویرایش',
+                icon: HugeIcons.strokeRoundedFileEdit,
+                color: BizColors.limeDeep,
+                onTap: () => _createCheck(existing: check),
+              ),
+              BizChip(
+                label: 'حذف',
+                icon: HugeIcons.strokeRoundedDelete02,
+                color: pal.danger,
+                onTap: () => _deleteCheck(check),
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -61,7 +61,11 @@ class PresenceItem {
 
 /// یک روز از نمودار فروش هفته.
 class WeekDaySales {
-  const WeekDaySales({required this.date, required this.total, required this.isToday});
+  const WeekDaySales({
+    required this.date,
+    required this.total,
+    required this.isToday,
+  });
   final DateTime date;
   final num total;
   final bool isToday;
@@ -105,9 +109,8 @@ class DashboardProvider extends ChangeNotifier {
   Future<void> retry() => _business.load();
 
   // ------------------------------------------------------------ فروش و فاکتور
-  List<Invoice> get _periodInvoices => _business.invoices
-      .where((i) => _period.contains(i.issuedAt))
-      .toList();
+  List<Invoice> get _periodInvoices =>
+      _business.invoices.where((i) => _period.contains(i.issuedAt)).toList();
 
   /// فروش بازهٔ انتخاب‌شده = جمع مبلغ نهایی فاکتورهای صادرشده در بازه.
   num get periodSales =>
@@ -117,13 +120,13 @@ class DashboardProvider extends ChangeNotifier {
 
   /// دریافتی بازه = جمع پرداخت‌های ثبت‌شده با تاریخ داخل بازه.
   num get periodCollected => _business.invoices.fold<num>(
-        0,
-        (sum, i) =>
-            sum +
-            i.payments
-                .where((p) => _period.contains(p.date))
-                .fold<num>(0, (s, p) => s + p.amount),
-      );
+    0,
+    (sum, i) =>
+        sum +
+        i.payments
+            .where((p) => _period.contains(p.date))
+            .fold<num>(0, (s, p) => s + p.amount),
+  );
 
   /// ماندهٔ فاکتورهای صادرشده در بازه.
   num get periodRemaining =>
@@ -136,12 +139,15 @@ class DashboardProvider extends ChangeNotifier {
 
   /// فاکتورهای باز (پرداخت‌نشده یا نیمه‌پرداخت)، جدیدترین اول.
   List<Invoice> get openInvoices {
-    final list = _business.invoices
-        .where((i) =>
-            i.effectiveStatus == InvoiceStatus.unpaid ||
-            i.effectiveStatus == InvoiceStatus.partial)
-        .toList()
-      ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+    final list =
+        _business.invoices
+            .where(
+              (i) =>
+                  i.effectiveStatus == InvoiceStatus.unpaid ||
+                  i.effectiveStatus == InvoiceStatus.partial,
+            )
+            .toList()
+          ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
     return list;
   }
 
@@ -149,8 +155,9 @@ class DashboardProvider extends ChangeNotifier {
 
   /// فاکتورهای سررسیدگذشته و جمع ماندهٔ آن‌ها.
   List<Invoice> get overdueInvoices =>
-      _business.invoices.where((i) => i.isOverdue).toList()
-        ..sort((a, b) => (a.dueAt ?? a.issuedAt).compareTo(b.dueAt ?? b.issuedAt));
+      _business.invoices.where((i) => i.isOverdue).toList()..sort(
+        (a, b) => (a.dueAt ?? a.issuedAt).compareTo(b.dueAt ?? b.issuedAt),
+      );
 
   num get overdueRemaining =>
       overdueInvoices.fold<num>(0, (sum, i) => sum + i.remaining);
@@ -182,18 +189,19 @@ class DashboardProvider extends ChangeNotifier {
         () {
           final day = today.subtract(Duration(days: offset));
           final total = _business.invoices
-              .where((i) =>
-                  i.issuedAt.year == day.year &&
-                  i.issuedAt.month == day.month &&
-                  i.issuedAt.day == day.day)
+              .where(
+                (i) =>
+                    i.issuedAt.year == day.year &&
+                    i.issuedAt.month == day.month &&
+                    i.issuedAt.day == day.day,
+              )
               .fold<num>(0, (sum, i) => sum + i.grandTotal);
           return WeekDaySales(date: day, total: total, isToday: offset == 0);
         }(),
     ];
   }
 
-  num get weekSalesTotal =>
-      weekSales.fold<num>(0, (sum, d) => sum + d.total);
+  num get weekSalesTotal => weekSales.fold<num>(0, (sum, d) => sum + d.total);
 
   // ------------------------------------------------------------ پرسنل و حضور
   List<Employee> get employees => _db.employees;
@@ -241,7 +249,9 @@ class DashboardProvider extends ChangeNotifier {
     final seen = <String>{};
     for (final employee in employees) {
       if (presentIds.contains(employee.id)) {
-        items.add(PresenceItem(name: employee.fullName, state: PresenceState.present));
+        items.add(
+          PresenceItem(name: employee.fullName, state: PresenceState.present),
+        );
         seen.add(employee.id);
       }
     }
@@ -249,13 +259,17 @@ class DashboardProvider extends ChangeNotifier {
     for (final entry in _business.todayEntries) {
       if (!seen.contains(entry.employeeId) &&
           !employees.any((e) => e.id == entry.employeeId)) {
-        items.add(PresenceItem(name: entry.employeeName, state: PresenceState.present));
+        items.add(
+          PresenceItem(name: entry.employeeName, state: PresenceState.present),
+        );
         seen.add(entry.employeeId);
       }
     }
     for (final employee in employees) {
       if (leaveIds.contains(employee.id) && !presentIds.contains(employee.id)) {
-        items.add(PresenceItem(name: employee.fullName, state: PresenceState.onLeave));
+        items.add(
+          PresenceItem(name: employee.fullName, state: PresenceState.onLeave),
+        );
       }
     }
     return items;
@@ -263,6 +277,9 @@ class DashboardProvider extends ChangeNotifier {
 
   // ------------------------------------------------------------ چک و پیگیری
   List<BizCheck> get upcomingChecks => _business.upcomingChecks;
+  num get upcomingChecksTotal => _business.upcomingChecksTotal;
+  num get overdueChecksTotal => _business.overdueChecksTotal;
+  int get overdueChecksCount => _business.overdueChecks.length;
   List<CustomerFollowUp> get upcomingFollowUps => _business.upcomingFollowUps;
   List<CustomerFollowUp> get latestFollowUps =>
       _business.latestFollowUps.take(3).toList();
