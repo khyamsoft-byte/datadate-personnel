@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:datetime/app/app.dart';
 import 'package:datetime/core/responsive/app_shell.dart';
 import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/models/employee.dart';
 import 'package:datetime/data/repositories/activity_repository.dart';
 import 'package:datetime/data/repositories/business_settings_repository.dart';
 import 'package:datetime/data/repositories/customer_repository.dart';
@@ -132,6 +133,7 @@ void main() {
             ]
           : [],
       'createdAt': iso(issued),
+      'staffId': id == 'inv1' ? 'e1' : (id == 'inv2' ? 'e2' : null),
     };
     final seedInvoices = [
       seedInvoice(
@@ -181,6 +183,24 @@ void main() {
           'note': 'پیگیری تسویه فاکتور ۱۰۴۲',
           'createdAt': iso(now),
         },
+      ]),
+      // دادهٔ صرفاً تستی مرحلهٔ ۴ (پرسنل/حضور/حقوق) برای اسکرین‌شات.
+      'biz_qr_attendance_enabled': true,
+      'biz_payroll': jsonEncode([
+        {'employeeId':'e1','baseSalary':18000000,'commissionRatePercent':5,'bonus':0,'deductions':0,'overtimeHourlyRate':150000,'annualLeaveQuotaDays':26,'serviceCommissionRates':{'نصب':8,'مشاوره':3}},
+        {'employeeId':'e2','baseSalary':22000000,'commissionRatePercent':0,'bonus':1000000,'deductions':0,'overtimeHourlyRate':200000,'annualLeaveQuotaDays':26,'serviceCommissionRates':{'خدمت فنی':8}},
+        {'employeeId':'e3','baseSalary':15000000,'commissionRatePercent':0,'bonus':0,'deductions':0,'overtimeHourlyRate':120000,'annualLeaveQuotaDays':26,'serviceCommissionRates':{}},
+      ]),
+      'biz_attendance': jsonEncode([
+        for (var d = 1; d <= 12; d++)
+          if (now.subtract(Duration(days: d)).weekday != DateTime.friday)
+            {'id':'a$d','employeeId':'e1','employeeName':'سارا رضایی','checkIn':iso(DateTime(now.year,now.month,now.day).subtract(Duration(days:d)).add(Duration(hours: d==3?9:8, minutes: d==3?12:50))),'checkOut':iso(DateTime(now.year,now.month,now.day).subtract(Duration(days:d)).add(Duration(hours: d==5?18:16, minutes: d==5?30:5))),'expectedStart':540,'expectedEnd':1020,'method':'QR'},
+        {'id':'a0','employeeId':'e1','employeeName':'سارا رضایی','checkIn':iso(DateTime(now.year,now.month,now.day,8,52)),'expectedStart':540,'expectedEnd':1020,'method':'QR'},
+        {'id':'a00','employeeId':'e2','employeeName':'محمد احمدی','checkIn':iso(DateTime(now.year,now.month,now.day,9,12)),'expectedStart':540,'expectedEnd':1020,'method':'دستی'},
+      ]),
+      'biz_requests': jsonEncode([
+        {'id':'r1','employeeId':'e3','employeeName':'نگار کریمی','kind':'leave','leaveType':'annual','date':iso(now),'endDate':iso(now.add(const Duration(days:1))),'status':'approved','note':'مرخصی خانوادگی','createdAt':iso(now.subtract(const Duration(days:2)))},
+        {'id':'r2','employeeId':'e2','employeeName':'محمد احمدی','kind':'leave','leaveType':'hourly','hours':3,'date':iso(now.add(const Duration(days:3))),'status':'pending','note':'کار اداری','createdAt':iso(now)},
       ]),
       // دادهٔ صرفاً تستی مرحلهٔ ۳ (کالا/انبار/واحد) برای اسکرین‌شات.
       'biz_product_folders': jsonEncode([
@@ -291,6 +311,13 @@ void main() {
     await tester.runAsync(_loadFonts);
 
     final db = AppDatabase();
+    // پرسنل صرفاً تستی مرحلهٔ ۴ برای اسکرین‌شات (در اپ seed نمی‌شود).
+    final weekSchedule = {
+      for (var wd = 0; wd < 6; wd++) wd: [const Shift(start: '09:00', end: '17:00')],
+    };
+    db.addEmployee(Employee(id: 'e1', fullName: 'سارا رضایی', phone: '09120000001', title: 'کارشناس فروش', schedule: weekSchedule));
+    db.addEmployee(Employee(id: 'e2', fullName: 'محمد احمدی', phone: '09120000002', title: 'تکنسین فنی', schedule: weekSchedule));
+    db.addEmployee(Employee(id: 'e3', fullName: 'نگار کریمی', phone: '09120000003', title: 'پشتیبانی', schedule: weekSchedule));
     final customers = MockCustomerRepository(db);
     final services = MockServiceRepository(db);
     final employees = MockEmployeeRepository(db);
@@ -409,5 +436,15 @@ void main() {
     await capture('14-products-mobile');
     router.go('/inventory?tab=movements');
     await capture('15-inventory-mobile');
+
+    // مرحلهٔ ۴: پرسنل، تقویم حضور و حقوق (موبایل، دادهٔ صرفاً تستی بالا)
+    router.go('/employees');
+    await capture('16-personnel-mobile');
+    router.go('/attendance');
+    await capture('17-attendance-mobile');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    await capture('17b-attendance-calendar-mobile');
+    router.go('/payroll');
+    await capture('18-payroll-mobile');
   });
 }
