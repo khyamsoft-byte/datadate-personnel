@@ -58,6 +58,7 @@ Future<void> showFollowUpFormDialog(
           ? DateTime.now().add(const Duration(days: 1))
           : DateTime(initialDate.year, initialDate.month, initialDate.day, 10));
   var status = existing?.status ?? FollowUpStatus.pending;
+  FollowUpTag? tag = existing?.tag;
 
   final saved = await showDialog<bool>(
     context: context,
@@ -180,6 +181,35 @@ Future<void> showFollowUpFormDialog(
                 ],
               ),
               const SizedBox(height: 14),
+              Text(
+                'تگ رنگی پیگیری',
+                style: vazir(
+                  13,
+                  ctx.pal.textSecondary,
+                  weight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  TagChip(
+                    label: 'بدون تگ',
+                    colorValue: 0xFF9E9E9E,
+                    selected: tag == null,
+                    onTap: () => setLocal(() => tag = null),
+                  ),
+                  for (final value in FollowUpTag.values)
+                    TagChip(
+                      label: provider.followUpTagLabel(value),
+                      colorValue: value.colorValue,
+                      selected: tag == value,
+                      onTap: () => setLocal(() => tag = value),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
               BizTextField(
                 controller: noteController,
                 label: 'توضیح',
@@ -217,6 +247,7 @@ Future<void> showFollowUpFormDialog(
     customerId: customerId,
     scheduledAt: scheduledAt,
     status: status,
+    tag: tag,
     note: noteController.text.trim(),
     createdAt: existing?.createdAt,
   );
@@ -401,10 +432,23 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
                           ],
                         ),
                       ),
-                      BizChip(
-                        label: item.status.label,
-                        icon: followUpStatusIcon(item.status),
-                        color: followUpStatusColor(item.status),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          BizChip(
+                            label: item.status.label,
+                            icon: followUpStatusIcon(item.status),
+                            color: followUpStatusColor(item.status),
+                          ),
+                          if (item.tag != null) ...[
+                            const SizedBox(height: 6),
+                            TagChip(
+                              label: provider.followUpTagLabel(item.tag!),
+                              colorValue: item.tag!.colorValue,
+                              showDot: false,
+                            ),
+                          ],
+                        ],
                       ),
                       IconButton(
                         tooltip: 'حذف',

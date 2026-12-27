@@ -311,7 +311,9 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
               ),
               for (final t in CustomerTag.values)
                 TagChip(
-                  label: t.label,
+                  label: context
+                      .watch<BusinessSuiteProvider>()
+                      .customerTagLabel(t),
                   colorValue: t.colorValue,
                   selected: _tag == t,
                   onTap: () => setState(() => _tag = t),
@@ -336,8 +338,8 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
 
 /// لیست مشتریان مطابق کانسپت: جستجو، فیلتر تگ، کارت با مانده بدهی.
 class CustomersPage extends StatefulWidget {
-  const CustomersPage({super.key, this.autoAdd=false});
- final bool autoAdd;
+  const CustomersPage({super.key, this.autoAdd = false});
+  final bool autoAdd;
 
   @override
   State<CustomersPage> createState() => _CustomersPageState();
@@ -345,7 +347,15 @@ class CustomersPage extends StatefulWidget {
 
 class _CustomersPageState extends State<CustomersPage> {
   String _query = '';
-  @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>showCustomerFormDialog(context));}
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoAdd)
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => showCustomerFormDialog(context),
+      );
+  }
+
   CustomerTag? _tagFilter;
   bool _allTags = true;
 
@@ -454,7 +464,7 @@ class _CustomersPageState extends State<CustomersPage> {
                     ),
                     for (final t in CustomerTag.values)
                       TagChip(
-                        label: t.label,
+                        label: provider.customerTagLabel(t),
                         colorValue: t.colorValue,
                         selected: !_allTags && _tagFilter == t,
                         onTap: () => setState(() {
@@ -573,7 +583,7 @@ class _CustomersPageState extends State<CustomersPage> {
             ),
             if (customer.tag != null) ...[
               TagChip(
-                label: customer.tag!.label,
+                label: provider.customerTagLabel(customer.tag!),
                 colorValue: customer.tag!.colorValue,
                 showDot: false,
               ),
@@ -706,7 +716,7 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
                           Text(
                             [
                               if (customer.tag != null)
-                                'مشتری ${customer.tag!.label}',
+                                'مشتری ${provider.customerTagLabel(customer.tag!)}',
                               'از ${created.monthName} ${FaNum.convert('${created.year}')}',
                             ].join(' · '),
                             style: vazir(
@@ -958,7 +968,12 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
       ('شماره کارت', FaNum.convert(c.cardNumber)),
       ('شماره حساب', FaNum.convert(c.accountNumber)),
       ('شماره شبا', c.iban),
-      ('تگ', c.tag?.label ?? ''),
+      (
+        'تگ',
+        c.tag == null
+            ? ''
+            : context.watch<BusinessSuiteProvider>().customerTagLabel(c.tag!),
+      ),
       ('آدرس', c.address),
       ('یادداشت', c.notes),
     ];

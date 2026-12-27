@@ -247,6 +247,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
                             icon: HugeIcons.strokeRoundedCall02,
                             title: 'تماس با ${f.customerName}',
                             subtitle:
+                                '${f.tag == null ? '' : '${provider.followUpTagLabel(f.tag!)} · '}'
                                 '${f.note.isEmpty ? 'پیگیری مشتری' : f.note}'
                                 ' · ساعت ${Fmt.clock(f.scheduledAt)}',
                             chipLabel: f.status.label,

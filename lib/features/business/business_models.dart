@@ -1948,6 +1948,29 @@ enum FollowUpStatus {
   );
 }
 
+/// تگ رنگی پیگیری (مرحلهٔ ۶)؛ رنگ ثابت، برچسب پیش‌فرض فارسی و قابل ویرایش
+/// در تنظیمات تگ رنگی.
+enum FollowUpTag {
+  important('مهم', 0xFFE05252),
+  urgent('فوری', 0xFFF97316),
+  followUp('پیگیری', 0xFF3A7BD5),
+  agreed('توافق‌شده', 0xFF2E9E7B),
+  negotiation('مذاکره', 0xFF8E6BC8),
+  exhibition('نمایشگاه', 0xFFD84F9E),
+  review('بررسی', 0xFF7A7A72);
+
+  const FollowUpTag(this.label, this.colorValue);
+  final String label;
+  final int colorValue;
+
+  static FollowUpTag? fromKey(String? key) {
+    for (final t in values) {
+      if (t.name == key) return t;
+    }
+    return null;
+  }
+}
+
 /// یک پیگیری/بازدید مشتری با تاریخ و ساعت مشخص (نمایش جلالی در UI).
 class CustomerFollowUp {
   CustomerFollowUp({
@@ -1956,6 +1979,7 @@ class CustomerFollowUp {
     this.customerId,
     required this.scheduledAt,
     this.status = FollowUpStatus.pending,
+    this.tag,
     this.note = '',
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -1965,12 +1989,17 @@ class CustomerFollowUp {
   final DateTime scheduledAt, createdAt;
   final FollowUpStatus status;
 
+  /// تگ رنگی پیگیری؛ در داده‌های قدیمی وجود ندارد و null خوانده می‌شود.
+  final FollowUpTag? tag;
+
   CustomerFollowUp copyWith({
     String? customerName,
     String? customerId,
     bool clearCustomer = false,
     DateTime? scheduledAt,
     FollowUpStatus? status,
+    FollowUpTag? tag,
+    bool clearTag = false,
     String? note,
   }) => CustomerFollowUp(
     id: id,
@@ -1978,6 +2007,7 @@ class CustomerFollowUp {
     customerId: clearCustomer ? null : (customerId ?? this.customerId),
     scheduledAt: scheduledAt ?? this.scheduledAt,
     status: status ?? this.status,
+    tag: clearTag ? null : (tag ?? this.tag),
     note: note ?? this.note,
     createdAt: createdAt,
   );
@@ -1988,6 +2018,7 @@ class CustomerFollowUp {
     'customerId': customerId,
     'scheduledAt': scheduledAt.toIso8601String(),
     'status': status.name,
+    'tag': tag?.name,
     'note': note,
     'createdAt': createdAt.toIso8601String(),
   };
@@ -1999,6 +2030,7 @@ class CustomerFollowUp {
     scheduledAt:
         DateTime.tryParse(j['scheduledAt'] as String? ?? '') ?? DateTime.now(),
     status: FollowUpStatus.fromKey(j['status'] as String?),
+    tag: FollowUpTag.fromKey(j['tag'] as String?),
     note: j['note'] as String? ?? '',
     createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
   );
