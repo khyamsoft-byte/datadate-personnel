@@ -77,6 +77,30 @@ class WeekDaySales {
       JalaliDate.weekdayShortNames[JalaliDate.fromDateTime(date).weekday];
 }
 
+/// فشار چک‌های یک روز از هفتهٔ جاری شمسی (شنبه تا جمعه).
+class WeekDayCheckPressure {
+  const WeekDayCheckPressure({
+    required this.weekday,
+    required this.date,
+    required this.count,
+    required this.total,
+    required this.intensity,
+    required this.isToday,
+  });
+
+  /// ۰ = شنبه … ۶ = جمعه.
+  final int weekday;
+  final DateTime date;
+  final int count;
+  final num total;
+
+  /// شدت فشار ۰ تا ۱؛ ترکیب مبلغ و تعداد نسبت به پرفشارترین روز هفته.
+  final double intensity;
+  final bool isToday;
+
+  String get weekdayName => JalaliDate.weekdayNames[weekday];
+}
+
 /// نوع اعلان واقعی پیشخوان.
 enum DashboardNotificationKind { check, invoice, leave, license, followUp }
 
@@ -314,6 +338,44 @@ class DashboardProvider extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ چک و پیگیری
+  /// فشار چک‌های در انتظار در هر روز هفتهٔ جاری شمسی، از دادهٔ واقعی.
+  List<WeekDayCheckPressure> get weekCheckPressure {
+    final range = DashboardPeriod.week.range();
+    final counts = List<int>.filled(7, 0);
+    final totals = List<num>.filled(7, 0);
+    for (final check in _business.checks) {
+      if (check.status != CheckStatus.pending) continue;
+      final due = DateTime(
+        check.dueAt.year,
+        check.dueAt.month,
+        check.dueAt.day,
+      );
+      if (due.isBefore(range.start) || !due.isBefore(range.end)) continue;
+      final weekday = JalaliDate.fromDateTime(due).weekday;
+      counts[weekday]++;
+      totals[weekday] += check.amount;
+    }
+    final maxTotal = totals.fold<num>(0, (m, t) => t > m ? t : m);
+    final maxCount = counts.fold<int>(0, (m, c) => c > m ? c : m);
+    final todayWeekday = JalaliDate.today().weekday;
+    return [
+      for (var weekday = 0; weekday < 7; weekday++)
+        WeekDayCheckPressure(
+          weekday: weekday,
+          date: range.start.add(Duration(days: weekday)),
+          count: counts[weekday],
+          total: totals[weekday],
+          intensity: maxTotal <= 0
+              ? 0
+              : (0.72 * (totals[weekday] / maxTotal) +
+                        0.28 * (maxCount == 0 ? 0 : counts[weekday] / maxCount))
+                    .clamp(0, 1)
+                    .toDouble(),
+          isToday: weekday == todayWeekday,
+        ),
+    ];
+  }
+
   List<BizCheck> get upcomingChecks => _business.upcomingChecks;
   num get upcomingChecksTotal => _business.upcomingChecksTotal;
   num get overdueChecksTotal => _business.overdueChecksTotal;

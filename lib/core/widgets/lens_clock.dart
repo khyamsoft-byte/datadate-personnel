@@ -82,7 +82,9 @@ class _LensClockPainter extends CustomPainter {
     );
 
     canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: center, radius: r)));
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: center, radius: r)),
+    );
 
     // صفحهٔ تیره با نور ملایم پایین وسط و وینیت
     canvas.drawCircle(center, r, Paint()..color = _dial);
@@ -90,14 +92,18 @@ class _LensClockPainter extends CustomPainter {
       center + Offset(0, r * .45),
       r * .55,
       Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Colors.white.withValues(alpha: .16),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(
-          Rect.fromCircle(center: center + Offset(0, r * .45), radius: r * .55),
-        ),
+        ..shader =
+            RadialGradient(
+              colors: [
+                Colors.white.withValues(alpha: .16),
+                Colors.white.withValues(alpha: 0),
+              ],
+            ).createShader(
+              Rect.fromCircle(
+                center: center + Offset(0, r * .45),
+                radius: r * .55,
+              ),
+            ),
     );
 
     _paintNumerals(canvas, center, r);
@@ -119,15 +125,38 @@ class _LensClockPainter extends CustomPainter {
     final secondAngle = sec * 6 * math.pi / 180;
 
     // سایهٔ عقربه‌ها روی صفحه
-    _hand(canvas, center, minuteAngle, r * .92, r * .085, Colors.black.withValues(alpha: .45),
-        offset: Offset(r * .035, r * .02), blur: 4);
-    _hand(canvas, center, hourAngle, r * .55, r * .095, Colors.black.withValues(alpha: .5),
-        offset: Offset(r * .05, r * .03), blur: 4);
+    _hand(
+      canvas,
+      center,
+      minuteAngle,
+      r * .92,
+      r * .085,
+      Colors.black.withValues(alpha: .45),
+      offset: Offset(r * .035, r * .02),
+      blur: 4,
+    );
+    _hand(
+      canvas,
+      center,
+      hourAngle,
+      r * .55,
+      r * .095,
+      Colors.black.withValues(alpha: .5),
+      offset: Offset(r * .05, r * .03),
+      blur: 4,
+    );
 
     // عقربهٔ دقیقه: کپسول کرمی بلند با شیار مشکی
     _hand(canvas, center, minuteAngle, r * .92, r * .085, _cream);
-    _hand(canvas, center, minuteAngle, r * .9, r * .045, const Color(0xFF020101),
-        from: r * .45);
+    _hand(
+      canvas,
+      center,
+      minuteAngle,
+      r * .9,
+      r * .045,
+      const Color(0xFF020101),
+      from: r * .45,
+    );
 
     // عقربهٔ ساعت: کپسول کرمی کوتاه با مغزی لیمویی
     _hand(canvas, center, hourAngle, r * .55, r * .095, _cream);
@@ -145,19 +174,67 @@ class _LensClockPainter extends CustomPainter {
     canvas.drawCircle(Offset(0, r * .1), r * .028, Paint()..color = _lime);
     canvas.restore();
     canvas.drawCircle(center, r * .045, Paint()..color = _lime);
-    canvas.drawCircle(center, r * .026, Paint()..color = const Color(0xFF070505));
+    canvas.drawCircle(
+      center,
+      r * .026,
+      Paint()..color = const Color(0xFF070505),
+    );
 
-    // برق شیشه روی لبهٔ بالا چپ
+    // شکست نور گلس لیکوئید: برق پهن بالا چپ، لبهٔ لیمویی پایین راست
+    // و سایهٔ داخلی دور قاب تا عدسی برجسته و ذره‌بینی دیده شود.
+    canvas.save();
+    canvas.translate(center.dx - r * .34, center.dy - r * .52);
+    canvas.rotate(-.65);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: r * 1.15, height: r * .42),
+      Paint()
+        ..shader =
+            RadialGradient(
+              colors: [
+                Colors.white.withValues(alpha: .34),
+                Colors.white.withValues(alpha: 0),
+              ],
+            ).createShader(
+              Rect.fromCenter(
+                center: Offset.zero,
+                width: r * 1.15,
+                height: r * .42,
+              ),
+            ),
+    );
+    canvas.restore();
     canvas.drawArc(
-      Rect.fromCircle(center: center, radius: r * .97),
-      math.pi * .95,
-      math.pi * .55,
+      Rect.fromCircle(center: center, radius: r * .965),
+      math.pi * .9,
+      math.pi * .62,
       false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = r * .05
-        ..color = Colors.white.withValues(alpha: .14)
+        ..strokeWidth = r * .075
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: .30)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: r * .955),
+      math.pi * .08,
+      math.pi * .5,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * .06
+        ..strokeCap = StrokeCap.round
+        ..color = _lime.withValues(alpha: .38)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawCircle(
+      center,
+      r * .99,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * .09
+        ..color = Colors.black.withValues(alpha: .35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
 
     canvas.restore();
@@ -187,7 +264,7 @@ class _LensClockPainter extends CustomPainter {
           text: text,
           style: TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: r * .4,
+            fontSize: r * .44,
             fontWeight: FontWeight.w800,
             color: _cream,
             height: 1,
@@ -197,12 +274,12 @@ class _LensClockPainter extends CustomPainter {
       )..layout();
       canvas.save();
       canvas.translate(
-        center.dx + math.cos(angle) * r * .74,
-        center.dy + math.sin(angle) * r * .74,
+        center.dx + math.cos(angle) * r * .77,
+        center.dy + math.sin(angle) * r * .77,
       );
       // کشش شعاعی = بادکردن لنزی به سمت لبه
       canvas.rotate(angle + math.pi / 2);
-      canvas.scale(1, 1.25);
+      canvas.scale(1.12, 1.42);
       canvas.rotate(-(angle + math.pi / 2));
       tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
       canvas.restore();
