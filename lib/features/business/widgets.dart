@@ -64,7 +64,9 @@ void showBizSnack(BuildContext context, String message, {bool error = false}) {
   );
 }
 
-/// پنل شیشه‌ای با liquid_glass_widgets؛ در صورت نبود لایه والد، لایه خودش را می‌سازد.
+/// پنل شیشه‌ای لیکوئید گلس (liquid_glass_widgets) با رنگ مشکی/لایم برند.
+/// برای هیروها، باکس‌های KPI، خلاصه‌ها، نوار فیلتر و حالت خالی؛
+/// RepaintBoundary برای محدودکردن هزینهٔ بلر در اسکرول.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -72,6 +74,8 @@ class GlassPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.radius = 22,
     this.margin,
+    this.dark = false,
+    this.tint,
   });
 
   final Widget child;
@@ -79,15 +83,40 @@ class GlassPanel extends StatelessWidget {
   final double radius;
   final EdgeInsets? margin;
 
+  /// گونهٔ تیره برای روی هیروهای مشکی.
+  final bool dark;
+  final Color? tint;
+
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
+    final color =
+        tint ??
+        (dark
+            ? BizColors.black.withValues(alpha: .55)
+            : (pal.isDark
+                  ? Colors.white.withValues(alpha: .08)
+                  : Colors.white.withValues(alpha: .62)));
     return Container(
       margin: margin,
-      child: GlassContainer(
-        useOwnLayer: true,
-        padding: padding,
-        shape: LiquidRoundedSuperellipse(borderRadius: radius),
-        child: child,
+      child: RepaintBoundary(
+        child: GlassContainer(
+          useOwnLayer: true,
+          padding: padding,
+          color: color,
+          settings: LiquidGlassSettings(
+            glassColor: color,
+            blur: 7,
+            saturation: 1.25,
+            backerColor: dark
+                ? BizColors.black.withValues(alpha: .78)
+                : (pal.isDark
+                      ? BizColors.black.withValues(alpha: .55)
+                      : Colors.white.withValues(alpha: .58)),
+          ),
+          shape: LiquidRoundedSuperellipse(borderRadius: radius),
+          child: child,
+        ),
       ),
     );
   }
@@ -101,6 +130,7 @@ class BizCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.radius = 20,
+    this.glass = false,
   });
 
   final Widget child;
@@ -108,9 +138,21 @@ class BizCard extends StatelessWidget {
   final VoidCallback? onTap;
   final double radius;
 
+  /// سطح لیکوئید گلس؛ برای باکس‌های خلاصه/KPI (نه ردیف‌های لیست بلند).
+  final bool glass;
+
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
+    if (glass) {
+      final panel = GlassPanel(padding: padding, radius: radius, child: child);
+      if (onTap == null) return panel;
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(radius),
+        child: panel,
+      );
+    }
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -147,43 +189,54 @@ class BizHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
       decoration: BoxDecoration(
-        color: BizColors.black,
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF232B12), BizColors.black, BizColors.black],
+        ),
         borderRadius: BorderRadius.circular(26),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 5,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: BizColors.lime,
-                  borderRadius: BorderRadius.circular(99),
+      child: GlassPanel(
+        dark: true,
+        radius: 26,
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 5,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: BizColors.lime,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: lalezar(24, Colors.white)),
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        style: vazir(12.5, Colors.white.withValues(alpha: .65)),
-                      ),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: lalezar(24, Colors.white)),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: vazir(
+                            12.5,
+                            Colors.white.withValues(alpha: .65),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              ?trailing,
-            ],
-          ),
-          if (child != null) ...[const SizedBox(height: 16), child!],
-        ],
+                ?trailing,
+              ],
+            ),
+            if (child != null) ...[const SizedBox(height: 16), child!],
+          ],
+        ),
       ),
     );
   }
@@ -252,23 +305,27 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 20,
-            decoration: BoxDecoration(
-              color: BizColors.lime,
-              borderRadius: BorderRadius.circular(99),
+      padding: const EdgeInsets.only(top: 18, bottom: 10),
+      child: GlassPanel(
+        radius: 16,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            Container(
+              width: 4,
+              height: 20,
+              decoration: BoxDecoration(
+                color: BizColors.lime,
+                borderRadius: BorderRadius.circular(99),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: lalezar(17, context.pal.textPrimary)),
-          ),
-          ?action,
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text, style: lalezar(17, context.pal.textPrimary)),
+            ),
+            ?action,
+          ],
+        ),
       ),
     );
   }
@@ -496,8 +553,10 @@ class EmptyStateSvg extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.pal;
     return Center(
-      child: Padding(
+      child: GlassPanel(
+        margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(28),
+        radius: 26,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -614,8 +673,10 @@ class BizEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.pal;
     return Center(
-      child: Padding(
+      child: GlassPanel(
+        margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(28),
+        radius: 26,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -748,13 +809,10 @@ class BizOfflineBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
-    return Container(
+    return GlassPanel(
+      dark: true,
+      radius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: BizColors.black,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: BizColors.lime.withValues(alpha: .5)),
-      ),
       child: Row(
         children: [
           const HugeIcon(
@@ -929,15 +987,19 @@ class ChipFilterRow extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          children[i],
+  Widget build(BuildContext context) => GlassPanel(
+    radius: 99,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            children[i],
+          ],
         ],
-      ],
+      ),
     ),
   );
 }

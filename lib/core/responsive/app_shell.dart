@@ -53,8 +53,10 @@ void _showAccountPicker(BuildContext context, AppDatabase database) {
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('نقش و دسترسی',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          const Text(
+            'نقش و دسترسی',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 8),
           for (final account in database.accessAccounts)
             ListTile(
@@ -65,7 +67,8 @@ void _showAccountPicker(BuildContext context, AppDatabase database) {
               ),
               title: Text(account.name),
               subtitle: Text(
-                  database.accessRoleById(account.roleId)?.name ?? 'نقش نامشخص'),
+                database.accessRoleById(account.roleId)?.name ?? 'نقش نامشخص',
+              ),
               onTap: () {
                 database.switchMockAccount(account.id);
                 Navigator.pop(sheetContext);
@@ -111,19 +114,23 @@ void showQuickAddSheet(BuildContext context) {
               Row(
                 children: [
                   const Expanded(
-                    child: Text('افزودن سریع',
-                        style: TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 19,
-                            color: Colors.white)),
+                    child: Text(
+                      'افزودن سریع',
+                      style: TextStyle(
+                        fontFamily: 'Lalezar',
+                        fontSize: 19,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                   IconButton(
                     tooltip: 'بستن',
                     onPressed: () => Navigator.pop(sheetContext),
                     icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        color: Colors.white70,
-                        size: 20),
+                      icon: HugeIcons.strokeRoundedCancel01,
+                      color: Colors.white70,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
@@ -142,22 +149,28 @@ void showQuickAddSheet(BuildContext context) {
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         child: Row(
                           children: [
                             Image.asset(asset, width: 38, height: 38),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(label,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white)),
+                              child: Text(
+                                label,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
                             const HugeIcon(
-                                icon: HugeIcons.strokeRoundedArrowLeft01,
-                                color: _lime,
-                                size: 18),
+                              icon: HugeIcons.strokeRoundedArrowLeft01,
+                              color: _lime,
+                              size: 18,
+                            ),
                           ],
                         ),
                       ),
@@ -262,15 +275,16 @@ class _AppShellState extends State<AppShell> {
             ),
             // صفحه با چرخش سه‌بعدی هنگام باز شدن منو
             AnimatedContainer(
-              duration:
-                  reduceMotion ? Duration.zero : const Duration(milliseconds: 420),
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 420),
               curve: Curves.easeOutCubic,
               transform: _drawerOpen
                   ? (Matrix4.identity()
-                    ..setEntry(3, 2, 0.0012)
-                    ..translateByDouble(-drawerWidth * 0.92, 0, 0, 1)
-                    ..rotateY(0.30)
-                    ..scaleByDouble(0.86, 0.86, 1, 1))
+                      ..setEntry(3, 2, 0.0012)
+                      ..translateByDouble(-drawerWidth * 0.92, 0, 0, 1)
+                      ..rotateY(0.30)
+                      ..scaleByDouble(0.86, 0.86, 1, 1))
                   : Matrix4.identity(),
               transformAlignment: Alignment.centerRight,
               child: ClipRRect(
@@ -295,8 +309,7 @@ class _AppShellState extends State<AppShell> {
                               location: widget.location,
                               onSelect: _navigate,
                               onAdd: () => showQuickAddSheet(context),
-                              onMore: () =>
-                                  setState(() => _drawerOpen = true),
+                              onMore: () => setState(() => _drawerOpen = true),
                             ),
                     ),
                     if (_drawerOpen)
@@ -304,7 +317,8 @@ class _AppShellState extends State<AppShell> {
                         child: GestureDetector(
                           onTap: () => setState(() => _drawerOpen = false),
                           child: Container(
-                              color: Colors.black.withValues(alpha: 0.18)),
+                            color: Colors.black.withValues(alpha: 0.18),
+                          ),
                         ),
                       ),
                   ],
@@ -342,7 +356,10 @@ class _MenuCircleButton extends StatelessWidget {
         tooltip: 'منو',
         onPressed: onTap,
         icon: const HugeIcon(
-            icon: HugeIcons.strokeRoundedMenu01, color: _lime, size: 22),
+          icon: HugeIcons.strokeRoundedMenu01,
+          color: _lime,
+          size: 22,
+        ),
       ),
     );
   }
@@ -370,20 +387,29 @@ class _DrawerContent extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
           child: Row(
             children: [
-              Image.asset('assets/icons3d/dashboard.png', width: 42, height: 42),
+              Image.asset(
+                'assets/icons3d/dashboard.png',
+                width: 42,
+                height: 42,
+              ),
               const SizedBox(width: 10),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('دیتادیت',
-                        style: TextStyle(
-                            fontFamily: 'Lalezar',
-                            fontSize: 23,
-                            height: 1.1,
-                            color: Colors.white)),
-                    Text('مدیریت پرسنل و کسب‌وکار',
-                        style: TextStyle(fontSize: 10.5, color: _lime)),
+                    Text(
+                      'دیتادیت',
+                      style: TextStyle(
+                        fontFamily: 'Lalezar',
+                        fontSize: 23,
+                        height: 1.1,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'مدیریت پرسنل و کسب‌وکار',
+                      style: TextStyle(fontSize: 10.5, color: _lime),
+                    ),
                   ],
                 ),
               ),
@@ -401,7 +427,8 @@ class _DrawerContent extends StatelessWidget {
               for (final destination in destinations)
                 _DrawerItem(
                   destination: destination,
-                  selected: location == destination.route ||
+                  selected:
+                      location == destination.route ||
                       location.startsWith('${destination.route}/'),
                   onTap: () => onSelect(destination.route),
                 ),
@@ -426,18 +453,25 @@ class _DrawerContent extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(database.currentAccessAccount.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white)),
-                            Text(database.currentAccessRoleName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 10.5, color: Colors.white60)),
+                            Text(
+                              database.currentAccessAccount.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                            Text(
+                              database.currentAccessRoleName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: Colors.white60,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -461,12 +495,16 @@ class _DrawerContent extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(AppVersion.displayFa,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.left,
-                        style: const TextStyle(
-                            fontSize: 10, color: Colors.white38)),
+                    child: Text(
+                      AppVersion.displayFa,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.left,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: Colors.white38,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -510,18 +548,22 @@ class _InitialAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial =
-        name.trim().isEmpty ? '؟' : String.fromCharCode(name.trim().runes.first);
+    final initial = name.trim().isEmpty
+        ? '؟'
+        : String.fromCharCode(name.trim().runes.first);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(color: _lime, shape: BoxShape.circle),
-      child: Text(initial,
-          style: TextStyle(
-              fontSize: size * 0.42,
-              fontWeight: FontWeight.w800,
-              color: _black)),
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: size * 0.42,
+          fontWeight: FontWeight.w800,
+          color: _black,
+        ),
+      ),
     );
   }
 }
@@ -566,29 +608,40 @@ class _SubscriptionCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Image.asset('assets/icons3d/subscription.png',
-                  width: 36, height: 36),
+              Image.asset(
+                'assets/icons3d/subscription.png',
+                width: 36,
+                height: 36,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('پلن $planLabel',
-                        style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white)),
+                    Text(
+                      'پلن $planLabel',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            fontSize: 10.5, color: Colors.white70)),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.white70,
+                      ),
+                    ),
                   ],
                 ),
               ),
               const HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowLeft01,
-                  color: _lime,
-                  size: 17),
+                icon: HugeIcons.strokeRoundedArrowLeft01,
+                color: _lime,
+                size: 17,
+              ),
             ],
           ),
         ),
@@ -684,49 +737,51 @@ class MobileBottomNav extends StatelessWidget {
               left: 14,
               right: 14,
               bottom: 12,
-              child: Container(
-                height: 68,
-                decoration: BoxDecoration(
-                  color: _black,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.28),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    _NavSlot(
-                      destination: mobileDestinations[0],
-                      selected: _selected(mobileDestinations[0]),
-                      onTap: () => onSelect(mobileDestinations[0].route),
-                    ),
-                    _NavSlot(
-                      destination: mobileDestinations[1],
-                      selected: _selected(mobileDestinations[1]),
-                      onTap: () => onSelect(mobileDestinations[1].route),
-                    ),
-                    const Expanded(child: SizedBox.shrink()),
-                    _NavSlot(
-                      destination: mobileDestinations[2],
-                      selected: _selected(mobileDestinations[2]),
-                      onTap: () => onSelect(mobileDestinations[2].route),
-                    ),
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: onMore,
-                        child: _NavSlotContent(
-                          icon: HugeIcons.strokeRoundedLayer,
-                          label: 'بیشتر',
-                          selected: moreSelected,
+              child: RepaintBoundary(
+                child: GlassContainer(
+                  useOwnLayer: true,
+                  color: _black.withValues(alpha: 0.82),
+                  settings: LiquidGlassSettings(
+                    glassColor: _black.withValues(alpha: 0.82),
+                    blur: 9,
+                    saturation: 1.25,
+                    backerColor: _black.withValues(alpha: 0.86),
+                  ),
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 26),
+                  child: SizedBox(
+                    height: 68,
+                    child: Row(
+                      children: [
+                        _NavSlot(
+                          destination: mobileDestinations[0],
+                          selected: _selected(mobileDestinations[0]),
+                          onTap: () => onSelect(mobileDestinations[0].route),
                         ),
-                      ),
+                        _NavSlot(
+                          destination: mobileDestinations[1],
+                          selected: _selected(mobileDestinations[1]),
+                          onTap: () => onSelect(mobileDestinations[1].route),
+                        ),
+                        const Expanded(child: SizedBox.shrink()),
+                        _NavSlot(
+                          destination: mobileDestinations[2],
+                          selected: _selected(mobileDestinations[2]),
+                          onTap: () => onSelect(mobileDestinations[2].route),
+                        ),
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: onMore,
+                            child: _NavSlotContent(
+                              icon: HugeIcons.strokeRoundedLayer,
+                              label: 'بیشتر',
+                              selected: moreSelected,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -782,20 +837,20 @@ class _NavSlotContent extends StatelessWidget {
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        HugeIcon(icon: icon, size: 23, color: color),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-            color: color,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          HugeIcon(icon: icon, size: 23, color: color),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+              color: color,
+            ),
           ),
-        ),
-      ],
+        ],
       ),
     );
   }
@@ -833,7 +888,10 @@ class _AddButton extends StatelessWidget {
             ],
           ),
           child: const HugeIcon(
-              icon: HugeIcons.strokeRoundedAdd01, color: _black, size: 30),
+            icon: HugeIcons.strokeRoundedAdd01,
+            color: _black,
+            size: 30,
+          ),
         ),
       ),
     );
@@ -879,159 +937,194 @@ class AppSidebar extends StatelessWidget {
             // هنگام انیمیشن عرض سایدبار، محتوای باز فقط وقتی جا هست نمایش داده می‌شود.
             final expanded = this.expanded && constraints.maxWidth > 170;
             return Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(expanded ? 18 : 10, 18, expanded ? 18 : 10, 6),
-              child: Row(
-                mainAxisAlignment:
-                    expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
-                children: [
-                  Image.asset('assets/icons3d/dashboard.png',
-                      width: 40, height: 40),
-                  if (expanded) ...[
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('دیتادیت',
-                              style: TextStyle(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    expanded ? 18 : 10,
+                    18,
+                    expanded ? 18 : 10,
+                    6,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: expanded
+                        ? MainAxisAlignment.start
+                        : MainAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/icons3d/dashboard.png',
+                        width: 40,
+                        height: 40,
+                      ),
+                      if (expanded) ...[
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'دیتادیت',
+                                style: TextStyle(
                                   fontFamily: 'Lalezar',
                                   fontSize: 22,
                                   height: 1.1,
-                                  color: Colors.white)),
-                          Text('مدیریت پرسنل و کسب‌وکار',
-                              style: TextStyle(fontSize: 10, color: _lime)),
-                        ],
-                      ),
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Text(
+                                'مدیریت پرسنل و کسب‌وکار',
+                                style: TextStyle(fontSize: 10, color: _lime),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (expanded)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                    child: _SubscriptionCard(
+                      onTap: () => onSelect('/subscription'),
                     ),
-                  ],
-                ],
-              ),
-            ),
-            if (expanded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-                child: _SubscriptionCard(onTap: () => onSelect('/subscription')),
-              ),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(
-                    horizontal: expanded ? 12 : 10, vertical: 10),
-                children: [
-                  for (final destination in destinations)
-                    _SidebarItem(
-                      destination: destination,
-                      selected: location == destination.route ||
-                          location.startsWith('${destination.route}/'),
-                      expanded: expanded,
-                      onTap: () => onSelect(destination.route),
+                  ),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: expanded ? 12 : 10,
+                      vertical: 10,
                     ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Tooltip(
-                message: 'افزودن سریع',
-                child: Material(
-                  color: _lime,
-                  shape: const CircleBorder(),
-                  elevation: 3,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onAdd,
-                    child: const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(
-                        child: HugeIcon(
-                          icon: HugeIcons.strokeRoundedAdd01,
-                          color: _black,
-                          size: 24,
+                    children: [
+                      for (final destination in destinations)
+                        _SidebarItem(
+                          destination: destination,
+                          selected:
+                              location == destination.route ||
+                              location.startsWith('${destination.route}/'),
+                          expanded: expanded,
+                          onTap: () => onSelect(destination.route),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Tooltip(
+                    message: 'افزودن سریع',
+                    child: Material(
+                      color: _lime,
+                      shape: const CircleBorder(),
+                      elevation: 3,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onAdd,
+                        child: const SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedAdd01,
+                              color: _black,
+                              size: 24,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            const Divider(color: Color(0xFF2C2C33), height: 1),
-            Padding(
-              padding: EdgeInsets.all(expanded ? 12 : 8),
-              child: expanded
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _showAccountPicker(context, database),
-                          child: Row(
-                            children: [
-                              _InitialAvatar(
-                                  name: database.currentAccessAccount.name,
-                                  size: 36),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(database.currentAccessAccount.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                const Divider(color: Color(0xFF2C2C33), height: 1),
+                Padding(
+                  padding: EdgeInsets.all(expanded ? 12 : 8),
+                  child: expanded
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () =>
+                                  _showAccountPicker(context, database),
+                              child: Row(
+                                children: [
+                                  _InitialAvatar(
+                                    name: database.currentAccessAccount.name,
+                                    size: 36,
+                                  ),
+                                  const SizedBox(width: 9),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          database.currentAccessAccount.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
-                                            color: Colors.white)),
-                                    Text(database.currentAccessRoleName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        Text(
+                                          database.currentAccessRoleName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
                                             fontSize: 10,
-                                            color: Colors.white60)),
-                                  ],
-                                ),
+                                            color: Colors.white60,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            _FooterIconButton(
-                              icon: HugeIcons.strokeRoundedHelpCircle,
-                              tooltip: 'راهنما و آموزش',
-                              onTap: () => onSelect('/help'),
                             ),
-                            const SizedBox(width: 8),
-                            _FooterIconButton(
-                              icon: HugeIcons.strokeRoundedSettings01,
-                              tooltip: 'ظاهر و تم',
-                              onTap: () => onSelect('/settings/appearance'),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(AppVersion.displayFa,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.left,
-                                  style: const TextStyle(
-                                      fontSize: 9.5, color: Colors.white38)),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                _FooterIconButton(
+                                  icon: HugeIcons.strokeRoundedHelpCircle,
+                                  tooltip: 'راهنما و آموزش',
+                                  onTap: () => onSelect('/help'),
+                                ),
+                                const SizedBox(width: 8),
+                                _FooterIconButton(
+                                  icon: HugeIcons.strokeRoundedSettings01,
+                                  tooltip: 'ظاهر و تم',
+                                  onTap: () => onSelect('/settings/appearance'),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    AppVersion.displayFa,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.left,
+                                    style: const TextStyle(
+                                      fontSize: 9.5,
+                                      color: Colors.white38,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
+                        )
+                      : Center(
+                          child: IconButton(
+                            tooltip: 'نقش و دسترسی',
+                            onPressed: () =>
+                                _showAccountPicker(context, database),
+                            icon: _InitialAvatar(
+                              name: database.currentAccessAccount.name,
+                              size: 34,
+                            ),
+                          ),
                         ),
-                      ],
-                    )
-                  : Center(
-                      child: IconButton(
-                        tooltip: 'نقش و دسترسی',
-                        onPressed: () => _showAccountPicker(context, database),
-                        icon: _InitialAvatar(
-                            name: database.currentAccessAccount.name, size: 34),
-                      ),
-                    ),
-            ),
-          ],
+                ),
+              ],
             );
           },
         ),
@@ -1068,10 +1161,13 @@ class _SidebarItem extends StatelessWidget {
             child: AnimatedContainer(
               duration: AppDurations.fast,
               padding: EdgeInsets.symmetric(
-                  horizontal: expanded ? 12 : 0, vertical: 8),
+                horizontal: expanded ? 12 : 0,
+                vertical: 8,
+              ),
               child: Row(
-                mainAxisAlignment:
-                    expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+                mainAxisAlignment: expanded
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
                 children: [
                   HugeIcon(
                     icon: destination.icon,
@@ -1087,8 +1183,9 @@ class _SidebarItem extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight:
-                              selected ? FontWeight.w800 : FontWeight.w500,
+                          fontWeight: selected
+                              ? FontWeight.w800
+                              : FontWeight.w500,
                           color: selected ? _black : Colors.white,
                         ),
                       ),

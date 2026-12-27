@@ -1301,13 +1301,11 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                // خلاصه زنده
-                Container(
+                // خلاصه زنده — باکس لیکوئید گلس تیره
+                GlassPanel(
+                  dark: true,
+                  radius: 24,
                   padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: BizColors.black,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
