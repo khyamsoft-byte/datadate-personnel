@@ -10,10 +10,8 @@ import 'data/repositories/supabase_repository.dart';
 import 'app/app.dart';
 import 'data/mock/app_database.dart';
 import 'data/repositories/activity_repository.dart';
-import 'data/repositories/appointment_repository.dart';
 import 'data/repositories/customer_repository.dart';
 import 'data/repositories/supabase_customer_repository.dart';
-import 'data/repositories/supabase_appointment_repository.dart';
 import 'data/repositories/supabase_service_catalog_repository.dart';
 import 'data/repositories/dashboard_repository.dart';
 import 'data/repositories/employee_repository.dart';
@@ -24,18 +22,12 @@ import 'data/repositories/business_settings_repository.dart';
 import 'data/repositories/supabase_settings_repository.dart';
 import 'data/repositories/sms_repository.dart';
 import 'features/activity_logs/presentation/providers/activity_provider.dart';
-import 'features/appointments/presentation/providers/appointments_provider.dart';
-import 'features/booking/presentation/providers/booking_provider.dart';
-import 'features/calendar/presentation/providers/calendar_provider.dart';
 import 'features/customers/presentation/providers/customers_provider.dart';
-import 'features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'features/employees/presentation/providers/employees_provider.dart';
-import 'features/reports/presentation/providers/reports_provider.dart';
-import 'features/services/presentation/providers/services_provider.dart';
 import 'features/settings/presentation/providers/settings_provider.dart';
 import 'features/settings/presentation/providers/business_settings_provider.dart';
-import 'features/sms/presentation/providers/sms_provider.dart';
 import 'features/business/business_provider.dart';
+import 'features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'features/cloud/supabase_config_store.dart';
 
 Future<void> main() async {
@@ -98,9 +90,6 @@ Future<void> main() async {
       ? null
       : SupabaseEmployeeTenantScope(supabaseClient);
 
-  final AppointmentRepository appointmentRepository = tenantScope == null
-      ? MockAppointmentRepository(database)
-      : SupabaseAppointmentRepository(supabaseClient!, tenantScope);
   final CustomerRepository customerRepository = SupabaseService.client == null
       ? UnavailableCustomerRepository()
       : SupabaseCustomerRepository(
@@ -136,7 +125,15 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider<AppDatabase>.value(value: database),
         ChangeNotifierProvider(create: (_) => BusinessSuiteProvider()),
-        Provider<AppointmentRepository>.value(value: appointmentRepository),
+        ChangeNotifierProxyProvider2<BusinessSuiteProvider, AppDatabase,
+            DashboardProvider>(
+          create: (context) => DashboardProvider(
+            context.read<BusinessSuiteProvider>(),
+            context.read<AppDatabase>(),
+          ),
+          update: (context, business, database, previous) =>
+              previous ?? DashboardProvider(business, database),
+        ),
         Provider<CustomerRepository>.value(value: customerRepository),
         Provider<ServiceRepository>.value(value: serviceRepository),
         Provider<EmployeeRepository>.value(value: employeeRepository),
@@ -147,26 +144,9 @@ Future<void> main() async {
         Provider<ActivityRepository>.value(value: activityRepository),
         ChangeNotifierProvider(create: (_) => SettingsProvider(settingsRepository, database)),
         ChangeNotifierProvider(create: (_) => BusinessSettingsProvider(businessSettingsRepository)),
-        ChangeNotifierProvider(create: (_) => DashboardProvider(dashboardRepository, database, appointmentRepository: appointmentRepository)),
-        ChangeNotifierProvider(create: (_) => AppointmentsProvider(appointmentRepository, database)),
-        ChangeNotifierProvider(
-          create: (_) => CalendarProvider(appointmentRepository, employeeRepository, serviceRepository, database),
-        ),
         ChangeNotifierProvider(create: (_) => CustomersProvider(customerRepository, database)),
-        ChangeNotifierProvider(create: (_) => ServicesProvider(serviceRepository, database)),
         ChangeNotifierProvider(create: (_) => EmployeesProvider(employeeRepository)),
-        ChangeNotifierProvider(create: (_) => SmsProvider(smsRepository, database)),
-        ChangeNotifierProvider(create: (_) => ReportsProvider(dashboardRepository, database)),
         ChangeNotifierProvider(create: (_) => ActivityProvider(activityRepository, database)),
-        ChangeNotifierProvider(
-          create: (_) => BookingProvider(
-            appointmentRepository,
-            serviceRepository,
-            employeeRepository,
-            customerRepository,
-            database,
-          ),
-        ),
       ],
       child: const DateTimeApp(),
     ),
