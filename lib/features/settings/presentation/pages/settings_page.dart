@@ -12,6 +12,7 @@ import '../../../../core/widgets/app_page.dart';
 import '../../../../core/widgets/badges.dart';
 import '../../../business/ai_settings_card.dart';
 import '../../../cloud/update_service.dart';
+import '../../../onboarding/help_center_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../business/business_models.dart';
 import '../../../business/business_provider.dart';
@@ -635,6 +636,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: 'مرکز آموزش',
                 subtitle: 'راهنمای همهٔ بخش‌ها و چک‌لیست شروع سریع',
                 onTap: () => context.push('/help'),
+              ),
+              _divider(),
+              _linkRow(
+                icon: HugeIcons.strokeRoundedPlay,
+                title: 'پخش دوبارهٔ آموزش شروع',
+                subtitle: 'اسلایدهای شروع سریع را دوباره ببین',
+                onTap: () => showOnboarding(context),
               ),
             ],
           ),
