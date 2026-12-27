@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -53,7 +54,146 @@ Future<void> _loadFonts() async {
 /// هیچ دادهٔ نمونه‌ای تزریق نمی‌شود.
 void main() {
   testWidgets('capture new dashboard screenshots', (tester) async {
-    SharedPreferences.setMockInitialValues({'onboarding_seen': true});
+    // دادهٔ صرفاً تستی برای اسکرین‌شات مرحلهٔ ۲ (هرگز در اپ seed نمی‌شود).
+    final now = DateTime.now();
+    String iso(DateTime d) => d.toIso8601String();
+    final seedCustomers = [
+      {
+        'id': 'c1',
+        'name': 'فروشگاه مرکزی',
+        'firstName': 'فروشگاه',
+        'lastName': 'مرکزی',
+        'phone': '09123456789',
+        'city': 'تهران',
+        'tag': 'vip',
+        'createdAt': iso(now.subtract(const Duration(days: 300))),
+      },
+      {
+        'id': 'c2',
+        'name': 'شرکت پارس',
+        'firstName': 'شرکت',
+        'lastName': 'پارس',
+        'phone': '02188776655',
+        'city': 'کرج',
+        'tag': 'regular',
+        'createdAt': iso(now.subtract(const Duration(days: 200))),
+      },
+      {
+        'id': 'c3',
+        'name': 'محمد رضایی',
+        'firstName': 'محمد',
+        'lastName': 'رضایی',
+        'phone': '09351123344',
+        'city': 'مشهد',
+        'tag': 'badPayer',
+        'createdAt': iso(now.subtract(const Duration(days: 90))),
+      },
+    ];
+    Map<String, dynamic> seedInvoice({
+      required String id,
+      required String number,
+      required String customerId,
+      required String customerName,
+      required num total,
+      required num paid,
+      required DateTime issued,
+      DateTime? due,
+      String tag = 'none',
+    }) => {
+      'id': id,
+      'number': number,
+      'customerId': customerId,
+      'customerName': customerName,
+      'title': 'فروش',
+      'tag': tag,
+      'items': [
+        {
+          'id': '${id}i1',
+          'name': 'کالای نمونه تست',
+          'qty': 1,
+          'unit': 'عدد',
+          'unitPrice': total,
+          'discountPercent': 0,
+          'taxPercent': 0,
+        },
+      ],
+      'status': paid >= total ? 'paid' : (paid > 0 ? 'partial' : 'unpaid'),
+      'issuedAt': iso(issued),
+      'dueAt': due == null ? null : iso(due),
+      'payments': paid > 0
+          ? [
+              {
+                'id': '${id}p1',
+                'amount': paid,
+                'date': iso(issued),
+                'method': 'کارت‌به‌کارت',
+                'note': '',
+              },
+            ]
+          : [],
+      'createdAt': iso(issued),
+    };
+    final seedInvoices = [
+      seedInvoice(
+        id: 'inv1',
+        number: '1042',
+        customerId: 'c1',
+        customerName: 'فروشگاه مرکزی',
+        total: 25000000,
+        paid: 12500000,
+        issued: now.subtract(const Duration(days: 2)),
+        due: now.add(const Duration(days: 5)),
+        tag: 'awaitingPayment',
+      ),
+      seedInvoice(
+        id: 'inv2',
+        number: '1041',
+        customerId: 'c2',
+        customerName: 'شرکت پارس',
+        total: 30000000,
+        paid: 0,
+        issued: now.subtract(const Duration(days: 4)),
+        due: now.add(const Duration(days: 1)),
+      ),
+      seedInvoice(
+        id: 'inv3',
+        number: '1038',
+        customerId: 'c3',
+        customerName: 'محمد رضایی',
+        total: 4200000,
+        paid: 0,
+        issued: now.subtract(const Duration(days: 40)),
+        due: now.subtract(const Duration(days: 10)),
+        tag: 'followUp',
+      ),
+    ];
+    SharedPreferences.setMockInitialValues({
+      'onboarding_seen': true,
+      'biz_customers': jsonEncode(seedCustomers),
+      'biz_invoices': jsonEncode(seedInvoices),
+      'biz_follow_ups': jsonEncode([
+        {
+          'id': 'f1',
+          'customerName': 'فروشگاه مرکزی',
+          'customerId': 'c1',
+          'scheduledAt': iso(now.add(const Duration(days: 2))),
+          'status': 'followUp',
+          'note': 'پیگیری تسویه فاکتور ۱۰۴۲',
+          'createdAt': iso(now),
+        },
+      ]),
+      'biz_inventory': jsonEncode([
+        {
+          'id': 's1',
+          'name': 'کالای انبار تست',
+          'stockQty': 12,
+          'unit': 'عدد',
+          'salePrice': 1500000,
+          'purchasePrice': 900000,
+          'minStock': 2,
+        },
+      ]),
+    });
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
       (call) async => null,
@@ -82,8 +222,11 @@ void main() {
               Provider<SupabaseAuthRepository?>.value(value: null),
               ChangeNotifierProvider<AppDatabase>.value(value: db),
               ChangeNotifierProvider(create: (_) => BusinessSuiteProvider()),
-              ChangeNotifierProxyProvider2<BusinessSuiteProvider, AppDatabase,
-                  DashboardProvider>(
+              ChangeNotifierProxyProvider2<
+                BusinessSuiteProvider,
+                AppDatabase,
+                DashboardProvider
+              >(
                 create: (context) => DashboardProvider(
                   context.read<BusinessSuiteProvider>(),
                   context.read<AppDatabase>(),
@@ -97,18 +240,24 @@ void main() {
               Provider<SmsRepository>.value(value: MockSmsRepository(db)),
               Provider<SettingsRepository>.value(value: settings),
               Provider<BusinessSettingsRepository>.value(
-                  value: businessSettings),
+                value: businessSettings,
+              ),
               Provider<ActivityRepository>.value(value: activity),
               ChangeNotifierProvider(
-                  create: (_) => SettingsProvider(settings, db)),
+                create: (_) => SettingsProvider(settings, db),
+              ),
               ChangeNotifierProvider(
-                  create: (_) => BusinessSettingsProvider(businessSettings)),
+                create: (_) => BusinessSettingsProvider(businessSettings),
+              ),
               ChangeNotifierProvider(
-                  create: (_) => CustomersProvider(customers, db)),
+                create: (_) => CustomersProvider(customers, db),
+              ),
               ChangeNotifierProvider(
-                  create: (_) => EmployeesProvider(employees)),
+                create: (_) => EmployeesProvider(employees),
+              ),
               ChangeNotifierProvider(
-                  create: (_) => ActivityProvider(activity, db)),
+                create: (_) => ActivityProvider(activity, db),
+              ),
             ],
             child: const DateTimeApp(),
           ),
@@ -119,12 +268,15 @@ void main() {
     }
 
     Future<void> capture(String name) async {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 800)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 800)),
+      );
       await tester.pump(const Duration(milliseconds: 1200));
       await tester.pump(const Duration(milliseconds: 1200));
       await tester.pump(const Duration(milliseconds: 1200));
       final boundary =
-          boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
       final bytes = await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 2);
         return image.toByteData(format: ui.ImageByteFormat.png);
@@ -150,5 +302,16 @@ void main() {
     tester.view.physicalSize = const Size(1280, 800);
     router.go('/dashboard');
     await capture('09-dashboard-new-desktop');
+
+    // مرحلهٔ ۲: مشتریان و فاکتورها (موبایل، دادهٔ صرفاً تستی بالا)
+    tester.view.physicalSize = const Size(390, 844);
+    router.go('/business-customers');
+    await capture('10-customers-mobile');
+    router.go('/business-customers/c1');
+    await capture('11-customer-profile-mobile');
+    router.go('/invoices');
+    await capture('12-invoices-mobile');
+    router.go('/invoices/new?customerId=c1');
+    await capture('13-invoice-form-mobile');
   });
 }
