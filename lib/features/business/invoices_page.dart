@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
@@ -66,6 +67,32 @@ class InvoicesPage extends StatefulWidget {
 class _InvoicesPageState extends State<InvoicesPage> {
   _InvoiceFilter _filter = _InvoiceFilter.all;
   String _query = '';
+  final _scroll = ScrollController();
+  bool _hideAppBar = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final dir = _scroll.position.userScrollDirection;
+    final hide = _scroll.offset > 24 && dir == ScrollDirection.reverse
+        ? true
+        : (dir == ScrollDirection.forward || _scroll.offset <= 24
+              ? false
+              : _hideAppBar);
+    if (hide != _hideAppBar) setState(() => _hideAppBar = hide);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
 
   void _openForm([String? invoiceId]) {
     Navigator.of(context).push(
@@ -190,6 +217,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
     final debtorsRemaining = visible.fold<num>(0, (s, i) => s + i.remaining);
 
     return BizScaffold(
+      hideAppBar: _hideAppBar,
       title: 'فاکتورها',
       actions: [
         IconButton(
@@ -210,6 +238,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
               children: [
                 Expanded(
                   child: ListView(
+                    controller: _scroll,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     children: [
                       Text(

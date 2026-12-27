@@ -128,6 +128,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   final _scroll = ScrollController();
   final Map<String, GlobalKey> _itemKeys = {};
   bool _scrolled = false;
+  bool _hideAppBar = false;
   double _lastOffset = 0;
   bool _aiTab = false;
   bool _init = false;
@@ -154,10 +155,13 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
     if (offset <= 24) {
       ShellNavVisibility.hidden.value = false;
+      if (_hideAppBar) setState(() => _hideAppBar = false);
     } else if (offset > _lastOffset + 6) {
       ShellNavVisibility.hidden.value = true;
+      if (!_hideAppBar) setState(() => _hideAppBar = true);
     } else if (offset < _lastOffset - 6) {
       ShellNavVisibility.hidden.value = false;
+      if (_hideAppBar) setState(() => _hideAppBar = false);
     }
     _lastOffset = offset;
   }
@@ -482,7 +486,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     }
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      margin: const EdgeInsets.fromLTRB(0, 6, 0, 12),
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: BizColors.blackGlass,
@@ -829,21 +833,26 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     final issuedJalali = JalaliDate.fromDateTime(_issuedAt);
 
     return BizScaffold(
+      hideAppBar: _hideAppBar,
       showBackButton: !(existing == null && widget.invoiceId == null),
       title: existing == null && widget.invoiceId == null
           ? 'فاکتور جدید'
           : 'ویرایش فاکتور',
       body: Column(
         children: [
-          if (existing == null && widget.invoiceId == null) _modeTabs(),
-          if (_aiTab)
+          if (_aiTab) ...[
+            if (existing == null && widget.invoiceId == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: _modeTabs(),
+              ),
             Expanded(
               child: VoiceInvoicePanel(
                 onSave: (draft) => _applyParsed(draft, save: true),
                 onEditManual: (draft) => _applyParsed(draft, save: false),
               ),
-            )
-          else ...[
+            ),
+          ] else ...[
             Expanded(
               child: AnimatedPadding(
                 duration: const Duration(milliseconds: 320),
@@ -856,6 +865,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                   ),
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                   children: [
+                    // تب دستی/هوش مصنوعی داخل خود صفحه است، نه اپ‌بار.
+                    if (existing == null && widget.invoiceId == null)
+                      _modeTabs(),
                     // ۱ مشخصات فاکتور
                     _section(
                       index: 0,
