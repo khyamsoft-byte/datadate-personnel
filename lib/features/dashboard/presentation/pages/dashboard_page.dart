@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../app/theme/app_palette.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/responsive/app_shell.dart';
+import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/glass_search_bar.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../../core/utils/fa_num.dart';
@@ -201,18 +202,8 @@ class _Header extends StatelessWidget {
     return Row(
       children: [
         if (!wide) ...[
-          Material(
-            color: _black,
-            shape: const CircleBorder(),
-            child: IconButton(
-              tooltip: 'منو',
-              onPressed: () => ShellMenuScope.maybeOf(context)?.openDrawer(),
-              icon: const HugeIcon(
-                icon: HugeIcons.strokeRoundedMenu01,
-                color: _lime,
-                size: 23,
-              ),
-            ),
+          AppBarMenuButton(
+            onTap: () => ShellMenuScope.maybeOf(context)?.openDrawer(),
           ),
           const SizedBox(width: 12),
         ],

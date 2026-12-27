@@ -92,6 +92,15 @@ class AppBarMenuButton extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [
+                    Color(0xFF232B12),
+                    Color(0xFF141416),
+                    Color(0xFF141416),
+                  ],
+                ),
                 border: Border.all(
                   color: Colors.white.withValues(alpha: 0.22),
                   width: 0.8,
