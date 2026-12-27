@@ -86,24 +86,69 @@ class ContextAddAction {
   final String label;
   final String? route; // null = شیت افزودن سریع
 }
+
 ContextAddAction contextAddAction(String location) {
-  bool at(String r)=>location==r||location.startsWith('$r/');
-  if (at('/business-customers')) return const ContextAddAction('مشتری جدید','/business-customers?add=1');
-  if (at('/products')) return const ContextAddAction('کالای جدید','/products?add=product');
-  if (at('/inventory')) return const ContextAddAction('ثبت گردش','/inventory?tab=movements&add=movement');
-  if (at('/employees')) return const ContextAddAction('افزودن پرسنل','/employees/new');
-  if (at('/attendance')||at('/leave')||at('/shifts')) return const ContextAddAction('ثبت حضور / مرخصی',null);
-  if (at('/payroll')) return const ContextAddAction('محاسبه / فیش حقوقی','/payroll');
-  if (at('/follow-ups')) return const ContextAddAction('پیگیری جدید','/follow-ups?add=1');
-  if (at('/projects')) return const ContextAddAction('پروژه جدید','/projects?add=1');
-  if (at('/checks')) return const ContextAddAction('ثبت چک','/checks?add=1');
-  if (at('/quotations')) return const ContextAddAction('پیش‌فاکتور جدید','/quotations?add=1');
-  if (at('/settings')||at('/reports')||at('/business-reports')) return const ContextAddAction('افزودن سریع',null);
-  return const ContextAddAction('فاکتور جدید','/invoices/new');
+  bool at(String r) => location == r || location.startsWith('$r/');
+  if (at('/business-customers')) {
+    return const ContextAddAction('مشتری جدید', '/business-customers?add=1');
+  }
+  if (at('/products')) {
+    return const ContextAddAction('کالای جدید', '/products?add=product');
+  }
+  if (at('/inventory')) {
+    return const ContextAddAction(
+      'ثبت گردش',
+      '/inventory?tab=movements&add=movement',
+    );
+  }
+  if (at('/employees')) {
+    return const ContextAddAction('افزودن پرسنل', '/employees/new');
+  }
+  if (at('/attendance') || at('/leave') || at('/shifts')) {
+    return const ContextAddAction('ثبت حضور / مرخصی', null);
+  }
+  if (at('/payroll')) {
+    return const ContextAddAction('محاسبه / فیش حقوقی', '/payroll');
+  }
+  if (at('/follow-ups/calendar')) {
+    return const ContextAddAction('پیگیری جدید', '/follow-ups/calendar?add=1');
+  }
+  if (at('/follow-ups')) {
+    return const ContextAddAction('پیگیری جدید', '/follow-ups?add=1');
+  }
+  if (at('/projects')) {
+    return const ContextAddAction('پروژه جدید', '/projects?add=1');
+  }
+  if (at('/checks')) {
+    return const ContextAddAction('ثبت چک', '/checks?add=1');
+  }
+  if (at('/quotations')) {
+    return const ContextAddAction('پیش‌فاکتور جدید', '/quotations?add=1');
+  }
+  if (at('/settings') || at('/reports') || at('/business-reports')) {
+    return const ContextAddAction('افزودن سریع', null);
+  }
+  return const ContextAddAction('فاکتور جدید', '/invoices/new');
 }
-void runContextAdd(BuildContext context,String location){
-  final a=contextAddAction(location);
-  if(a.route==null){showQuickAddSheet(context);}else{context.push(a.route!);}
+
+/// انتخاب مقصد ناوبری: طولانی‌ترین مسیر منطبق برنده است تا مثلاً
+/// «تقویم پیگیری روزانه» و «پیگیری مشتری‌ها» هم‌زمان فعال نشوند.
+bool navDestinationSelected(String location, NavDestination destination) {
+  bool matches(NavDestination d) =>
+      location == d.route || location.startsWith('${d.route}/');
+  if (!matches(destination)) return false;
+  return !appDestinations.any(
+    (d) => d.route.length > destination.route.length && matches(d),
+  );
+}
+
+void runContextAdd(BuildContext context, String location) {
+  final a = contextAddAction(location);
+  if (a.route == null) {
+    showQuickAddSheet(context);
+  } else {
+    context.push(a.route!);
+  }
 }
 
 /// شیت «افزودن سریع» دکمهٔ + میانی ناوبری و سایدبار.
@@ -336,7 +381,8 @@ class _AppShellState extends State<AppShell> {
                           : MobileBottomNav(
                               location: widget.location,
                               onSelect: _navigate,
-                              onAdd: () => runContextAdd(context, widget.location),
+                              onAdd: () =>
+                                  runContextAdd(context, widget.location),
                               onMore: () => setState(() => _drawerOpen = true),
                             ),
                     ),
@@ -455,9 +501,7 @@ class _DrawerContent extends StatelessWidget {
               for (final destination in destinations)
                 _DrawerItem(
                   destination: destination,
-                  selected:
-                      location == destination.route ||
-                      location.startsWith('${destination.route}/'),
+                  selected: navDestinationSelected(location, destination),
                   onTap: () => onSelect(destination.route),
                 ),
             ],
@@ -813,7 +857,13 @@ class MobileBottomNav extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(bottom: 44, child: _AddButton(onTap: onAdd, label: contextAddAction(location).label)),
+            Positioned(
+              bottom: 44,
+              child: _AddButton(
+                onTap: onAdd,
+                label: contextAddAction(location).label,
+              ),
+            ),
           ],
         ),
       ),
@@ -891,40 +941,51 @@ class _AddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(message: label, child: Semantics(button:true,label:label,child: AnimatedSwitcher(duration: const Duration(milliseconds:260), transitionBuilder:(c,a)=>ScaleTransition(scale:a,child:c), child: Material(
-      key: ValueKey(label),
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Container(
-          width: 60,
-          height: 60,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFD2F47E), _lime],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-            ),
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 5),
-            boxShadow: [
-              BoxShadow(
-                color: _lime.withValues(alpha: 0.45),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+          child: Material(
+            key: ValueKey(label),
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFD2F47E), _lime],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _lime.withValues(alpha: 0.45),
+                      blurRadius: 20,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  color: _black,
+                  size: 30,
+                ),
               ),
-            ],
-          ),
-          child: const HugeIcon(
-            icon: HugeIcons.strokeRoundedAdd01,
-            color: _black,
-            size: 30,
+            ),
           ),
         ),
       ),
-    ))));
+    );
   }
 }
 
@@ -1028,9 +1089,10 @@ class AppSidebar extends StatelessWidget {
                       for (final destination in destinations)
                         _SidebarItem(
                           destination: destination,
-                          selected:
-                              location == destination.route ||
-                              location.startsWith('${destination.route}/'),
+                          selected: navDestinationSelected(
+                            location,
+                            destination,
+                          ),
                           expanded: expanded,
                           onTap: () => onSelect(destination.route),
                         ),

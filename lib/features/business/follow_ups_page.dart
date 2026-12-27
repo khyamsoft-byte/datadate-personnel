@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -14,178 +15,237 @@ import 'widgets.dart';
 /// پیگیری مشتری‌ها: فهرست با تب وضعیت، افزودن/ویرایش/حذف،
 /// تاریخ و ساعت شمسی. داده واقعی در [BusinessSuiteProvider] ذخیره می‌شود.
 class FollowUpsPage extends StatefulWidget {
-  const FollowUpsPage({super.key,this.autoAdd=false});
- final bool autoAdd;
+  const FollowUpsPage({super.key, this.autoAdd = false});
+  final bool autoAdd;
 
   @override
   State<FollowUpsPage> createState() => _FollowUpsPageState();
 }
 
-class _FollowUpsPageState extends State<FollowUpsPage> {
- @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>_edit());}
-  FollowUpStatus? _tab;
+/// رنگ وضعیت پیگیری (مشترک بین فهرست و تقویم روزانه).
+Color followUpStatusColor(FollowUpStatus status) => switch (status) {
+  FollowUpStatus.pending => const Color(0xFFE8A33D),
+  FollowUpStatus.successful => const Color(0xFF4CAF7D),
+  FollowUpStatus.unsuccessful => const Color(0xFFD96C5F),
+  FollowUpStatus.followUp => BizColors.limeDeep,
+};
 
-  static Color _statusColor(FollowUpStatus status) => switch (status) {
-        FollowUpStatus.pending => const Color(0xFFE8A33D),
-        FollowUpStatus.successful => const Color(0xFF4CAF7D),
-        FollowUpStatus.unsuccessful => const Color(0xFFD96C5F),
-        FollowUpStatus.followUp => BizColors.limeDeep,
-      };
+/// آیکون اختصاصی هر وضعیت پیگیری.
+List<List<dynamic>> followUpStatusIcon(FollowUpStatus status) =>
+    switch (status) {
+      FollowUpStatus.pending => HugeIcons.strokeRoundedClock01,
+      FollowUpStatus.successful => HugeIcons.strokeRoundedCheckmarkCircle02,
+      FollowUpStatus.unsuccessful => HugeIcons.strokeRoundedCancel01,
+      FollowUpStatus.followUp => HugeIcons.strokeRoundedCall02,
+    };
 
-  Future<void> _edit({CustomerFollowUp? existing}) async {
-    final provider = context.read<BusinessSuiteProvider>();
-    final nameController =
-        TextEditingController(text: existing?.customerName ?? '');
-    final noteController = TextEditingController(text: existing?.note ?? '');
-    String? customerId = existing?.customerId;
-    var scheduledAt = existing?.scheduledAt ??
-        DateTime.now().add(const Duration(days: 1));
-    var status = existing?.status ?? FollowUpStatus.pending;
+/// فرم ساخت/ویرایش پیگیری؛ از فهرست، تقویم روزانه و دکمه + وسط صدا زده می‌شود.
+/// [initialDate] روز انتخاب‌شده در تقویم است.
+Future<void> showFollowUpFormDialog(
+  BuildContext context, {
+  CustomerFollowUp? existing,
+  DateTime? initialDate,
+}) async {
+  final provider = context.read<BusinessSuiteProvider>();
+  final nameController = TextEditingController(
+    text: existing?.customerName ?? '',
+  );
+  final noteController = TextEditingController(text: existing?.note ?? '');
+  String? customerId = existing?.customerId;
+  var scheduledAt =
+      existing?.scheduledAt ??
+      (initialDate == null
+          ? DateTime.now().add(const Duration(days: 1))
+          : DateTime(initialDate.year, initialDate.month, initialDate.day, 10));
+  var status = existing?.status ?? FollowUpStatus.pending;
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(existing == null ? 'پیگیری جدید' : 'ویرایش پیگیری',
-              style: lalezar(18, ctx.pal.textPrimary)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (provider.customers.isNotEmpty) ...[
-                  DropdownButtonFormField<String?>(
-                    initialValue: customerId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'مشتری فروش (اختیاری)',
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(16))),
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                          value: null, child: Text('بدون اتصال به مشتری')),
-                      for (final customer in provider.customers)
-                        DropdownMenuItem<String?>(
-                            value: customer.id, child: Text(customer.name)),
-                    ],
-                    onChanged: (value) => setLocal(() {
-                      customerId = value;
-                      if (value != null) {
-                        nameController.text = provider.customers
-                            .firstWhere((c) => c.id == value)
-                            .name;
-                      }
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                BizTextField(
-                    controller: nameController, label: 'نام مشتری *'),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final picked = await showJalaliDatePicker(ctx,
-                              initial: JalaliDate.fromDateTime(scheduledAt),
-                              title: 'تاریخ پیگیری');
-                          if (picked != null) {
-                            final date = picked.toDateTime();
-                            setLocal(() => scheduledAt = DateTime(
-                                date.year,
-                                date.month,
-                                date.day,
-                                scheduledAt.hour,
-                                scheduledAt.minute));
-                          }
-                        },
-                        icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedCalendar03, size: 18),
-                        label: Text(
-                            JalaliDate.fromDateTime(scheduledAt).long),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final picked = await showTimePickerSheet(ctx,
-                              initial: TimeOfDayLite.fromDate(scheduledAt),
-                              title: 'ساعت پیگیری');
-                          if (picked != null) {
-                            setLocal(() => scheduledAt = DateTime(
-                                scheduledAt.year,
-                                scheduledAt.month,
-                                scheduledAt.day,
-                                picked.hour,
-                                picked.minute));
-                          }
-                        },
-                        icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedClock01, size: 18),
-                        label: Text(Fmt.clock(scheduledAt)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final value in FollowUpStatus.values)
-                      BizChip(
-                        label: value.label,
-                        color: _statusColor(value),
-                        selected: status == value,
-                        onTap: () => setLocal(() => status = value),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                BizTextField(
-                    controller: noteController, label: 'توضیح', maxLines: 3),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('انصراف')),
-            FilledButton(
-              onPressed: () {
-                if (nameController.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('نام مشتری را وارد کنید.')),
-                  );
-                  return;
-                }
-                Navigator.pop(ctx, true);
-              },
-              child: const Text('ذخیره'),
-            ),
-          ],
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        title: Text(
+          existing == null ? 'پیگیری جدید' : 'ویرایش پیگیری',
+          style: lalezar(18, ctx.pal.textPrimary),
         ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (provider.customers.isNotEmpty) ...[
+                DropdownButtonFormField<String?>(
+                  initialValue: customerId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'مشتری فروش (اختیاری)',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(16)),
+                    ),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('بدون اتصال به مشتری'),
+                    ),
+                    for (final customer in provider.customers)
+                      DropdownMenuItem<String?>(
+                        value: customer.id,
+                        child: Text(customer.name),
+                      ),
+                  ],
+                  onChanged: (value) => setLocal(() {
+                    customerId = value;
+                    if (value != null) {
+                      nameController.text = provider.customers
+                          .firstWhere((c) => c.id == value)
+                          .name;
+                    }
+                  }),
+                ),
+                const SizedBox(height: 12),
+              ],
+              BizTextField(controller: nameController, label: 'نام مشتری *'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showJalaliDatePicker(
+                          ctx,
+                          initial: JalaliDate.fromDateTime(scheduledAt),
+                          title: 'تاریخ پیگیری',
+                        );
+                        if (picked != null) {
+                          final date = picked.toDateTime();
+                          setLocal(
+                            () => scheduledAt = DateTime(
+                              date.year,
+                              date.month,
+                              date.day,
+                              scheduledAt.hour,
+                              scheduledAt.minute,
+                            ),
+                          );
+                        }
+                      },
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedCalendar03,
+                        size: 18,
+                      ),
+                      label: Text(JalaliDate.fromDateTime(scheduledAt).long),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showTimePickerSheet(
+                          ctx,
+                          initial: TimeOfDayLite.fromDate(scheduledAt),
+                          title: 'ساعت پیگیری',
+                        );
+                        if (picked != null) {
+                          setLocal(
+                            () => scheduledAt = DateTime(
+                              scheduledAt.year,
+                              scheduledAt.month,
+                              scheduledAt.day,
+                              picked.hour,
+                              picked.minute,
+                            ),
+                          );
+                        }
+                      },
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedClock01,
+                        size: 18,
+                      ),
+                      label: Text(Fmt.clock(scheduledAt)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final value in FollowUpStatus.values)
+                    BizChip(
+                      label: value.label,
+                      color: followUpStatusColor(value),
+                      selected: status == value,
+                      onTap: () => setLocal(() => status = value),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              BizTextField(
+                controller: noteController,
+                label: 'توضیح',
+                maxLines: 3,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (nameController.text.trim().isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('نام مشتری را وارد کنید.')),
+                );
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: const Text('ذخیره'),
+          ),
+        ],
       ),
-    );
+    ),
+  );
 
-    if (saved != true || !mounted) return;
-    final item = CustomerFollowUp(
-      id: existing?.id ?? BusinessSuiteProvider.newId(),
-      customerName: nameController.text.trim(),
-      customerId: customerId,
-      scheduledAt: scheduledAt,
-      status: status,
-      note: noteController.text.trim(),
-      createdAt: existing?.createdAt,
+  if (saved != true || !context.mounted) return;
+  final item = CustomerFollowUp(
+    id: existing?.id ?? BusinessSuiteProvider.newId(),
+    customerName: nameController.text.trim(),
+    customerId: customerId,
+    scheduledAt: scheduledAt,
+    status: status,
+    note: noteController.text.trim(),
+    createdAt: existing?.createdAt,
+  );
+  if (existing == null) {
+    await provider.addFollowUp(item);
+  } else {
+    await provider.updateFollowUp(item);
+  }
+  if (context.mounted) {
+    showBizSnack(
+      context,
+      existing == null ? 'پیگیری ثبت شد.' : 'پیگیری ویرایش شد.',
     );
-    if (existing == null) {
-      await provider.addFollowUp(item);
-    } else {
-      await provider.updateFollowUp(item);
+  }
+}
+
+class _FollowUpsPageState extends State<FollowUpsPage> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoAdd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _edit());
     }
   }
+
+  FollowUpStatus? _tab;
+
+  Future<void> _edit({CustomerFollowUp? existing}) =>
+      showFollowUpFormDialog(context, existing: existing);
 
   Future<void> _delete(CustomerFollowUp item) async {
     final provider = context.read<BusinessSuiteProvider>();
@@ -196,11 +256,13 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
         content: Text('پیگیری «${item.customerName}» حذف شود؟'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('انصراف')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('حذف')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
         ],
       ),
     );
@@ -212,11 +274,23 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
     final provider = context.watch<BusinessSuiteProvider>();
     final all = [...provider.followUps]
       ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
-    final items =
-        _tab == null ? all : all.where((f) => f.status == _tab).toList();
+    final items = _tab == null
+        ? all
+        : all.where((f) => f.status == _tab).toList();
 
     return BizScaffold(
       title: 'پیگیری مشتری‌ها',
+      actions: [
+        IconButton(
+          tooltip: 'تقویم پیگیری روزانه',
+          onPressed: () => context.push('/follow-ups/calendar'),
+          icon: HugeIcon(
+            icon: HugeIcons.strokeRoundedCalendar03,
+            color: context.pal.textPrimary,
+            size: 22,
+          ),
+        ),
+      ],
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 92),
         child: FloatingActionButton.extended(
@@ -236,6 +310,7 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
               children: [
                 BizChip(
                   label: 'همه (${FaNum.ofInt(all.length)})',
+                  icon: HugeIcons.strokeRoundedCustomerSupport,
                   color: BizColors.limeDeep,
                   selected: _tab == null,
                   onTap: () => setState(() => _tab = null),
@@ -245,7 +320,8 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
                   BizChip(
                     label:
                         '${status.label} (${FaNum.ofInt(all.where((f) => f.status == status).length)})',
-                    color: _statusColor(status),
+                    icon: followUpStatusIcon(status),
+                    color: followUpStatusColor(status),
                     selected: _tab == status,
                     onTap: () => setState(() => _tab = status),
                   ),
@@ -285,10 +361,12 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
                           item.customerName.trim().isEmpty
                               ? '؟'
                               : String.fromCharCode(
-                                  item.customerName.trim().runes.first),
+                                  item.customerName.trim().runes.first,
+                                ),
                           style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF5C7A1E)),
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF5C7A1E),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -296,11 +374,16 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item.customerName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: vazir(14, context.pal.textPrimary,
-                                    weight: FontWeight.w800)),
+                            Text(
+                              item.customerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: vazir(
+                                14,
+                                context.pal.textPrimary,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
                             const SizedBox(height: 3),
                             Text(
                               '${JalaliDate.fromDateTime(item.scheduledAt).long} · ${Fmt.clock(item.scheduledAt)}',
@@ -308,24 +391,29 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
                             ),
                             if (item.note.isNotEmpty) ...[
                               const SizedBox(height: 3),
-                              Text(item.note,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: vazir(11.5, context.pal.textSecondary)),
+                              Text(
+                                item.note,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: vazir(11.5, context.pal.textSecondary),
+                              ),
                             ],
                           ],
                         ),
                       ),
                       BizChip(
-                          label: item.status.label,
-                          color: _statusColor(item.status)),
+                        label: item.status.label,
+                        icon: followUpStatusIcon(item.status),
+                        color: followUpStatusColor(item.status),
+                      ),
                       IconButton(
                         tooltip: 'حذف',
                         onPressed: () => _delete(item),
                         icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedDelete02,
-                            color: Color(0xFFD96C5F),
-                            size: 19),
+                          icon: HugeIcons.strokeRoundedDelete02,
+                          color: Color(0xFFD96C5F),
+                          size: 19,
+                        ),
                       ),
                     ],
                   ),
