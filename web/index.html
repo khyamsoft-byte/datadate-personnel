@@ -4,47 +4,121 @@
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="DateTime — سامانه حرفه‌ای مدیریت نوبت‌دهی، رزرو آنلاین و CRM">
+  <meta name="description" content="دیتادیت | DataDate — مدیریت پرسنل، حضور و غیاب، حقوق و فاکتور برای همهٔ کسب‌وکارها">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-  <meta name="theme-color" content="#FFF8F3">
+  <meta name="theme-color" content="#F4F4F1">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="DateTime">
+  <meta name="apple-mobile-web-app-title" content="دیتادیت">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-  <title>DateTime — مدیریت نوبت‌دهی</title>
+  <title>دیتادیت | DataDate</title>
   <style>
-    html, body { margin: 0; padding: 0; background: #FFF8F3; height: 100%; }
+    html, body { margin: 0; padding: 0; background: #F4F4F1; height: 100%; }
     #loading {
       position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 18px;
-      background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #FFF8F3 76%);
-      font-family: Tahoma, sans-serif; color: #765C50; direction: rtl;
+      align-items: center; justify-content: center; gap: 16px;
+      background: radial-gradient(circle at 50% 38%, #FFFFFF 0%, #F4F4F1 78%);
+      font-family: Tahoma, sans-serif; color: #141416; direction: rtl;
       transition: opacity .35s ease;
     }
-    #loading .logo { font-size: 30px; font-weight: 800; letter-spacing: 1px; color: #765C50; }
-    #loading .logo span { color: #8632E6; }
-    #loading .ring {
-      width: 34px; height: 34px; border-radius: 50%;
-      border: 3px solid rgba(134,50,230,.2); border-top-color: #B58AE8;
-      animation: spin 900ms linear infinite;
-    }
-    #loading .hint { font-size: 12px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading .logo { font-size: 32px; font-weight: 800; letter-spacing: .5px; color: #141416; }
+    #loading .logo span { color: #8FB83A; }
+    #loading .latin { font-size: 13px; letter-spacing: 3px; color: #76767E; direction: ltr; margin-top: -10px; }
+    #loading canvas { width: 64px; height: 64px; }
+    #loading .hint { font-size: 12px; color: #76767E; }
   </style>
 </head>
 <body>
   <div id="loading">
-    <div class="logo"><span>Date</span>Time</div>
-    <div class="ring"></div>
-    <div class="hint">در حال بارگذاری سامانه مدیریت نوبت…</div>
+    <div class="logo">دیتا<span>دیت</span></div>
+    <div class="latin">DataDate</div>
+    <canvas id="orb" width="128" height="128" aria-label="در حال بارگذاری"></canvas>
+    <div class="hint">در حال بارگذاری دیتادیت…</div>
   </div>
   <script>
+    // Orb loading effect (inspired by thinking-orbs), recreated in plain
+    // canvas: a dotted sphere cycling searching -> working -> breathing.
+    (function () {
+      var canvas = document.getElementById('orb');
+      if (!canvas || !canvas.getContext) return;
+      var ctx = canvas.getContext('2d');
+      var size = 128, center = size / 2, baseRadius = size * 0.43;
+      var states = ['searching', 'working', 'breathing'];
+      var reduced = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var count = 260, golden = Math.PI * (3 - Math.sqrt(5));
+      var points = [];
+      for (var i = 0; i < count; i++) {
+        var y = 1 - (i / (count - 1)) * 2;
+        var ring = Math.sqrt(Math.max(0, 1 - y * y));
+        var theta = golden * i;
+        points.push({ x: Math.cos(theta) * ring, y: y, z: Math.sin(theta) * ring, accent: i % 7 === 0 });
+      }
+      var start = performance.now(), raf = 0, stopped = false;
+      function frame(now) {
+        if (stopped) return;
+        var t = reduced ? 1.2 : (now - start) / 1000;
+        var state = states[Math.floor(t / 2.6) % states.length];
+        var radiusScale = 1, rotSpeed = 0.7;
+        if (state === 'breathing') {
+          radiusScale = 0.9 + 0.1 * (0.5 + 0.5 * Math.sin(t * 1.6));
+          rotSpeed = 0.25;
+        } else if (state === 'working') {
+          radiusScale = 0.97 + 0.03 * Math.sin(t * 3.2);
+        } else {
+          rotSpeed = 0.9;
+        }
+        var radius = baseRadius * radiusScale;
+        var rotY = t * rotSpeed, rotX = 0.42 + 0.12 * Math.sin(t * 0.5);
+        var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+        ctx.clearRect(0, 0, size, size);
+        ctx.beginPath();
+        ctx.arc(center, center, radius * 1.08, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(191,227,92,0.22)';
+        ctx.fill();
+        var dots = points.map(function (p, idx) {
+          var x1 = p.x * cosY + p.z * sinY;
+          var z1 = -p.x * sinY + p.z * cosY;
+          var y2 = p.y * cosX - z1 * sinX;
+          var z2 = p.y * sinX + z1 * cosX;
+          var depth = (z2 + 1) / 2, glow = depth;
+          if (state === 'searching') {
+            var dist = Math.abs(x1 - Math.sin(t * 1.8));
+            glow = Math.min(1, depth * 0.45 + Math.max(0, 1 - dist * 2.4));
+          } else if (state === 'working') {
+            glow = Math.min(1, Math.max(0, depth * (0.75 + 0.25 * Math.sin(t * 5 + idx * 0.35))));
+          }
+          return {
+            z: z2,
+            px: center + x1 * radius,
+            py: center + y2 * radius,
+            r: 3.8 * (0.45 + 0.75 * depth) * (0.8 + 0.5 * glow),
+            alpha: 0.14 + 0.86 * glow,
+            accent: p.accent
+          };
+        }).sort(function (a, b) { return a.z - b.z; });
+        dots.forEach(function (d) {
+          ctx.beginPath();
+          ctx.arc(d.px, d.py, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = d.accent
+            ? 'rgba(143,184,58,' + d.alpha + ')'
+            : 'rgba(20,20,22,' + d.alpha + ')';
+          ctx.fill();
+        });
+        if (!reduced) raf = requestAnimationFrame(frame);
+      }
+      raf = requestAnimationFrame(frame);
+      window.__stopOrb = function () { stopped = true; cancelAnimationFrame(raf); };
+    })();
+
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('loading');
       if (!el) return;
+      if (window.__stopOrb) window.__stopOrb();
       el.style.opacity = '0';
       window.setTimeout(function () { el.remove(); }, 400);
     }, { once: true });
