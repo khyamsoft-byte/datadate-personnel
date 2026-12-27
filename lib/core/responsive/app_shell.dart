@@ -994,12 +994,12 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                                     'nav-liquid-bubble',
                                                   ),
                                                   right: right,
-                                                  // حباب واضح بزرگ‌تر از قرص
-                                                  // (۶۸): ارتفاع ۱۰۴، از بالا و
-                                                  // پایین ۱۸ واحد سرریز می‌کند
-                                                  top: -18,
+                                                  // حباب کمی کوچک‌تر ولی هنوز
+                                                  // بزرگ‌تر از قرص (۶۸): ارتفاع
+                                                  // ۹۲، سرریز ۱۲ از بالا و پایین
+                                                  top: -12,
                                                   width: bubbleWidth,
-                                                  height: 104,
+                                                  height: 92,
                                                   child: Transform(
                                                     // کشش از لبهٔ جلویی آب
                                                     alignment: movingLeft
@@ -1071,17 +1071,20 @@ class _NavCrystalBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final frost = dark ? _black : Colors.white;
+    final frost = dark ? _black : const Color(0xFF232B12);
     // بلوری گرادیانی پشت کانتینر ناوبری: چند نوار روی هم که شدت بلر و
     // پوشش یخی از بالا (کم) به پایین (زیاد) می‌رسد؛ هر نوار با ماسک
     // گرادیانی لبه‌هایش محو می‌شود تا محتوا زیرش دیده و بلور شود و
     // سطح کاملاً سفید/مات نشود.
+    // شدت بلوری از پایین صفحه (قوی) تا نیمهٔ ناوبری (ضعیف) کم می‌شود؛
+    // ته‌رنگ بسیار کم و شفاف است تا سطح سفید/مات نشود و محتوای
+    // بلورشدهٔ پشت کانتینر در همهٔ بخش‌ها و تم‌ها دیده شود.
     const bands = <(double, double, double, double)>[
       // (شروع نسبی، پایان نسبی، سیگمای بلر، آلفای پوشش)
-      (0.0, 0.55, 2.5, 0.015),
-      (0.25, 0.8, 6.0, 0.035),
-      (0.5, 1.0, 11.0, 0.06),
-      (0.75, 1.0, 16.0, 0.085),
+      (0.0, 0.55, 3.0, 0.008),
+      (0.25, 0.8, 7.0, 0.018),
+      (0.5, 1.0, 12.0, 0.05),
+      (0.75, 1.0, 18.0, 0.085),
     ];
     return ClipRect(
       key: const ValueKey('nav-crystal-backdrop'),
@@ -1108,7 +1111,7 @@ class _NavCrystalBackdrop extends StatelessWidget {
                       filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
                       child: ColoredBox(
                         color: frost.withValues(
-                          alpha: dark ? alpha * 1.4 : alpha,
+                          alpha: dark ? alpha * 1.6 : alpha,
                         ),
                       ),
                     ),
@@ -1177,12 +1180,12 @@ class _LiquidBubble extends StatelessWidget {
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.premium,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 52),
+      shape: const LiquidRoundedSuperellipse(borderRadius: 46),
       color: _lime.withValues(alpha: .10),
       settings: LiquidGlassSettings.ios27Clear,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(52),
+          borderRadius: BorderRadius.circular(46),
           color: _lime.withValues(alpha: .05),
           border: Border.all(
             color: _lime.withValues(alpha: .25 + .2 * flow),
