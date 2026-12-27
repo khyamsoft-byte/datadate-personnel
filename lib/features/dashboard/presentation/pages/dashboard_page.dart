@@ -10,13 +10,14 @@ import '../../../../core/motion/app_motion.dart';
 import '../../../../core/responsive/app_shell.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/glass_search_bar.dart';
+import '../../../../core/widgets/lens_clock.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/jalali.dart';
 import '../../../business/business_models.dart';
 import '../../../business/widgets.dart'
-    show BlackGlassContainer, ClearGlassCircle, GlassPanel;
+    show BlackGlassContainer, GlassPanel;
 import '../providers/dashboard_provider.dart';
 
 const _black = Color(0xFF141416);
@@ -780,13 +781,9 @@ class _Hero extends StatelessWidget {
                         ],
                       ),
                     ),
-                    ClearGlassCircle(
-                      size: 84,
-                      child: Image.asset(
-                        'assets/icons3d/dashboard.png',
-                        width: 64,
-                        height: 64,
-                      ),
+                    const LensClock(
+                      key: ValueKey('dashboard-lens-clock'),
+                      size: 96,
                     ),
                   ],
                 ),
