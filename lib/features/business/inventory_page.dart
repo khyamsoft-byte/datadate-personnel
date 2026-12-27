@@ -43,6 +43,14 @@ class _InventoryPageState extends State<InventoryPage> {
   _ProductSort _sort = _ProductSort.stock;
   StockMovementType? _movementFilter;
 
+  @override
+  void didUpdateWidget(InventoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tab = widget.initialTab;
+    }
+  }
+
   // ---------------------------------------------------------- فرم کالا
   Future<void> _productForm([InventoryItem? existing]) async {
     final provider = context.read<BusinessSuiteProvider>();
@@ -68,7 +76,8 @@ class _InventoryPageState extends State<InventoryPage> {
     final description = TextEditingController(
       text: existing?.description ?? '',
     );
-    String? folderId = existing?.folderId ??
+    String? folderId =
+        existing?.folderId ??
         (_folderFilter != null && _folderFilter!.isNotEmpty
             ? _folderFilter
             : null);
@@ -195,8 +204,7 @@ class _InventoryPageState extends State<InventoryPage> {
                                     child: Text(f.name),
                                   ),
                               ],
-                              onChanged: (v) =>
-                                  setLocal(() => folderId = v),
+                              onChanged: (v) => setLocal(() => folderId = v),
                             ),
                           ),
                         ),
@@ -278,7 +286,8 @@ class _InventoryPageState extends State<InventoryPage> {
                         } else if (saleValue < 0 || purchaseValue < 0) {
                           problem = 'قیمت‌ها نمی‌توانند منفی باشند.';
                         } else if (qtyValue < 0 || minValue < 0) {
-                          problem = 'موجودی و حداقل موجودی نمی‌توانند منفی باشند.';
+                          problem =
+                              'موجودی و حداقل موجودی نمی‌توانند منفی باشند.';
                         } else if (provider.barcodeExists(
                           code,
                           excludeId: existing?.id,
@@ -293,8 +302,7 @@ class _InventoryPageState extends State<InventoryPage> {
                         Navigator.pop(
                           ctx,
                           InventoryItem(
-                            id: existing?.id ??
-                                BusinessSuiteProvider.newId(),
+                            id: existing?.id ?? BusinessSuiteProvider.newId(),
                             name: itemName,
                             sku: code,
                             barcode: code,
@@ -391,10 +399,7 @@ class _InventoryPageState extends State<InventoryPage> {
                   setLocal(() => error = 'نام پوشه الزامی است.');
                   return;
                 }
-                if (provider.folderNameExists(
-                  value,
-                  excludeId: existing?.id,
-                )) {
+                if (provider.folderNameExists(value, excludeId: existing?.id)) {
                   setLocal(() => error = 'پوشه‌ای با این نام وجود دارد.');
                   return;
                 }
@@ -494,9 +499,7 @@ class _InventoryPageState extends State<InventoryPage> {
               onPressed: () {
                 final value = parseAmount(qty.text).toDouble();
                 if (value <= 0) {
-                  setLocal(
-                    () => error = 'مقدار گردش باید بیشتر از صفر باشد.',
-                  );
+                  setLocal(() => error = 'مقدار گردش باید بیشتر از صفر باشد.');
                   return;
                 }
                 if (type.isOut && value > item.stockQty) {
@@ -562,9 +565,8 @@ class _InventoryPageState extends State<InventoryPage> {
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 4),
           child: FilledButton.icon(
-            onPressed: () => _tab == 0
-                ? _productForm()
-                : _pickProductForMovement(provider),
+            onPressed: () =>
+                _tab == 0 ? _productForm() : _pickProductForMovement(provider),
             style: FilledButton.styleFrom(
               backgroundColor: BizColors.lime,
               foregroundColor: BizColors.onLime,
@@ -585,19 +587,22 @@ class _InventoryPageState extends State<InventoryPage> {
           ),
         ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: BizColors.lime,
-        foregroundColor: BizColors.onLime,
-        onPressed: () =>
-            _tab == 0 ? _productForm() : _pickProductForMovement(provider),
-        icon: const HugeIcon(
-          icon: HugeIcons.strokeRoundedAdd01,
-          color: BizColors.onLime,
-          size: 20,
-        ),
-        label: Text(
-          _tab == 0 ? 'کالای جدید' : 'ثبت گردش',
-          style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 92),
+        child: FloatingActionButton.extended(
+          backgroundColor: BizColors.lime,
+          foregroundColor: BizColors.onLime,
+          onPressed: () =>
+              _tab == 0 ? _productForm() : _pickProductForMovement(provider),
+          icon: const HugeIcon(
+            icon: HugeIcons.strokeRoundedAdd01,
+            color: BizColors.onLime,
+            size: 20,
+          ),
+          label: Text(
+            _tab == 0 ? 'کالای جدید' : 'ثبت گردش',
+            style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
+          ),
         ),
       ),
       body: !provider.loaded
@@ -672,7 +677,7 @@ class _InventoryPageState extends State<InventoryPage> {
       ),
       child: Row(
         children: [
-          tab(0, 'کالاها', HugeIcons.strokeRoundedGrid),
+          tab(0, 'کالاها', HugeIcons.strokeRoundedPackage),
           tab(1, 'گردش انبار', HugeIcons.strokeRoundedArrowUpDown),
         ],
       ),
@@ -718,10 +723,20 @@ class _InventoryPageState extends State<InventoryPage> {
         decoration: InputDecoration(
           hintText: 'جستجو در نام کالا یا بارکد…',
           hintStyle: vazir(13, pal.textMuted),
-          prefixIcon: HugeIcon(
-            icon: HugeIcons.strokeRoundedSearch01,
-            color: pal.textMuted,
-            size: 20,
+          prefixIcon: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedSearch01,
+                color: pal.textMuted,
+                size: 20,
+              ),
+            ),
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            maxWidth: 48,
+            maxHeight: 48,
           ),
           filled: true,
           fillColor: pal.surface,
@@ -878,7 +893,12 @@ class _InventoryPageState extends State<InventoryPage> {
             children: [
               for (var i = 0; i < visible.length; i++) ...[
                 if (i > 0)
-                  Divider(height: 1, indent: 16, endIndent: 16, color: pal.border),
+                  Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: pal.border,
+                  ),
                 _productRow(visible[i], provider),
               ],
             ],
@@ -902,7 +922,8 @@ class _InventoryPageState extends State<InventoryPage> {
       return const BizEmptyState(
         icon3d: 'dashboard',
         title: 'کالای بایگانی‌شده‌ای نیست',
-        message: 'کالاهایی که بایگانی کنید اینجا دیده می‌شوند و از فهرست فعال کنار می‌روند.',
+        message:
+            'کالاهایی که بایگانی کنید اینجا دیده می‌شوند و از فهرست فعال کنار می‌روند.',
       );
     }
     return BizEmptyState(
@@ -931,7 +952,12 @@ class _InventoryPageState extends State<InventoryPage> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(99),
       child: Container(
-        padding: EdgeInsetsDirectional.fromSTEB(14, 8, onEdit == null ? 14 : 6, 8),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          14,
+          8,
+          onEdit == null ? 14 : 6,
+          8,
+        ),
         decoration: BoxDecoration(
           color: selected ? BizColors.black : pal.surface,
           borderRadius: BorderRadius.circular(99),
@@ -1064,7 +1090,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 ),
                 child: const Center(
                   child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedGrid,
+                    icon: HugeIcons.strokeRoundedPackage,
                     color: BizColors.lime,
                     size: 22,
                   ),
@@ -1130,10 +1156,7 @@ class _InventoryPageState extends State<InventoryPage> {
                     ),
                     Text('تومان', style: vazir(10.5, pal.textMuted)),
                   ] else
-                    Text(
-                      'بدون قیمت پیش‌فرض',
-                      style: vazir(11, pal.textMuted),
-                    ),
+                    Text('بدون قیمت پیش‌فرض', style: vazir(11, pal.textMuted)),
                 ],
               ),
             ],
@@ -1182,9 +1205,7 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   // ---------------------------------------------------------- تب گردش انبار
-  Future<void> _pickProductForMovement(
-    BusinessSuiteProvider provider,
-  ) async {
+  Future<void> _pickProductForMovement(BusinessSuiteProvider provider) async {
     if (provider.activeInventory.isEmpty) {
       showBizSnack(
         context,
@@ -1326,10 +1347,7 @@ class _InventoryPageState extends State<InventoryPage> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                'آخرین گردش‌ها',
-                style: lalezar(17, pal.textPrimary),
-              ),
+              child: Text('آخرین گردش‌ها', style: lalezar(17, pal.textPrimary)),
             ),
             InkWell(
               onTap: provider.activeInventory.isEmpty
@@ -1356,9 +1374,7 @@ class _InventoryPageState extends State<InventoryPage> {
           message: provider.stockMovements.isEmpty
               ? 'ورود، خروج، خرید، فروش و مصرف پروژه اینجا ثبت می‌شود.'
               : 'فیلتر دیگری انتخاب کنید یا همه گردش‌ها را ببینید.',
-          actionLabel: provider.stockMovements.isEmpty
-              ? null
-              : 'همه گردش‌ها',
+          actionLabel: provider.stockMovements.isEmpty ? null : 'همه گردش‌ها',
           onAction: provider.stockMovements.isEmpty
               ? null
               : () => setState(() => _movementFilter = null),
@@ -1371,7 +1387,12 @@ class _InventoryPageState extends State<InventoryPage> {
             children: [
               for (var i = 0; i < movements.take(50).length; i++) ...[
                 if (i > 0)
-                  Divider(height: 1, indent: 16, endIndent: 16, color: pal.border),
+                  Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: pal.border,
+                  ),
                 _movementRow(movements[i], provider),
               ],
             ],
@@ -1388,7 +1409,11 @@ class _InventoryPageState extends State<InventoryPage> {
                 children: [
                   Text(
                     'کسر خودکار موجودی',
-                    style: vazir(14.5, pal.textPrimary, weight: FontWeight.w800),
+                    style: vazir(
+                      14.5,
+                      pal.textPrimary,
+                      weight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -1436,10 +1461,7 @@ class _InventoryPageState extends State<InventoryPage> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                'واحدهای شمارش',
-                style: lalezar(17, pal.textPrimary),
-              ),
+              child: Text('واحدهای شمارش', style: lalezar(17, pal.textPrimary)),
             ),
             InkWell(
               onTap: () => _unitsSheet(provider),
@@ -1527,7 +1549,10 @@ class _InventoryPageState extends State<InventoryPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text('واحد سفارشی جدید', style: lalezar(18, ctx.pal.textPrimary)),
+          title: Text(
+            'واحد سفارشی جدید',
+            style: lalezar(18, ctx.pal.textPrimary),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1791,7 +1816,11 @@ class _InventoryPageState extends State<InventoryPage> {
                   radius: 22,
                   child: Column(
                     children: [
-                      for (var i = 0; i < provider.folderValueRows.length; i++) ...[
+                      for (
+                        var i = 0;
+                        i < provider.folderValueRows.length;
+                        i++
+                      ) ...[
                         if (i > 0)
                           Divider(
                             height: 1,
@@ -1802,7 +1831,7 @@ class _InventoryPageState extends State<InventoryPage> {
                         _valueRow(
                           provider.folderValueRows[i].folder,
                           '${FaNum.ofInt(provider.folderValueRows[i].count)} کالا · '
-                              '${FaNum.convert(amountText(provider.folderValueRows[i].qty))} واحد',
+                          '${FaNum.convert(amountText(provider.folderValueRows[i].qty))} واحد',
                           provider.folderValueRows[i].purchase,
                         ),
                       ],
@@ -1826,7 +1855,7 @@ class _InventoryPageState extends State<InventoryPage> {
                         _valueRow(
                           products[i].name,
                           '${FaNum.convert(amountText(products[i].stockQty))} ${products[i].unit} · '
-                              '${provider.folderName(products[i].folderId)}',
+                          '${provider.folderName(products[i].folderId)}',
                           products[i].purchaseValue,
                         ),
                       ],
@@ -1886,10 +1915,7 @@ class _InventoryPageState extends State<InventoryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: vazir(11, Colors.white.withValues(alpha: .6)),
-            ),
+            Text(label, style: vazir(11, Colors.white.withValues(alpha: .6))),
             const SizedBox(height: 2),
             Text(
               value,
@@ -1924,8 +1950,8 @@ class _InventoryPageState extends State<InventoryPage> {
             child: Center(
               child: HugeIcon(
                 icon: isOut
-                    ? HugeIcons.strokeRoundedArrowUp01
-                    : HugeIcons.strokeRoundedArrowDown01,
+                    ? HugeIcons.strokeRoundedLogout03
+                    : HugeIcons.strokeRoundedLogin03,
                 color: isOut ? pal.danger : BizColors.limeDeep,
                 size: 19,
               ),
@@ -1943,9 +1969,11 @@ class _InventoryPageState extends State<InventoryPage> {
                 Text(
                   [
                     movement.type.label,
-                    if (movement.reference.isNotEmpty) movement.reference,
-                    if (movement.note.isNotEmpty) movement.note,
-                    '${JalaliDate.fromDateTime(movement.createdAt).short} · ${Fmt.clock(movement.createdAt)}',
+                    if (movement.reference.isNotEmpty)
+                      movement.reference
+                    else if (movement.note.isNotEmpty)
+                      movement.note,
+                    '${JalaliDate.fromDateTime(movement.createdAt).short}، ${Fmt.clock(movement.createdAt)}',
                   ].join(' · '),
                   style: vazir(11.5, pal.textSecondary),
                 ),

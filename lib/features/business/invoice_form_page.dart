@@ -652,9 +652,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 (i) =>
                     query.isEmpty ||
                     i.name.contains(query) ||
-                    FaNum.toLatin(i.displayBarcode).contains(
-                      FaNum.toLatin(query),
-                    ),
+                    FaNum.toLatin(
+                      i.displayBarcode,
+                    ).contains(FaNum.toLatin(query)),
               )
               .toList();
           return SafeArea(
@@ -1047,8 +1047,11 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                               label: 'خدمت / ردیف دستی',
                               icon: HugeIcons.strokeRoundedAdd01,
                               expand: true,
-                              onPressed: () =>
-                                  setState(() => _items.add(_ItemDraft(null, provider.defaultUnit))),
+                              onPressed: () => setState(
+                                () => _items.add(
+                                  _ItemDraft(null, provider.defaultUnit),
+                                ),
+                              ),
                             ),
                           ),
                         ],

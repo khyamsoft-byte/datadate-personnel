@@ -182,15 +182,105 @@ void main() {
           'createdAt': iso(now),
         },
       ]),
+      // دادهٔ صرفاً تستی مرحلهٔ ۳ (کالا/انبار/واحد) برای اسکرین‌شات.
+      'biz_product_folders': jsonEncode([
+        {'id': 'fd1', 'name': 'مواد اولیه', 'createdAt': iso(now)},
+        {'id': 'fd2', 'name': 'بسته‌بندی', 'createdAt': iso(now)},
+        {'id': 'fd3', 'name': 'محصول نهایی', 'createdAt': iso(now)},
+      ]),
+      'biz_custom_units': jsonEncode(['بطری', 'شیشه']),
+      'biz_default_unit': 'عدد',
+      'biz_auto_stock_deduction': true,
       'biz_inventory': jsonEncode([
         {
           'id': 's1',
-          'name': 'کالای انبار تست',
-          'stockQty': 12,
+          'name': 'روغن زیتون فرابکر ۱ لیتری',
+          'barcode': '6260123456789',
+          'folderId': 'fd1',
+          'stockQty': 4,
+          'unit': 'بطری',
+          'salePrice': 385000,
+          'purchasePrice': 300000,
+          'minStock': 5,
+        },
+        {
+          'id': 's2',
+          'name': 'جعبه مقوایی سایز ۳',
+          'barcode': '6260987654321',
+          'folderId': 'fd2',
+          'stockQty': 18,
           'unit': 'عدد',
-          'salePrice': 1500000,
-          'purchasePrice': 900000,
-          'minStock': 2,
+          'salePrice': 24500,
+          'purchasePrice': 15000,
+          'minStock': 15,
+        },
+        {
+          'id': 's3',
+          'name': 'عسل طبیعی ۹۰۰ گرمی',
+          'folderId': 'fd3',
+          'stockQty': 126,
+          'unit': 'شیشه',
+          'salePrice': 520000,
+          'purchasePrice': 380000,
+          'minStock': 10,
+        },
+        {
+          'id': 's4',
+          'name': 'شیشه عسل خالی ۹۰۰ گرمی',
+          'folderId': 'fd2',
+          'stockQty': 340,
+          'unit': 'عدد',
+          'salePrice': 45000,
+          'purchasePrice': 28000,
+          'minStock': 50,
+        },
+      ]),
+      'biz_stock_movements': jsonEncode([
+        {
+          'id': 'mv1',
+          'itemId': 's1',
+          'itemName': 'روغن زیتون فرابکر ۱ لیتری',
+          'type': 'purchase',
+          'qty': 48,
+          'note': 'خرید از تأمین‌کننده',
+          'unit': 'بطری',
+          'balanceAfter': 52,
+          'createdAt': iso(now.subtract(const Duration(hours: 3))),
+        },
+        {
+          'id': 'mv2',
+          'itemId': 's3',
+          'itemName': 'عسل طبیعی ۹۰۰ گرمی',
+          'type': 'sale',
+          'qty': 6,
+          'reference': 'فاکتور ۱۰۴۲',
+          'note': 'کسر خودکار موجودی',
+          'unit': 'شیشه',
+          'balanceAfter': 126,
+          'createdAt': iso(now.subtract(const Duration(hours: 6))),
+        },
+        {
+          'id': 'mv3',
+          'itemId': 's2',
+          'itemName': 'جعبه مقوایی سایز ۳',
+          'type': 'projectUse',
+          'qty': 40,
+          'reference': 'پروژه بسته‌بندی سفارش',
+          'note': 'کسر خودکار موجودی',
+          'unit': 'عدد',
+          'balanceAfter': 18,
+          'createdAt': iso(now.subtract(const Duration(days: 1))),
+        },
+        {
+          'id': 'mv4',
+          'itemId': 's4',
+          'itemName': 'شیشه عسل خالی ۹۰۰ گرمی',
+          'type': 'inStock',
+          'qty': 120,
+          'note': 'برگشت از مشتری',
+          'unit': 'عدد',
+          'balanceAfter': 340,
+          'createdAt': iso(now.subtract(const Duration(days: 1, hours: 4))),
         },
       ]),
     });
@@ -313,5 +403,11 @@ void main() {
     await capture('12-invoices-mobile');
     router.go('/invoices/new?customerId=c1');
     await capture('13-invoice-form-mobile');
+
+    // مرحلهٔ ۳: کالا و گردش انبار (موبایل، دادهٔ صرفاً تستی بالا)
+    router.go('/inventory');
+    await capture('14-products-mobile');
+    router.go('/inventory?tab=movements');
+    await capture('15-inventory-mobile');
   });
 }

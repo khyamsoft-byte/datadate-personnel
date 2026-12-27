@@ -1249,10 +1249,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
       inventory.where((e) => e.folderId == folderId).length;
 
   /// نام پوشه تکراری است؟ (بدون در نظر گرفتن خود پوشه در ویرایش)
-  bool folderNameExists(String name, {String? excludeId}) =>
-      productFolders.any(
-        (f) => f.id != excludeId && f.name.trim() == name.trim(),
-      );
+  bool folderNameExists(String name, {String? excludeId}) => productFolders.any(
+    (f) => f.id != excludeId && f.name.trim() == name.trim(),
+  );
 
   Future<ProductFolder> addProductFolder(String name) async {
     final folder = ProductFolder(id: newId(), name: name.trim());
@@ -1422,8 +1421,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     if (type.isOut && qty > item.stockQty) return false;
     final delta = type.isOut ? -qty : qty;
     final balance = item.stockQty + delta;
-    inventory = [...inventory]
-      ..[index] = item.copyWith(stockQty: balance);
+    inventory = [...inventory]..[index] = item.copyWith(stockQty: balance);
     stockMovements = [
       StockMovement(
         id: newId(),
@@ -1552,8 +1550,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
     ],
     [],
     ['کالا', 'پوشه', 'موجودی', 'واحد', 'ارزش خرید', 'ارزش فروش'],
-    for (final e in [...activeInventory]
-      ..sort((a, b) => b.purchaseValue.compareTo(a.purchaseValue)))
+    for (final e in [
+      ...activeInventory,
+    ]..sort((a, b) => b.purchaseValue.compareTo(a.purchaseValue)))
       [
         e.name,
         folderName(e.folderId),
