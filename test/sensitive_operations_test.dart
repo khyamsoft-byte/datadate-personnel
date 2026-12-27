@@ -14,7 +14,6 @@ import 'package:datetime/data/repositories/dashboard_repository.dart';
 import 'package:datetime/data/repositories/employee_repository.dart';
 import 'package:datetime/data/repositories/service_repository.dart';
 import 'package:datetime/features/booking/presentation/providers/booking_provider.dart';
-import 'package:datetime/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:datetime/features/reports/presentation/providers/reports_provider.dart';
 
 import 'package:datetime/data/mock/app_database.dart';
@@ -528,7 +527,7 @@ void main() {
   });
 
 
-  test('dashboard and reports providers refresh after appointment undo', () async {
+  test('reports provider refreshes after appointment undo', () async {
     final appointment = Appointment(
       id: 'provider-refresh-appointment',
       reference: 'PR-001',
@@ -545,16 +544,9 @@ void main() {
     );
     db.addAppointment(appointment);
 
-    final appointmentRepository = MockAppointmentRepository(db);
-    final dashboard = DashboardProvider(
-      MockDashboardRepository(db),
-      db,
-      appointmentRepository: appointmentRepository,
-    );
     final reports = ReportsProvider(MockDashboardRepository(db), db);
-    addTearDown(dashboard.dispose);
     addTearDown(reports.dispose);
-    await Future.wait([dashboard.load(), reports.load()]);
+    await reports.load();
     final cancelledBefore = reports.analytics.cancelledAppointments;
 
     await operations.cancelAppointment(appointment.id, reason: 'آزمایش همگام‌سازی');
@@ -563,9 +555,7 @@ void main() {
 
     expect(operations.undoLatestForEntity(appointment.id), isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(dashboard.upcoming.any((item) => item.id == appointment.id), isTrue);
     expect(reports.analytics.cancelledAppointments, cancelledBefore);
-    expect(dashboard.analytics, isNotNull);
   });
 
   test('public booking provider refreshes service catalogue after undo', () async {

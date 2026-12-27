@@ -17,6 +17,7 @@ import 'package:datetime/features/appointments/presentation/providers/appointmen
 import 'package:datetime/features/booking/presentation/providers/booking_provider.dart';
 import 'package:datetime/features/calendar/presentation/providers/calendar_provider.dart';
 import 'package:datetime/features/customers/presentation/providers/customers_provider.dart';
+import 'package:datetime/features/business/business_provider.dart';
 import 'package:datetime/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:datetime/features/employees/presentation/providers/employees_provider.dart';
 import 'package:datetime/features/reports/presentation/providers/reports_provider.dart';
@@ -42,7 +43,11 @@ void main() {
         providers: [
           ChangeNotifierProvider<AppDatabase>.value(value: db),
           ChangeNotifierProvider(create: (_) => SettingsProvider(settings, db)),
-          ChangeNotifierProvider(create: (_) => DashboardProvider(MockDashboardRepository(db), db)),
+          ChangeNotifierProvider(create: (_) => BusinessSuiteProvider()),
+          ChangeNotifierProxyProvider2<BusinessSuiteProvider, AppDatabase, DashboardProvider>(
+            create: (context) => DashboardProvider(context.read<BusinessSuiteProvider>(), context.read<AppDatabase>()),
+            update: (context, business, database, previous) => previous ?? DashboardProvider(business, database),
+          ),
           ChangeNotifierProvider(create: (_) => AppointmentsProvider(appointments, db)),
           ChangeNotifierProvider(create: (_) => CalendarProvider(appointments, employees, services, db)),
           ChangeNotifierProvider(create: (_) => CustomersProvider(customers, db)),
