@@ -245,7 +245,6 @@ void showQuickAddSheet(BuildContext context) {
                             ),
                             const HugeIcon(
                               icon: HugeIcons.strokeRoundedArrowLeft01,
-                              color: _lime,
                               size: 18,
                             ),
                           ],
@@ -651,7 +650,7 @@ class _SubscriptionCard extends StatelessWidget {
                     const Text(
                       'لایسنس سالانه',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
                       ),
@@ -669,7 +668,6 @@ class _SubscriptionCard extends StatelessWidget {
               ),
               const HugeIcon(
                 icon: HugeIcons.strokeRoundedArrowLeft01,
-                color: _lime,
                 size: 17,
               ),
             ],
@@ -717,7 +715,7 @@ class _DrawerItem extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                       color: selected ? _black : Colors.white,
                     ),
@@ -732,10 +730,12 @@ class _DrawerItem extends StatelessWidget {
   }
 }
 
-/// ناوبری پایین شناور مشکی: پیشخوان، فاکتورها، «+» میانی لیمویی،
-/// پرسنل، حضور و غیاب. آیتم انتخاب‌شده با حباب شیشه‌ای مایع شفاف
-/// مشخص می‌شود که با فیزیک فنری (overshoot و کشش/فشردگی ژله‌ای در
-/// جهت حرکت) بین تب‌ها جابه‌جا می‌شود.
+/// ناوبری پایین شناور: قرص مشکی با چهار تب (پیشخوان، فاکتورها، پرسنل،
+/// حضور و غیاب) و دکمهٔ «+» دایره‌ای لیمویی جدا کنار قرص. تب انتخاب‌شده
+/// باز می‌شود و آیکون و برچسبش داخل حباب شفاف ظریف گلس لیکوئید قرار
+/// می‌گیرد؛ حباب با فیزیک فنری ژله‌ای (overshoot و کشش/فشردگی) بین
+/// تب‌ها جابه‌جا می‌شود. شیشه‌ها با پکیج liquid_glass_widgets ساخته
+/// می‌شوند (GlassContainer برای حباب و GlassIconButton برای دکمهٔ «+»).
 class MobileBottomNav extends StatefulWidget {
   const MobileBottomNav({
     super.key,
@@ -754,12 +754,16 @@ class MobileBottomNav extends StatefulWidget {
 
 class _MobileBottomNavState extends State<MobileBottomNav>
     with SingleTickerProviderStateMixin {
+  /// پیشرفت فنری حرکت حباب از مستطیل قبلی به مستطیل تب جدید (۰ تا ۱،
+  /// با overshoot فنر کم‌میرا).
   late final AnimationController _bubble = AnimationController.unbounded(
     vsync: this,
+    value: 1,
   );
 
-  /// ستون هر تب در شبکهٔ پنج‌ستونی (ستون وسط جای دکمهٔ «+» است).
-  static const _columns = [0, 1, 3, 4];
+  double _fromRight = 0;
+  double _fromWidth = 0;
+  bool _hasFromRect = false;
 
   int get _selectedIndex {
     for (var i = 0; i < mobileDestinations.length; i++) {
@@ -772,33 +776,28 @@ class _MobileBottomNavState extends State<MobileBottomNav>
   }
 
   @override
-  void initState() {
-    super.initState();
-    final index = _selectedIndex;
-    _bubble.value = index < 0 ? 0 : _columns[index].toDouble();
-  }
-
-  @override
   void didUpdateWidget(MobileBottomNav oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.location == widget.location) return;
     final index = _selectedIndex;
     if (index < 0) return;
-    final target = _columns[index].toDouble();
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduceMotion) {
-      _bubble.value = target;
+      _bubble.value = 1;
       return;
     }
     // فنر کم‌میرا: overshoot و برگشت ژله‌ای مثل آیفون.
-    final simulation = SpringSimulation(
-      const SpringDescription(mass: 1, stiffness: 210, damping: 15),
-      _bubble.value,
-      target,
-      _bubble.velocity,
+    final velocity = _bubble.velocity;
+    _bubble.value = 0;
+    _bubble.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 210, damping: 15),
+        0,
+        1,
+        velocity,
+      ),
     );
-    _bubble.animateWith(simulation);
   }
 
   @override
@@ -807,133 +806,150 @@ class _MobileBottomNavState extends State<MobileBottomNav>
     super.dispose();
   }
 
+  /// عرض هر اسلات: تب انتخاب‌شده باز است (آیکون + برچسب)، بقیه فقط آیکون.
+  List<double> _slotWidths(double width, int selected) {
+    if (selected < 0) return List.filled(4, width / 4);
+    final selectedWidth = (width * .42).clamp(118.0, 148.0);
+    final other = (width - selectedWidth) / 3;
+    return [for (var i = 0; i < 4; i++) i == selected ? selectedWidth : other];
+  }
+
+  /// مستطیل حباب برای تب [index] به صورت (فاصله از راست، عرض) در RTL.
+  (double, double) _bubbleRect(double width, int index) {
+    final widths = _slotWidths(width, index);
+    var right = 4.0;
+    for (var i = 0; i < index; i++) {
+      right += widths[i];
+    }
+    return (right, widths[index] - 8);
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = _selectedIndex;
     return SafeArea(
       top: false,
-      child: SizedBox(
-        height: 104,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: 12,
+            // قرص مشکی شناور تب‌ها
+            Expanded(
               child: RepaintBoundary(
-                // نوار منحنی‌دار دور دایرهٔ وسط: بریدگی مقعر بالای نوار
-                // دقیقاً دور دکمهٔ «+» می‌نشیند.
-                child: CustomPaint(
-                  foregroundPainter: const _NotchedNavBorderPainter(),
-                  child: ClipPath(
-                    clipper: const _NotchedNavClipper(),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              _black.withValues(alpha: 0.80),
-                              _black.withValues(alpha: 0.88),
-                            ],
-                          ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                    child: Container(
+                      height: 68,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            _black.withValues(alpha: 0.86),
+                            _black.withValues(alpha: 0.94),
+                          ],
                         ),
-                        child: SizedBox(
-                          height: 68,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final slotWidth = constraints.maxWidth / 5;
-                              return Stack(
-                                children: [
-                                  // حباب شیشه‌ای مایع انتخاب
-                                  if (selected >= 0)
-                                    AnimatedBuilder(
-                                      animation: _bubble,
-                                      builder: (context, _) {
-                                        final column = _bubble.value;
-                                        final velocity = _bubble.velocity;
-                                        // کشش در جهت حرکت و فشردگی عمودی
-                                        final double stretch =
-                                            1 +
-                                            math.min(velocity.abs() * .09, .38);
-                                        final squash = 1 / math.sqrt(stretch);
-                                        // RTL: ستون صفر سمت راست است.
-                                        final right =
-                                            column * slotWidth +
-                                            slotWidth * .03;
-                                        return Positioned(
-                                          right: right,
-                                          top: 8,
-                                          width: slotWidth * .94,
-                                          height: 52,
-                                          child: Transform(
-                                            alignment: Alignment.center,
-                                            transform: Matrix4.identity()
-                                              ..scaleByDouble(
-                                                stretch,
-                                                squash,
-                                                1,
-                                                1,
-                                              ),
-                                            child: const _LiquidBubble(),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.28),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final width = constraints.maxWidth;
+                          final widths = _slotWidths(width, selected);
+                          return Stack(
+                            children: [
+                              if (selected >= 0)
+                                AnimatedBuilder(
+                                  animation: _bubble,
+                                  builder: (context, _) {
+                                    final (toRight, toWidth) = _bubbleRect(
+                                      width,
+                                      selected,
+                                    );
+                                    final t = _bubble.value;
+                                    final fromRight = _hasFromRect
+                                        ? _fromRight
+                                        : toRight;
+                                    final fromWidth = _hasFromRect
+                                        ? _fromWidth
+                                        : toWidth;
+                                    final right =
+                                        fromRight + (toRight - fromRight) * t;
+                                    final bubbleWidth =
+                                        fromWidth + (toWidth - fromWidth) * t;
+                                    // برای حرکت بعدی، مستطیل جاری را نگه دار.
+                                    _fromRight = right;
+                                    _fromWidth = bubbleWidth;
+                                    _hasFromRect = true;
+                                    final velocity = _bubble.velocity;
+                                    final double stretch =
+                                        1 + math.min(velocity.abs() * .05, .22);
+                                    final squash = 1 / math.sqrt(stretch);
+                                    return Positioned(
+                                      right: right,
+                                      top: 6,
+                                      width: bubbleWidth,
+                                      height: 56,
+                                      child: Transform(
+                                        alignment: Alignment.center,
+                                        transform: Matrix4.identity()
+                                          ..scaleByDouble(
+                                            stretch,
+                                            squash,
+                                            1,
+                                            1,
                                           ),
-                                        );
-                                      },
+                                        child: const _LiquidBubble(),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              Row(
+                                children: [
+                                  for (var i = 0; i < 4; i++)
+                                    AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 420,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      width: widths[i],
+                                      child: _NavSlot(
+                                        destination: mobileDestinations[i],
+                                        selected: selected == i,
+                                        onTap: () => widget.onSelect(
+                                          mobileDestinations[i].route,
+                                        ),
+                                      ),
                                     ),
-                                  Row(
-                                    children: [
-                                      _NavSlot(
-                                        destination: mobileDestinations[0],
-                                        selected: selected == 0,
-                                        onTap: () => widget.onSelect(
-                                          mobileDestinations[0].route,
-                                        ),
-                                      ),
-                                      _NavSlot(
-                                        destination: mobileDestinations[1],
-                                        selected: selected == 1,
-                                        onTap: () => widget.onSelect(
-                                          mobileDestinations[1].route,
-                                        ),
-                                      ),
-                                      const Expanded(child: SizedBox.shrink()),
-                                      _NavSlot(
-                                        destination: mobileDestinations[2],
-                                        selected: selected == 2,
-                                        onTap: () => widget.onSelect(
-                                          mobileDestinations[2].route,
-                                        ),
-                                      ),
-                                      _NavSlot(
-                                        destination: mobileDestinations[3],
-                                        selected: selected == 3,
-                                        onTap: () => widget.onSelect(
-                                          mobileDestinations[3].route,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ],
-                              );
-                            },
-                          ),
-                        ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            Positioned(
-              bottom: 38,
-              child: _AddButton(
-                onTap: widget.onAdd,
-                label: contextAddAction(widget.location).label,
-              ),
+            const SizedBox(width: 12),
+            // دکمهٔ «+» دایره‌ای لیمویی جدا کنار قرص (افزودن متناسب بخش)
+            _AddButton(
+              onTap: widget.onAdd,
+              label: contextAddAction(widget.location).label,
             ),
           ],
         ),
@@ -942,103 +958,54 @@ class _MobileBottomNavState extends State<MobileBottomNav>
   }
 }
 
-/// مسیر نوار ناوبری با منحنی مقعر دور دایرهٔ وسط (شعاع بریدگی ۴۶،
-/// عمق منحنی حدود ۳۹) و گوشه‌های گرد ۲۶.
-Path _notchedNavPath(Size size) {
-  const r = 26.0;
-  const notchHalf = 52.0;
-  final cx = size.width / 2;
-  return Path()
-    ..moveTo(r, 0)
-    ..lineTo(cx - notchHalf, 0)
-    ..cubicTo(cx - 34, 52, cx + 34, 52, cx + notchHalf, 0)
-    ..lineTo(size.width - r, 0)
-    ..quadraticBezierTo(size.width, 0, size.width, r)
-    ..lineTo(size.width, size.height - r)
-    ..quadraticBezierTo(size.width, size.height, size.width - r, size.height)
-    ..lineTo(r, size.height)
-    ..quadraticBezierTo(0, size.height, 0, size.height - r)
-    ..lineTo(0, r)
-    ..quadraticBezierTo(0, 0, r, 0)
-    ..close();
-}
-
-class _NotchedNavClipper extends CustomClipper<Path> {
-  const _NotchedNavClipper();
-  @override
-  Path getClip(Size size) => _notchedNavPath(size);
-  @override
-  bool shouldReclip(_NotchedNavClipper oldClipper) => false;
-}
-
-class _NotchedNavBorderPainter extends CustomPainter {
-  const _NotchedNavBorderPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-      _notchedNavPath(size),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = Colors.white.withValues(alpha: 0.20),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_NotchedNavBorderPainter oldDelegate) => false;
-}
-
-/// حباب شفاف شیشه‌ای با برق لبه و شکست نور ملایم.
+/// حباب شفاف ظریف گلس لیکوئید روی تب انتخاب‌شده
+/// (GlassContainer از پکیج liquid_glass_widgets).
 class _LiquidBubble extends StatelessWidget {
   const _LiquidBubble();
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: BackdropFilter(
-        // بلر کم: شیشه شفاف‌تر و آیکون و برچسب زیر حباب واضح دیده می‌شوند.
-        filter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [
-                Colors.white.withValues(alpha: .14),
-                Colors.white.withValues(alpha: .04),
-                _lime.withValues(alpha: .06),
-              ],
-            ),
-            // لبه شکست نور قوی‌تر تا حباب شفاف روی پس‌زمینه خوانا بماند.
-            border: Border.all(
-              color: Colors.white.withValues(alpha: .8),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.white.withValues(alpha: .1),
-                blurRadius: 14,
-                offset: const Offset(0, 3),
-              ),
+    return GlassContainer(
+      useOwnLayer: true,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 999),
+      color: Colors.white.withValues(alpha: .06),
+      settings: LiquidGlassSettings(
+        glassColor: Colors.white.withValues(alpha: .06),
+        blur: 2.5,
+        saturation: 1.2,
+        backerColor: Colors.white.withValues(alpha: .06),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [
+              Colors.white.withValues(alpha: .10),
+              Colors.white.withValues(alpha: .04),
+              _lime.withValues(alpha: .08),
             ],
           ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-              margin: const EdgeInsets.only(top: 3),
-              height: 10,
-              width: 34,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.white.withValues(alpha: 0),
-                    Colors.white.withValues(alpha: .9),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                ),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: .55),
+            width: 1,
+          ),
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Container(
+            margin: const EdgeInsets.only(top: 3),
+            height: 9,
+            width: 34,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              gradient: LinearGradient(
+                colors: [
+                  Colors.white.withValues(alpha: 0),
+                  Colors.white.withValues(alpha: .85),
+                  Colors.white.withValues(alpha: 0),
+                ],
               ),
             ),
           ),
@@ -1061,55 +1028,47 @@ class _NavSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: destination.label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
-        child: _NavSlotContent(
-          icon: destination.icon,
-          label: destination.label,
-          selected: selected,
-        ),
-      ),
-    );
-  }
-}
-
-class _NavSlotContent extends StatelessWidget {
-  const _NavSlotContent({
-    required this.icon,
-    required this.label,
-    required this.selected,
-  });
-
-  final List<List<dynamic>> icon;
-  final String label;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? _lime : const Color(0xFF9A9AA2);
-    return SizedBox(
-      height: 68,
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              HugeIcon(icon: icon, size: 23, color: color),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                  color: color,
-                ),
+        child: SizedBox(
+          height: 68,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HugeIcon(
+                    icon: destination.icon,
+                    size: 24,
+                    color: selected ? _lime : const Color(0xFF9A9AA2),
+                  ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 380),
+                    curve: Curves.easeOutCubic,
+                    child: selected
+                        ? Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 7),
+                            child: Text(
+                              destination.label,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1117,6 +1076,8 @@ class _NavSlotContent extends StatelessWidget {
   }
 }
 
+/// دکمهٔ «+» دایره‌ای لیمویی جدا از قرص، گلس لیکوئید با GlassIconButton
+/// پکیج liquid_glass_widgets؛ اقدامش متناسب با بخش جاری است.
 class _AddButton extends StatelessWidget {
   const _AddButton({required this.onTap, required this.label});
   final VoidCallback onTap;
@@ -1132,77 +1093,37 @@ class _AddButton extends StatelessWidget {
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
           transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-          child: Material(
+          child: Container(
             key: ValueKey(label),
-            color: Colors.transparent,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              // دایرهٔ وسط گلس لیکوئید: شفاف، بلر و برق لبه.
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: _lime.withValues(alpha: 0.40),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: _lime.withValues(alpha: 0.45),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
                 ),
-                child: ClipOval(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [
-                            const Color(0xFFD2F47E).withValues(alpha: 0.72),
-                            _lime.withValues(alpha: 0.48),
-                          ],
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                        ),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned(
-                            top: 5,
-                            child: Container(
-                              width: 26,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.white.withValues(alpha: 0),
-                                    Colors.white.withValues(alpha: 0.9),
-                                    Colors.white.withValues(alpha: 0),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const HugeIcon(
-                            icon: HugeIcons.strokeRoundedAdd01,
-                            color: _black,
-                            size: 30,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              ],
+            ),
+            child: GlassIconButton(
+              icon: const HugeIcon(
+                icon: HugeIcons.strokeRoundedAdd01,
+                color: _black,
+                size: 30,
               ),
+              onPressed: onTap,
+              size: 64,
+              iconSize: 30,
+              iconColor: _black,
+              tintColor: _lime,
+              useOwnLayer: true,
+              settings: LiquidGlassSettings(
+                glassColor: _lime.withValues(alpha: .88),
+                blur: 5,
+                saturation: 1.25,
+                backerColor: _lime.withValues(alpha: .92),
+              ),
+              semanticLabel: label,
             ),
           ),
         ),
@@ -1326,7 +1247,6 @@ class AppSidebar extends StatelessWidget {
                   child: Tooltip(
                     message: contextAddAction(location).label,
                     child: Material(
-                      color: _lime,
                       shape: const CircleBorder(),
                       elevation: 3,
                       child: InkWell(
