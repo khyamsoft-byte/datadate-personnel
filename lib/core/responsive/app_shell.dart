@@ -379,7 +379,8 @@ class _AppShellState extends State<AppShell> {
                       // هر صفحه هدر خودش را دارد با ترتیب ثابت RTL:
                       // منو، عنوان، آیکون‌ها در گوشهٔ چپ.
                       body: widget.child,
-                      bottomNavigationBar: _drawerOpen ||
+                      bottomNavigationBar:
+                          _drawerOpen ||
                               MediaQuery.viewInsetsOf(context).bottom > 0
                           ? null
                           : ValueListenableBuilder<bool>(
@@ -1201,24 +1202,27 @@ class _LiquidBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // در تم شب حباب سفید است؛ در تم روشن ته‌رنگ لیمویی دارد.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tint = dark ? Colors.white : _lime;
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.premium,
       shape: const LiquidRoundedSuperellipse(borderRadius: 46),
-      color: _lime.withValues(alpha: .10),
+      color: tint.withValues(alpha: dark ? .88 : .10),
       settings: LiquidGlassSettings.ios27Clear,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(46),
-          color: _lime.withValues(alpha: .05),
+          color: tint.withValues(alpha: dark ? .92 : .05),
           border: Border.all(
-            color: _lime.withValues(alpha: .25 + .2 * flow),
+            color: tint.withValues(alpha: dark ? .9 : .25 + .2 * flow),
             width: 0.8,
           ),
           boxShadow: [
             // درخشش لیمویی نرم دور حباب
             BoxShadow(
-              color: _lime.withValues(alpha: .07 + .12 * flow),
+              color: tint.withValues(alpha: dark ? .28 : .07 + .12 * flow),
               blurRadius: 18,
               spreadRadius: 1,
             ),
@@ -1253,7 +1257,11 @@ class _LiquidBubble extends StatelessWidget {
                 bottom: 5,
                 height: 12,
                 child: CustomPaint(
-                  painter: _BubbleWavePainter(flow: flow, phase: phase),
+                  painter: _BubbleWavePainter(
+                    flow: flow,
+                    phase: phase,
+                    dark: dark,
+                  ),
                 ),
               ),
           ],
@@ -1265,15 +1273,20 @@ class _LiquidBubble extends StatelessWidget {
 
 /// موج سینوسی ظریف داخل حباب؛ دامنه و شفافیتش با شدت جریان است.
 class _BubbleWavePainter extends CustomPainter {
-  const _BubbleWavePainter({required this.flow, required this.phase});
+  const _BubbleWavePainter({
+    required this.flow,
+    required this.phase,
+    this.dark = false,
+  });
 
   final double flow;
   final double phase;
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = _lime.withValues(alpha: .45 * flow)
+      ..color = (dark ? _black : _lime).withValues(alpha: .45 * flow)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
@@ -1295,7 +1308,7 @@ class _BubbleWavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BubbleWavePainter old) =>
-      old.flow != flow || old.phase != phase;
+      old.flow != flow || old.phase != phase || old.dark != dark;
 }
 
 class _NavSlot extends StatelessWidget {
@@ -1311,6 +1324,10 @@ class _NavSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // روی حباب سفید تم شب، آیکون و برچسب انتخاب‌شده مشکی‌اند.
+    final selectedColor = Theme.of(context).brightness == Brightness.dark
+        ? _black
+        : _lime;
     return Semantics(
       button: true,
       selected: selected,
@@ -1334,7 +1351,7 @@ class _NavSlot extends StatelessWidget {
                     child: HugeIcon(
                       icon: destination.icon,
                       size: selected ? 25 : 23,
-                      color: selected ? _lime : const Color(0xFFB9B9C0),
+                      color: selected ? selectedColor : const Color(0xFFB9B9C0),
                     ),
                   ),
                   AnimatedSize(
@@ -1358,10 +1375,10 @@ class _NavSlot extends StatelessWidget {
                               child: Text(
                                 destination.label,
                                 maxLines: 1,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
-                                  color: _lime,
+                                  color: selectedColor,
                                 ),
                               ),
                             ),
