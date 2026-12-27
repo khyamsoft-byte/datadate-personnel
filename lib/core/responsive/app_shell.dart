@@ -972,7 +972,8 @@ class _LiquidBubble extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(999),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+        // بلر کم: شیشه شفاف‌تر و آیکون و برچسب زیر حباب واضح دیده می‌شوند.
+        filter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
@@ -980,18 +981,19 @@ class _LiquidBubble extends StatelessWidget {
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
               colors: [
-                Colors.white.withValues(alpha: .34),
-                Colors.white.withValues(alpha: .12),
-                _lime.withValues(alpha: .16),
+                Colors.white.withValues(alpha: .14),
+                Colors.white.withValues(alpha: .04),
+                _lime.withValues(alpha: .06),
               ],
             ),
+            // لبه شکست نور قوی‌تر تا حباب شفاف روی پس‌زمینه خوانا بماند.
             border: Border.all(
-              color: Colors.white.withValues(alpha: .55),
-              width: 1.1,
+              color: Colors.white.withValues(alpha: .8),
+              width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.white.withValues(alpha: .18),
+                color: Colors.white.withValues(alpha: .1),
                 blurRadius: 14,
                 offset: const Offset(0, 3),
               ),
@@ -1008,7 +1010,7 @@ class _LiquidBubble extends StatelessWidget {
                 gradient: LinearGradient(
                   colors: [
                     Colors.white.withValues(alpha: 0),
-                    Colors.white.withValues(alpha: .65),
+                    Colors.white.withValues(alpha: .9),
                     Colors.white.withValues(alpha: 0),
                   ],
                 ),
