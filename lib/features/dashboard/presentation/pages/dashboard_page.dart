@@ -28,9 +28,8 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dashboard = context.watch<DashboardProvider>();
-    final pal = context.pal;
     return Scaffold(
-      backgroundColor: pal.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: !dashboard.loaded

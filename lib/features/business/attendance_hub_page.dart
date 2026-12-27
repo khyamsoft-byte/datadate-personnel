@@ -259,7 +259,7 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
       body: !provider.loaded
           ? const BizSkeletonList()
           : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 124),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

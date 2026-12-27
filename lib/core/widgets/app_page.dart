@@ -66,13 +66,15 @@ class PageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pal = context.pal;
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= Breakpoints.tablet;
-    final hPad = padding ?? EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding(width));
+    final hPad =
+        padding ??
+        EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding(width));
 
     return Scaffold(
-      backgroundColor: pal.background,
+      // شفاف: پس‌زمینه را پوسته می‌دهد تا پشت ناوبری کانتینر سفیدی نباشد.
+      backgroundColor: Colors.transparent,
       floatingActionButton: floatingAction,
       bottomNavigationBar: bottomBar,
       body: Column(
@@ -93,13 +95,18 @@ class PageScaffold extends StatelessWidget {
                   ? CircleIconButton(
                       icon: HugeIcons.strokeRoundedArrowRight01,
                       size: 40,
-                      onTap: () => context.canPop() ? context.pop() : context.go('/dashboard'),
+                      onTap: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/dashboard'),
                     )
                   : leading,
               actions: [
                 ...mobileActions,
                 if (headerActionLabel != null)
-                  _HeaderTextAction(label: headerActionLabel!, onTap: onHeaderAction),
+                  _HeaderTextAction(
+                    label: headerActionLabel!,
+                    onTap: onHeaderAction,
+                  ),
               ],
             ),
           Expanded(
@@ -109,48 +116,61 @@ class PageScaffold extends StatelessWidget {
                     thickness: 3,
                     radius: const Radius.circular(4),
                     child: SingleChildScrollView(
-                    padding: EdgeInsets.only(top: isDesktop ? 22 : 16, bottom: bottomContentPadding),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: Breakpoints.contentMaxWidth(width)),
-                        child: Padding(
-                          padding: hPad,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (isDesktop) ...[
-                                header ??
-                                    DesktopPageHeader(
-                                      title: title,
-                                      subtitle: subtitle,
-                                      icon: icon,
-                                      actions: [
-                                        ...actions,
-                                        if (showGlobalSearch)
-                                          HugeIconCircleButton(
-                                            icon: HugeIcons.strokeRoundedSearch01,
-                                            size: 40,
-                                            tooltip: 'جست‌وجوی سراسری',
-                                            onTap: () => context.push('/search'),
-                                          ),
-                                      ],
-                                    ),
-                                const SizedBox(height: 18),
-                              ] else if (mobileHeader != null) ...[
-                                mobileHeader!,
-                                const SizedBox(height: 14),
+                      padding: EdgeInsets.only(
+                        top: isDesktop ? 22 : 16,
+                        bottom: isDesktop || bottomBar != null
+                            ? bottomContentPadding
+                            : (bottomContentPadding < 124
+                                  ? 124
+                                  : bottomContentPadding),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: Breakpoints.contentMaxWidth(width),
+                          ),
+                          child: Padding(
+                            padding: hPad,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (isDesktop) ...[
+                                  header ??
+                                      DesktopPageHeader(
+                                        title: title,
+                                        subtitle: subtitle,
+                                        icon: icon,
+                                        actions: [
+                                          ...actions,
+                                          if (showGlobalSearch)
+                                            HugeIconCircleButton(
+                                              icon: HugeIcons
+                                                  .strokeRoundedSearch01,
+                                              size: 40,
+                                              tooltip: 'جست‌وجوی سراسری',
+                                              onTap: () =>
+                                                  context.push('/search'),
+                                            ),
+                                        ],
+                                      ),
+                                  const SizedBox(height: 18),
+                                ] else if (mobileHeader != null) ...[
+                                  mobileHeader!,
+                                  const SizedBox(height: 14),
+                                ],
+                                if (child != null) child!,
                               ],
-                              if (child != null) child!,
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                   )
                 : Center(
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: Breakpoints.contentMaxWidth(width)),
+                      constraints: BoxConstraints(
+                        maxWidth: Breakpoints.contentMaxWidth(width),
+                      ),
                       child: Padding(
                         padding: hPad,
                         child: Column(
@@ -163,15 +183,15 @@ class PageScaffold extends StatelessWidget {
                                     subtitle: subtitle,
                                     icon: icon,
                                     actions: [
-                                        ...actions,
-                                        if (showGlobalSearch)
-                                          HugeIconCircleButton(
-                                            icon: HugeIcons.strokeRoundedSearch01,
-                                            size: 40,
-                                            tooltip: 'جست‌وجوی سراسری',
-                                            onTap: () => context.push('/search'),
-                                          ),
-                                      ],
+                                      ...actions,
+                                      if (showGlobalSearch)
+                                        HugeIconCircleButton(
+                                          icon: HugeIcons.strokeRoundedSearch01,
+                                          size: 40,
+                                          tooltip: 'جست‌وجوی سراسری',
+                                          onTap: () => context.push('/search'),
+                                        ),
+                                    ],
                                   ),
                               const SizedBox(height: 18),
                             ] else if (mobileHeader != null) ...[
@@ -206,7 +226,14 @@ class _HeaderTextAction extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         minimumSize: const Size(0, 36),
       ),
-      child: Text(label, style: TextStyle(fontSize: 11.5, color: pal.primaryBright, fontWeight: FontWeight.w600)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          color: pal.primaryBright,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -233,13 +260,16 @@ class ResponsiveGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = ((width + spacing) / (minItemWidth + spacing)).floor().clamp(1, maxColumns);
+        final columns = ((width + spacing) / (minItemWidth + spacing))
+            .floor()
+            .clamp(1, maxColumns);
         final itemWidth = (width - spacing * (columns - 1)) / columns;
         return Wrap(
           spacing: spacing,
           runSpacing: runSpacing,
           children: [
-            for (final child in children) SizedBox(width: itemWidth, child: child),
+            for (final child in children)
+              SizedBox(width: itemWidth, child: child),
           ],
         );
       },

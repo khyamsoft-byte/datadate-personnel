@@ -167,7 +167,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 124),
               children: [
                 BizHero(
                   title: 'خلاصه ${_visibleMonth.monthName}‌ماه',

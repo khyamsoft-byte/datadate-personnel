@@ -350,10 +350,13 @@ class BizScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.pal;
     return Scaffold(
-      backgroundColor: pal.background,
+      // شفاف: پس‌زمینه را پوسته می‌دهد تا پشت ناوبری هیچ کانتینر/
+      // اسکفولد سفیدی نباشد و فقط بلوری گرادیانی دیده شود.
+      backgroundColor: Colors.transparent,
       floatingActionButton: floatingActionButton,
       floatingActionButtonLocation: floatingActionButtonLocation,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             // ترتیب ثابت اپ‌بار در RTL: منو، عنوان، آیکون‌ها گوشهٔ چپ.
@@ -507,14 +510,18 @@ class BizChip extends StatelessWidget {
             ),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            style: vazir(
-              12,
-              selected
-                  ? BizColors.onLime
-                  : (pal.isDark ? color : pal.textPrimary),
-              weight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: vazir(
+                12,
+                selected
+                    ? BizColors.onLime
+                    : (pal.isDark ? color : pal.textPrimary),
+                weight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1110,12 +1117,16 @@ class TagChip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
-          Text(
-            label,
-            style: vazir(
-              12,
-              selected ? BizColors.lime : pal.textPrimary,
-              weight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: vazir(
+                12,
+                selected ? BizColors.lime : pal.textPrimary,
+                weight: FontWeight.w700,
+              ),
             ),
           ),
         ],

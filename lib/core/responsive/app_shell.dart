@@ -1019,10 +1019,10 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                                   right: right,
                                                   // حباب کمی کوچک‌تر ولی هنوز
                                                   // بزرگ‌تر از قرص (۶۸): ارتفاع
-                                                  // ۸۷، سرریز ۹٫۵ از بالا و پایین
-                                                  top: -9.5,
+                                                  // ۸۲، سرریز ۷ از بالا و پایین
+                                                  top: -7,
                                                   width: bubbleWidth,
-                                                  height: 87,
+                                                  height: 82,
                                                   child: Transform(
                                                     // کشش از لبهٔ جلویی آب
                                                     alignment: movingLeft

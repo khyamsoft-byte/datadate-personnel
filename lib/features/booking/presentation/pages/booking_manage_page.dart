@@ -115,7 +115,7 @@ class _BookingManagePageState extends State<BookingManagePage> {
   Widget build(BuildContext context) {
     final pal = context.pal;
     return Scaffold(
-      backgroundColor: pal.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

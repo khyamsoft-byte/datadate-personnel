@@ -74,7 +74,7 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
     }
 
     return Scaffold(
-      backgroundColor: pal.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -629,7 +629,7 @@ class _BookingSuccessView extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.pal;
     return Scaffold(
-      backgroundColor: pal.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

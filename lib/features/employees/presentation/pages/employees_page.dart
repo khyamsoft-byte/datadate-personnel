@@ -118,7 +118,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
     return BizScaffold(
       title: 'پرسنل',
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 124),
         children: [
           StaggeredEntrance(
             index: 0,

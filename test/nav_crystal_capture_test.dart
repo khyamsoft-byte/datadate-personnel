@@ -109,10 +109,9 @@ void main() {
     final pill = tester.getRect(
       find.byKey(const ValueKey('nav-pill-container')),
     );
-    expect(bubble.height, greaterThan(pill.height + 15));
-    expect(bubble.height, lessThan(100));
-    expect(bubble.top, lessThan(pill.top - 8));
-    expect(bubble.bottom, greaterThan(pill.bottom + 8));
+    expect(bubble.height, 82);
+    expect(bubble.top, lessThan(pill.top - 5));
+    expect(bubble.bottom, greaterThan(pill.bottom + 5));
     expect(bubble.right, greaterThan(pill.right + 5));
     expect(bubble.width, greaterThan(130));
     final boundary =
@@ -226,10 +225,9 @@ void main() {
     final pill = tester.getRect(
       find.byKey(const ValueKey('nav-pill-container')),
     );
-    expect(bubble.height, greaterThan(pill.height + 15));
-    expect(bubble.height, lessThan(100));
-    expect(bubble.top, lessThan(pill.top - 8));
-    expect(bubble.bottom, greaterThan(pill.bottom + 8));
+    expect(bubble.height, 82);
+    expect(bubble.top, lessThan(pill.top - 5));
+    expect(bubble.bottom, greaterThan(pill.bottom + 5));
     // تب دوم وسط قرص است؛ سرریز راست مخصوص تب اول است
     expect(bubble.width, greaterThan(130));
     final boundary =
