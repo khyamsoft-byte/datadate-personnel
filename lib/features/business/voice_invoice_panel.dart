@@ -850,33 +850,80 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                             ),
                           ),
                         ),
-                        // نوار نورانی پایین قرص؛ کاملاً داخل قرص بریده می‌شود.
+                        // نور رنگی تمام‌قاب: کل کادر قرص را لبه‌به‌لبه
+                        // می‌گیرد و داخل کپسول بریده می‌شود؛ مثل فریم‌های
+                        // نزدیک مرجع، با هستهٔ روشن‌تر در پایین.
                         if (_recording)
-                          Positioned(
-                            bottom: 0,
-                            right: 18,
-                            left: 18,
-                            child: ShaderMask(
-                              shaderCallback: (rect) => const LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [Colors.white, Colors.transparent],
-                              ).createShader(rect),
-                              blendMode: BlendMode.dstIn,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 110),
-                                height: 16 + _level * 26,
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Color(0xFFFF8A2A),
-                                      Color(0xFFF04BC8),
-                                      Color(0xFF8F5BFF),
-                                      Color(0xFF59A2E7),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                          Positioned.fill(
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(end: _level),
+                              duration: const Duration(milliseconds: 110),
+                              builder: (context, level, _) {
+                                final strength = .55 + level * .45;
+                                return Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    // لایهٔ اصلی رنگی در کل قاب
+                                    DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            const Color(
+                                              0xFFFF8A2A,
+                                            ).withValues(alpha: strength),
+                                            const Color(
+                                              0xFFF04BC8,
+                                            ).withValues(alpha: strength),
+                                            const Color(
+                                              0xFFED4DED,
+                                            ).withValues(alpha: strength),
+                                            const Color(
+                                              0xFF8F5BFF,
+                                            ).withValues(alpha: strength),
+                                            const Color(
+                                              0xFF59A2E7,
+                                            ).withValues(alpha: strength),
+                                          ],
+                                          stops: const [0, .32, .52, .76, 1],
+                                        ),
+                                      ),
+                                    ),
+                                    // هستهٔ داغ پایین قاب + محو شدن به بالا
+                                    DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.bottomCenter,
+                                          end: Alignment.topCenter,
+                                          colors: [
+                                            Colors.white.withValues(
+                                              alpha: .28 + level * .30,
+                                            ),
+                                            const Color(
+                                              0xFFF04BC8,
+                                            ).withValues(alpha: .18 + level * .22),
+                                            Colors.transparent,
+                                          ],
+                                          stops: const [0, .38, .85],
+                                        ),
+                                      ),
+                                    ),
+                                    // سایهٔ ملایم بالا برای خوانایی تایمر
+                                    DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Colors.black.withValues(alpha: .28),
+                                            Colors.transparent,
+                                          ],
+                                          stops: const [0, .55],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                         // برق لبهٔ بالا (highlight rim)
@@ -926,7 +973,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                                 30,
                                 Colors.white,
                                 weight: FontWeight.w700,
-                              ).copyWith(height: 1),
+                              ).copyWith(
+                                height: 1,
+                                shadows: const [
+                                  Shadow(
+                                    color: Color(0x66000000),
+                                    blurRadius: 10,
+                                    offset: Offset(0, 1),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           // میکروفون سمت راست (شروع RTL)، وسط عمودی
