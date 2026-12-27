@@ -118,6 +118,13 @@ void main() {
     );
     await tester.enterText(focused, 'کوتاهی مو');
     expect(nameFields, findsWidgets);
+    // صدور و پیش‌نویس آخر اسکرول‌اند.
+    await tester.scrollUntilVisible(
+      find.text('صدور فاکتور'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('صدور فاکتور'));
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.byKey(const ValueKey('invoice-issued-snack')), findsOneWidget);

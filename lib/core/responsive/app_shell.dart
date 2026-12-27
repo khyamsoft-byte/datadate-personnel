@@ -262,6 +262,11 @@ void showQuickAddSheet(BuildContext context) {
 }
 
 /// پوستهٔ اصلی: سایدبار گلس دسکتاپ + منوی کشویی سه‌بعدی و ناوبری شناور موبایل.
+/// مخفی‌کردن ناوبری پایین هنگام اسکرول فرم‌ها (مثلاً فاکتور جدید).
+class ShellNavVisibility {
+  static final ValueNotifier<bool> hidden = ValueNotifier<bool>(false);
+}
+
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.child, required this.location});
   final Widget child;
@@ -376,11 +381,30 @@ class _AppShellState extends State<AppShell> {
                       body: widget.child,
                       bottomNavigationBar: _drawerOpen
                           ? null
-                          : MobileBottomNav(
-                              location: widget.location,
-                              onSelect: _navigate,
-                              onAdd: () =>
-                                  runContextAdd(context, widget.location),
+                          : ValueListenableBuilder<bool>(
+                              valueListenable: ShellNavVisibility.hidden,
+                              builder: (context, navHidden, _) => AnimatedSlide(
+                                offset: navHidden
+                                    ? const Offset(0, 1.4)
+                                    : Offset.zero,
+                                duration: const Duration(milliseconds: 320),
+                                curve: Curves.easeOutCubic,
+                                child: AnimatedOpacity(
+                                  opacity: navHidden ? 0 : 1,
+                                  duration: const Duration(milliseconds: 240),
+                                  child: IgnorePointer(
+                                    ignoring: navHidden,
+                                    child: MobileBottomNav(
+                                      location: widget.location,
+                                      onSelect: _navigate,
+                                      onAdd: () => runContextAdd(
+                                        context,
+                                        widget.location,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                     ),
                     if (_drawerOpen)
@@ -953,8 +977,7 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                                 velocity.abs() * 0.09,
                                                 0.38,
                                               );
-                                          final squash =
-                                              1 / math.sqrt(stretch);
+                                          final squash = 1 / math.sqrt(stretch);
                                           final flow = ((stretch - 1) / 0.38)
                                               .clamp(0.0, 1.0);
                                           // در RTL بزرگ‌شدن «right» یعنی حرکت

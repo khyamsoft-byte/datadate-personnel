@@ -336,6 +336,7 @@ class BizScaffold extends StatelessWidget {
     this.actions = const [],
     this.floatingActionButton,
     this.floatingActionButtonLocation,
+    this.showBackButton = true,
   });
 
   final String title;
@@ -343,6 +344,7 @@ class BizScaffold extends StatelessWidget {
   final List<Widget> actions;
   final Widget? floatingActionButton;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
+  final bool showBackButton;
 
   @override
   Widget build(BuildContext context) {
@@ -380,7 +382,7 @@ class BizScaffold extends StatelessWidget {
                     child: Text(title, style: lalezar(22, pal.textPrimary)),
                   ),
                   ...actions,
-                  if (context.canPop())
+                  if (showBackButton && context.canPop())
                     IconButton(
                       tooltip: 'بازگشت',
                       onPressed: () => context.pop(),

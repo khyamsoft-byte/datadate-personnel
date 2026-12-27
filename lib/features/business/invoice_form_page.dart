@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/responsive/app_shell.dart' show ShellNavVisibility;
 import '../../core/utils/jalali.dart';
 import '../../data/local/app_database.dart';
 import 'ai_service.dart';
@@ -125,7 +126,8 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   bool _showPreview = true;
   final _scroll = ScrollController();
   final Map<String, GlobalKey> _itemKeys = {};
-  DateTime? _lastAutoAdd;
+  bool _scrolled = false;
+  double _lastOffset = 0;
   bool _aiTab = false;
   bool _init = false;
   String? _savedId;
@@ -134,6 +136,29 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     final id = _savedId ?? widget.invoiceId;
     if (id == null) return null;
     return context.read<BusinessSuiteProvider>().invoiceById(id);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  /// هنگام اسکرول فرم اکسپند می‌شود و ناوبری پایین غیب می‌شود؛
+  /// برگشت به بالا یا اسکرول رو به بالا ناوبری را برمی‌گرداند.
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final offset = _scroll.offset;
+    final scrolled = offset > 24;
+    if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+    if (offset <= 24) {
+      ShellNavVisibility.hidden.value = false;
+    } else if (offset > _lastOffset + 6) {
+      ShellNavVisibility.hidden.value = true;
+    } else if (offset < _lastOffset - 6) {
+      ShellNavVisibility.hidden.value = false;
+    }
+    _lastOffset = offset;
   }
 
   @override
@@ -229,6 +254,8 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     for (final item in _items) {
       item.dispose();
     }
+    ShellNavVisibility.hidden.value = false;
+    _scroll.removeListener(_onScroll);
     _scroll.dispose();
     super.dispose();
   }
@@ -485,18 +512,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       }
       item.nameFocus.requestFocus();
     });
-  }
-
-  /// بعد از کامل‌شدن آخرین ردیف، ردیف خالی بعدی خودکار زیرش ظاهر می‌شود.
-  void _maybeAutoAddNext() {
-    if (_items.isEmpty || !_items.last.isComplete) return;
-    final now = DateTime.now();
-    if (_lastAutoAdd != null &&
-        now.difference(_lastAutoAdd!) < const Duration(milliseconds: 600)) {
-      return;
-    }
-    _lastAutoAdd = now;
-    _addItem();
   }
 
   /// صدور فاکتور: ذخیره، برگشت به لیست فاکتورها و اسنک‌بار گلس با تایمر سبز؛
@@ -883,6 +898,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     final issuedJalali = JalaliDate.fromDateTime(_issuedAt);
 
     return BizScaffold(
+      showBackButton: !(existing == null && widget.invoiceId == null),
       title: existing == null && widget.invoiceId == null
           ? 'فاکتور جدید'
           : 'ویرایش فاکتور',
@@ -898,12 +914,10 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             )
           else ...[
             Expanded(
-              child: NotificationListener<OverscrollNotification>(
-                onNotification: (n) {
-                  // کشیدن/اسکرول طولانی تا ته صفحه: ردیف خدمت بعدی وارد می‌شود.
-                  if (n.overscroll > 26) _maybeAutoAddNext();
-                  return false;
-                },
+              child: AnimatedPadding(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.symmetric(horizontal: _scrolled ? 0 : 8),
                 child: ListView(
                   controller: _scroll,
                   physics: const BouncingScrollPhysics(
@@ -1644,7 +1658,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         for (final t in LetterheadTemplate.values)
                           BizChip(
                             label: t.label,
-                            color: BizColors.limeDeep,
+                            color: _letterhead == t
+                                ? BizColors.limeDeep
+                                : pal.textSecondary,
                             selected: _letterhead == t,
                             onTap: () => setState(() => _letterhead = t),
                           ),
@@ -1726,72 +1742,66 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    // صدور و پیش‌نویس: آخر اسکرول
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: FilledButton(
+                            onPressed: _issueInvoice,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: BizColors.lime,
+                              foregroundColor: BizColors.onLime,
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                            ),
+                            child: Text(
+                              'صدور فاکتور',
+                              style: vazir(
+                                13.5,
+                                BizColors.onLime,
+                                weight: FontWeight.w900,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              final saved = await _save(draft: true);
+                              if (saved == null || !mounted) return;
+                              if (context.canPop()) context.pop();
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: pal.textPrimary,
+                              side: BorderSide(color: pal.border),
+                              backgroundColor: pal.surface,
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                            ),
+                            child: Text(
+                              'ذخیره پیش‌نویس',
+                              style: vazir(
+                                13.5,
+                                pal.textPrimary,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ),
-            ),
-            // نوار ذخیره پایین
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              decoration: BoxDecoration(
-                color: pal.background,
-                border: Border(top: BorderSide(color: pal.border)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: FilledButton(
-                      onPressed: _issueInvoice,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BizColors.lime,
-                        foregroundColor: BizColors.onLime,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                      ),
-                      child: Text(
-                        'صدور فاکتور',
-                        style: vazir(
-                          13.5,
-                          BizColors.onLime,
-                          weight: FontWeight.w900,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final saved = await _save(draft: true);
-                        if (saved == null || !mounted) return;
-                        if (context.canPop()) context.pop();
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: pal.textPrimary,
-                        side: BorderSide(color: pal.border),
-                        backgroundColor: pal.surface,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                      ),
-                      child: Text(
-                        'ذخیره پیش‌نویس',
-                        style: vazir(
-                          13.5,
-                          pal.textPrimary,
-                          weight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ],
@@ -1930,7 +1940,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
         decoration: BoxDecoration(
           color: selected ? BizColors.blackGlass : pal.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? BizColors.blackGlass : pal.border),
+          border: Border.all(
+            color: selected ? BizColors.blackGlass : pal.border,
+          ),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -2107,7 +2119,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                     controller: item.price,
                     focusNode: item.priceFocus,
                     textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => _maybeAutoAddNext(),
+                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
                     label: 'قیمت واحد',
                     suffix: 'تومان',
                     keyboardType: TextInputType.number,
