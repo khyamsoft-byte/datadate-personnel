@@ -193,10 +193,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
   );
   Future<void> _persistInventory() =>
       _save(_kInventory, jsonEncode(inventory.map((e) => e.toJson()).toList()));
-  Future<void> _persistFollowUps() => _save(
-    _kFollowUps,
-    jsonEncode(followUps.map((e) => e.toJson()).toList()),
-  );
+  Future<void> _persistFollowUps() =>
+      _save(_kFollowUps, jsonEncode(followUps.map((e) => e.toJson()).toList()));
   Future<void> _persistMovements() => _save(
     _kStockMovements,
     jsonEncode(stockMovements.map((e) => e.toJson()).toList()),
@@ -250,6 +248,14 @@ class BusinessSuiteProvider extends ChangeNotifier {
       if (n != null && n >= max) max = n + 1;
     }
     return '$max';
+  }
+
+  /// شماره فاکتور تکراری است؟ (بدون در نظر گرفتن خود فاکتور در ویرایش)
+  bool invoiceNumberExists(String number, {String? excludeId}) {
+    final normalized = number.trim();
+    return invoices.any(
+      (inv) => inv.id != excludeId && inv.number.trim() == normalized,
+    );
   }
 
   Invoice? invoiceById(String id) {
@@ -370,6 +376,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
               unitPrice: i.unitPrice,
               discountPercent: i.discountPercent,
               taxPercent: i.taxPercent,
+              inventoryItemId: i.inventoryItemId,
             ),
           )
           .toList(),
@@ -380,6 +387,13 @@ class BusinessSuiteProvider extends ChangeNotifier {
       status: InvoiceStatus.draft,
       issuedAt: DateTime.now(),
       letterhead: src.letterhead,
+      title: src.title,
+      tag: src.tag,
+      taxPercent: src.taxPercent,
+      roundingUnit: src.roundingUnit,
+      totalDiscountPercent: src.totalDiscountPercent,
+      isCashSale: src.isCashSale,
+      settlementDays: src.settlementDays,
     );
     await addInvoice(copy);
     return copy;
@@ -499,6 +513,40 @@ class BusinessSuiteProvider extends ChangeNotifier {
     final list = invoicesForCustomer(customerId);
     return list.isEmpty ? null : list.first.issuedAt;
   }
+
+  /// پیگیری‌های یک مشتری (با شناسه یا نام ثبت‌شده).
+  List<CustomerFollowUp> followUpsForCustomer(String customerId) {
+    final customer = customerById(customerId);
+    return followUps
+        .where(
+          (f) =>
+              f.customerId == customerId ||
+              (f.customerId == null &&
+                  customer != null &&
+                  f.customerName == customer.name),
+        )
+        .toList()
+      ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+  }
+
+  /// چک‌های دریافتی/پرداختی یک مشتری.
+  List<BizCheck> checksForCustomer(String customerId) {
+    final customer = customerById(customerId);
+    return checks
+        .where(
+          (c) =>
+              c.customerId == customerId ||
+              (c.customerId == null &&
+                  customer != null &&
+                  c.customerName == customer.name),
+        )
+        .toList()
+      ..sort((a, b) => b.dueAt.compareTo(a.dueAt));
+  }
+
+  /// تعداد مشتریان بدهکار (مانده مثبت).
+  int get debtorCustomersCount =>
+      customers.where((c) => customerBalance(c.id) > 0).length;
 
   // ---------------------------------------------------------- حضور و غیاب
   List<AttendanceEntry> entriesForDay(DateTime day) => attendance
@@ -989,7 +1037,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
       await addFollowUp(followUp);
       return;
     }
-    followUps = [...followUps]..[i] = followUp
+    followUps = [...followUps]
+      ..[i] = followUp
       ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     await _persistFollowUps();
     notifyListeners();

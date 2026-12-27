@@ -185,6 +185,8 @@ class InvoiceItem {
     num? unitPrice,
     num? discountPercent,
     num? taxPercent,
+    String? inventoryItemId,
+    bool clearInventoryItem = false,
   }) => InvoiceItem(
     id: id,
     name: name ?? this.name,
@@ -193,6 +195,9 @@ class InvoiceItem {
     unitPrice: unitPrice ?? this.unitPrice,
     discountPercent: discountPercent ?? this.discountPercent,
     taxPercent: taxPercent ?? this.taxPercent,
+    inventoryItemId: clearInventoryItem
+        ? null
+        : (inventoryItemId ?? this.inventoryItemId),
   );
 
   Map<String, dynamic> toJson() => {
@@ -203,6 +208,7 @@ class InvoiceItem {
     'unitPrice': unitPrice,
     'discountPercent': discountPercent,
     'taxPercent': taxPercent,
+    'inventoryItemId': inventoryItemId,
   };
 
   factory InvoiceItem.fromJson(Map<String, dynamic> j) => InvoiceItem(
@@ -213,6 +219,7 @@ class InvoiceItem {
     unitPrice: j['unitPrice'] as num? ?? 0,
     discountPercent: j['discountPercent'] as num? ?? 0,
     taxPercent: j['taxPercent'] as num? ?? 0,
+    inventoryItemId: j['inventoryItemId'] as String?,
   );
 }
 
@@ -246,6 +253,25 @@ class InvoicePayment {
   );
 }
 
+/// تگ رنگی فاکتور (مرحلهٔ ۲)؛ رنگ ثابت، برچسب فارسی.
+enum InvoiceTag {
+  none('بدون برچسب', 0xFF9E9E9E),
+  urgent('فوری', 0xFFE05252),
+  awaitingPayment('منتظر پرداخت', 0xFFE8A13A),
+  followUp('پیگیری', 0xFF3A7BD5),
+  settled('تسویه‌شده', 0xFF2E9E7B),
+  proforma('پیش‌فاکتور', 0xFF8E6BC8),
+  wholesale('عمده', 0xFF546E9E),
+  internal('داخلی', 0xFF7A7A72);
+
+  const InvoiceTag(this.label, this.colorValue);
+  final String label;
+  final int colorValue;
+
+  static InvoiceTag fromKey(String? key) =>
+      values.firstWhere((t) => t.name == key, orElse: () => InvoiceTag.none);
+}
+
 class Invoice {
   Invoice({
     required this.id,
@@ -268,6 +294,13 @@ class Invoice {
     this.dueAt,
     this.letterhead = LetterheadTemplate.minimal,
     this.payments = const [],
+    this.title = '',
+    this.tag = InvoiceTag.none,
+    this.taxPercent = 0,
+    this.roundingUnit = 0,
+    this.totalDiscountPercent = 0,
+    this.isCashSale = false,
+    this.settlementDays,
     DateTime? createdAt,
   }) : issuedAt = issuedAt ?? DateTime.now(),
        createdAt = createdAt ?? DateTime.now();
@@ -285,14 +318,47 @@ class Invoice {
   final DateTime? dueAt;
   final LetterheadTemplate letterhead;
 
+  /// عنوان فاکتور (مثلاً «فروش»)، تگ رنگی، مالیات کل٪، واحد رند شدن
+  /// (۰ = بدون رند)، تخفیف کل درصدی (در کنار مبلغ تومانی totalDiscount)،
+  /// فروش نقدی بدون مشتری ثبت‌شده و مدت تسویه به روز.
+  final String title;
+  final InvoiceTag tag;
+  final num taxPercent, roundingUnit, totalDiscountPercent;
+  final bool isCashSale;
+  final int? settlementDays;
+
+  String get displayTitle =>
+      title.trim().isEmpty ? 'فاکتور فروش' : title.trim();
+
   num get subtotal => items.fold<num>(0, (s, i) => s + i.gross);
   num get itemsDiscount => items.fold<num>(0, (s, i) => s + i.discountAmount);
   num get itemsTax => items.fold<num>(0, (s, i) => s + i.taxAmount);
-  num get grandTotal {
+
+  /// مالیات کل روی مبلغ پس از تخفیف‌ها.
+  num get invoiceTax {
+    final base = subtotal - itemsDiscount - totalDiscount;
+    return (base < 0 ? 0 : base) * taxPercent / 100;
+  }
+
+  num get rawTotal {
     final t =
-        subtotal - itemsDiscount - totalDiscount + itemsTax + shippingCost;
+        subtotal -
+        itemsDiscount -
+        totalDiscount +
+        itemsTax +
+        invoiceTax +
+        shippingCost;
     return t < 0 ? 0 : t;
   }
+
+  num get grandTotal {
+    final t = rawTotal;
+    if (roundingUnit <= 0) return t;
+    return (t / roundingUnit).round() * roundingUnit;
+  }
+
+  /// اختلاف ناشی از رند شدن (مثبت/منفی).
+  num get roundingAmount => grandTotal - rawTotal;
 
   num get paymentsSum => payments.fold<num>(0, (s, p) => s + p.amount);
 
@@ -347,6 +413,14 @@ class Invoice {
     bool clearDue = false,
     LetterheadTemplate? letterhead,
     List<InvoicePayment>? payments,
+    String? title,
+    InvoiceTag? tag,
+    num? taxPercent,
+    num? roundingUnit,
+    num? totalDiscountPercent,
+    bool? isCashSale,
+    int? settlementDays,
+    bool clearSettlementDays = false,
   }) => Invoice(
     id: id,
     number: number ?? this.number,
@@ -368,6 +442,15 @@ class Invoice {
     dueAt: clearDue ? null : (dueAt ?? this.dueAt),
     letterhead: letterhead ?? this.letterhead,
     payments: payments ?? this.payments,
+    title: title ?? this.title,
+    tag: tag ?? this.tag,
+    taxPercent: taxPercent ?? this.taxPercent,
+    roundingUnit: roundingUnit ?? this.roundingUnit,
+    totalDiscountPercent: totalDiscountPercent ?? this.totalDiscountPercent,
+    isCashSale: isCashSale ?? this.isCashSale,
+    settlementDays: clearSettlementDays
+        ? null
+        : (settlementDays ?? this.settlementDays),
     createdAt: createdAt,
   );
 
@@ -391,6 +474,13 @@ class Invoice {
     'issuedAt': issuedAt.toIso8601String(),
     'dueAt': dueAt?.toIso8601String(),
     'letterhead': letterhead.name,
+    'title': title,
+    'tag': tag.name,
+    'taxPercent': taxPercent,
+    'roundingUnit': roundingUnit,
+    'totalDiscountPercent': totalDiscountPercent,
+    'isCashSale': isCashSale,
+    'settlementDays': settlementDays,
     'payments': payments.map((p) => p.toJson()).toList(),
     'createdAt': createdAt.toIso8601String(),
   };
@@ -417,6 +507,13 @@ class Invoice {
     issuedAt: DateTime.tryParse(j['issuedAt'] as String? ?? ''),
     dueAt: j['dueAt'] == null ? null : DateTime.tryParse(j['dueAt'] as String),
     letterhead: LetterheadTemplate.fromKey(j['letterhead'] as String?),
+    title: j['title'] as String? ?? '',
+    tag: InvoiceTag.fromKey(j['tag'] as String?),
+    taxPercent: j['taxPercent'] as num? ?? 0,
+    roundingUnit: j['roundingUnit'] as num? ?? 0,
+    totalDiscountPercent: j['totalDiscountPercent'] as num? ?? 0,
+    isCashSale: j['isCashSale'] as bool? ?? false,
+    settlementDays: (j['settlementDays'] as num?)?.toInt(),
     payments: ((j['payments'] as List?) ?? const [])
         .map(
           (e) => InvoicePayment.fromJson(Map<String, dynamic>.from(e as Map)),
@@ -680,58 +777,183 @@ class AiSettings {
 }
 
 // ---------------------------------------------------------------- مشتری
+/// تگ رنگی مشتری؛ رنگ ثابت، برچسب فارسی.
+enum CustomerTag {
+  newCustomer('جدید', 0xFFE8A13A),
+  badPayer('بدحساب', 0xFFE05252),
+  vip('ویژه', 0xFF8E6BC8),
+  wholesale('عمده‌فروش', 0xFF3A6EA5),
+  regular('دائمی', 0xFF7BA23F),
+  colleague('همکار', 0xFF2E9E9B),
+  inactive('غیرفعال', 0xFF9E9E9E);
+
+  const CustomerTag(this.label, this.colorValue);
+  final String label;
+  final int colorValue;
+
+  static CustomerTag? fromKey(String? key) {
+    for (final t in values) {
+      if (t.name == key) return t;
+    }
+    return null;
+  }
+}
+
+enum CustomerGender {
+  unspecified('نامشخص'),
+  male('آقا'),
+  female('خانم');
+
+  const CustomerGender(this.label);
+  final String label;
+
+  static CustomerGender fromKey(String? key) => values.firstWhere(
+    (g) => g.name == key,
+    orElse: () => CustomerGender.unspecified,
+  );
+}
+
 class BizCustomer {
   BizCustomer({
     required this.id,
-    required this.name,
+    String? name,
+    this.firstName = '',
+    this.lastName = '',
     this.phone = '',
+    this.phone2 = '',
+    this.gender = CustomerGender.unspecified,
+    this.city = '',
     this.address = '',
     this.nationalId = '',
+    this.email = '',
+    this.postalCode = '',
+    this.cardNumber = '',
+    this.accountNumber = '',
+    this.iban = '',
+    this.tag,
     this.notes = '',
     DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+  }) : name = (name != null && name.trim().isNotEmpty)
+           ? name.trim()
+           : [
+               firstName.trim(),
+               lastName.trim(),
+             ].where((e) => e.isNotEmpty).join(' '),
+       createdAt = createdAt ?? DateTime.now();
 
-  final String id, name, phone, address, nationalId, notes;
+  final String id;
+
+  /// نام کامل؛ برای سازگاری با داده‌های قبلی همیشه پر است.
+  final String name;
+  final String firstName, lastName, phone, phone2, city, address;
+  final String nationalId, email, postalCode;
+  final String cardNumber, accountNumber, iban, notes;
+  final CustomerGender gender;
+  final CustomerTag? tag;
   final DateTime createdAt;
+
+  String get displayFirstName =>
+      firstName.isNotEmpty ? firstName : name.split(' ').first;
+  String get displayLastName =>
+      lastName.isNotEmpty ? lastName : name.split(' ').skip(1).join(' ');
 
   String get initials =>
       name.trim().isEmpty ? '؟' : String.fromCharCode(name.trim().runes.first);
 
   BizCustomer copyWith({
     String? name,
+    String? firstName,
+    String? lastName,
     String? phone,
+    String? phone2,
+    CustomerGender? gender,
+    String? city,
     String? address,
     String? nationalId,
+    String? email,
+    String? postalCode,
+    String? cardNumber,
+    String? accountNumber,
+    String? iban,
+    CustomerTag? tag,
+    bool clearTag = false,
     String? notes,
-  }) => BizCustomer(
-    id: id,
-    name: name ?? this.name,
-    phone: phone ?? this.phone,
-    address: address ?? this.address,
-    nationalId: nationalId ?? this.nationalId,
-    notes: notes ?? this.notes,
-    createdAt: createdAt,
-  );
+  }) {
+    final first = firstName ?? this.firstName;
+    final last = lastName ?? this.lastName;
+    return BizCustomer(
+      id: id,
+      name:
+          name ??
+          ((firstName != null || lastName != null)
+              ? [first.trim(), last.trim()].where((e) => e.isNotEmpty).join(' ')
+              : this.name),
+      firstName: first,
+      lastName: last,
+      phone: phone ?? this.phone,
+      phone2: phone2 ?? this.phone2,
+      gender: gender ?? this.gender,
+      city: city ?? this.city,
+      address: address ?? this.address,
+      nationalId: nationalId ?? this.nationalId,
+      email: email ?? this.email,
+      postalCode: postalCode ?? this.postalCode,
+      cardNumber: cardNumber ?? this.cardNumber,
+      accountNumber: accountNumber ?? this.accountNumber,
+      iban: iban ?? this.iban,
+      tag: clearTag ? null : (tag ?? this.tag),
+      notes: notes ?? this.notes,
+      createdAt: createdAt,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    'firstName': firstName,
+    'lastName': lastName,
     'phone': phone,
+    'phone2': phone2,
+    'gender': gender.name,
+    'city': city,
     'address': address,
     'nationalId': nationalId,
+    'email': email,
+    'postalCode': postalCode,
+    'cardNumber': cardNumber,
+    'accountNumber': accountNumber,
+    'iban': iban,
+    'tag': tag?.name,
     'notes': notes,
     'createdAt': createdAt.toIso8601String(),
   };
 
-  factory BizCustomer.fromJson(Map<String, dynamic> j) => BizCustomer(
-    id: j['id'] as String? ?? '',
-    name: j['name'] as String? ?? '',
-    phone: j['phone'] as String? ?? '',
-    address: j['address'] as String? ?? '',
-    nationalId: j['nationalId'] as String? ?? '',
-    notes: j['notes'] as String? ?? '',
-    createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
-  );
+  factory BizCustomer.fromJson(Map<String, dynamic> j) {
+    final full = j['name'] as String? ?? '';
+    final parts = full.trim().split(RegExp(r'\s+'));
+    return BizCustomer(
+      id: j['id'] as String? ?? '',
+      name: full,
+      firstName:
+          j['firstName'] as String? ??
+          (parts.isEmpty || parts.first.isEmpty ? '' : parts.first),
+      lastName: j['lastName'] as String? ?? parts.skip(1).join(' '),
+      phone: j['phone'] as String? ?? '',
+      phone2: j['phone2'] as String? ?? '',
+      gender: CustomerGender.fromKey(j['gender'] as String?),
+      city: j['city'] as String? ?? '',
+      address: j['address'] as String? ?? '',
+      nationalId: j['nationalId'] as String? ?? '',
+      email: j['email'] as String? ?? '',
+      postalCode: j['postalCode'] as String? ?? '',
+      cardNumber: j['cardNumber'] as String? ?? '',
+      accountNumber: j['accountNumber'] as String? ?? '',
+      iban: j['iban'] as String? ?? '',
+      tag: CustomerTag.fromKey(j['tag'] as String?),
+      notes: j['notes'] as String? ?? '',
+      createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- مبلغ به حروف
@@ -1270,6 +1492,8 @@ class Quotation {
     issuedAt: issuedAt,
     dueAt: validUntil,
     letterhead: letterhead,
+    title: 'پیش‌فاکتور',
+    tag: InvoiceTag.proforma,
     createdAt: createdAt,
   );
 
@@ -1477,7 +1701,8 @@ enum FollowUpStatus {
   final String label;
 
   /// وضعیت‌های باز که هنوز نیاز به اقدام دارند.
-  bool get isOpen => this == FollowUpStatus.pending || this == FollowUpStatus.followUp;
+  bool get isOpen =>
+      this == FollowUpStatus.pending || this == FollowUpStatus.followUp;
 
   static FollowUpStatus fromKey(String? k) => values.firstWhere(
     (s) => s.name == k,

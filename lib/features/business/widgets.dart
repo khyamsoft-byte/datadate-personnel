@@ -837,3 +837,83 @@ class LtrText extends StatelessWidget {
     child: Text(text, style: style, textAlign: TextAlign.left),
   );
 }
+
+/// چیپ تگ رنگی (مشتری/فاکتور): نقطهٔ رنگی + برچسب؛ انتخاب‌شده مشکی.
+class TagChip extends StatelessWidget {
+  const TagChip({
+    super.key,
+    required this.label,
+    required this.colorValue,
+    this.selected = false,
+    this.onTap,
+    this.showDot = true,
+  });
+
+  final String label;
+  final int colorValue;
+  final bool selected;
+  final VoidCallback? onTap;
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final color = Color(colorValue);
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: selected ? BizColors.black : color.withValues(alpha: .13),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: selected ? BizColors.black : color.withValues(alpha: .45),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showDot) ...[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: vazir(
+              12,
+              selected ? BizColors.lime : pal.textPrimary,
+              weight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return chip;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: chip,
+    );
+  }
+}
+
+/// فیلتر چیپی افقی قابل اسکرول (مثل کانسپت مرحلهٔ ۲).
+class ChipFilterRow extends StatelessWidget {
+  const ChipFilterRow({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          children[i],
+        ],
+      ],
+    ),
+  );
+}
