@@ -379,7 +379,8 @@ class _AppShellState extends State<AppShell> {
                       // هر صفحه هدر خودش را دارد با ترتیب ثابت RTL:
                       // منو، عنوان، آیکون‌ها در گوشهٔ چپ.
                       body: widget.child,
-                      bottomNavigationBar: _drawerOpen
+                      bottomNavigationBar: _drawerOpen ||
+                              MediaQuery.viewInsetsOf(context).bottom > 0
                           ? null
                           : ValueListenableBuilder<bool>(
                               valueListenable: ShellNavVisibility.hidden,
