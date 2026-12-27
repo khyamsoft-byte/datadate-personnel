@@ -8,7 +8,7 @@ import '../../../../data/models/service.dart';
 import '../../../../data/repositories/employee_repository.dart';
 
 /// State for the real employee repository. It never reads or subscribes to
-/// AppDatabase; failures clear the view instead of exposing stale/mock rows.
+/// AppDatabase; failures clear the view instead of exposing stale/local rows.
 class EmployeesProvider extends ChangeNotifier {
   EmployeesProvider(this._repository, [Object? _legacyDatabase]) {
     load();

@@ -454,7 +454,12 @@ class BizButton extends StatelessWidget {
       icon: icon == null
           ? const SizedBox.shrink()
           : HugeIcon(icon: icon!, color: fg, size: 19),
-      label: Text(label, style: vazir(14, fg, weight: FontWeight.w800)),
+      label: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: vazir(14, fg, weight: FontWeight.w800),
+      ),
     );
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
@@ -489,36 +494,53 @@ class BizTextField extends StatelessWidget {
     final pal = context.pal;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboardType,
-        maxLines: maxLines,
-        obscureText: obscure,
-        onChanged: onChanged,
-        style: vazir(14, pal.textPrimary),
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          suffixText: suffix,
-          suffixIcon: suffixIcon,
-          labelStyle: vazir(13, pal.textSecondary),
-          hintStyle: vazir(13, pal.textMuted),
-          suffixStyle: vazir(12, pal.textMuted),
-          filled: true,
-          fillColor: pal.surface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: pal.border),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6, right: 4),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: vazir(13, pal.textSecondary, weight: FontWeight.w700),
+            ),
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: pal.border),
+          TextField(
+            controller: controller,
+            keyboardType: keyboardType,
+            maxLines: maxLines,
+            obscureText: obscure,
+            onChanged: onChanged,
+            style: vazir(14, pal.textPrimary),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintMaxLines: 1,
+              suffixText: suffix,
+              suffixIcon: suffixIcon,
+              labelStyle: vazir(13, pal.textSecondary),
+              hintStyle: vazir(13, pal.textMuted),
+              suffixStyle: vazir(12, pal.textMuted),
+              filled: true,
+              fillColor: pal.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: pal.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: pal.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: BizColors.limeDeep,
+                  width: 1.6,
+                ),
+              ),
+            ),
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: BizColors.limeDeep, width: 1.6),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -560,33 +582,35 @@ class EmptyStateSvg extends StatelessWidget {
         margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(28),
         radius: 26,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SvgPicture.string(_svg, width: 190, height: 138),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: lalezar(19, pal.textPrimary),
-              textAlign: TextAlign.center,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 6),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SvgPicture.string(_svg, width: 190, height: 138),
+              const SizedBox(height: 14),
               Text(
-                message!,
-                style: vazir(13, pal.textSecondary),
+                title,
+                style: lalezar(19, pal.textPrimary),
                 textAlign: TextAlign.center,
               ),
+              if (message != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  message!,
+                  style: vazir(13, pal.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 16),
+                BizButton(
+                  label: actionLabel!,
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  onPressed: onAction,
+                ),
+              ],
             ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              BizButton(
-                label: actionLabel!,
-                icon: HugeIcons.strokeRoundedAdd01,
-                onPressed: onAction,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -680,33 +704,35 @@ class BizEmptyState extends StatelessWidget {
         margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(28),
         radius: 26,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Biz3dIcon(icon3d, size: 96),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: lalezar(19, pal.textPrimary),
-              textAlign: TextAlign.center,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 6),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Biz3dIcon(icon3d, size: 96),
+              const SizedBox(height: 12),
               Text(
-                message!,
-                style: vazir(13, pal.textSecondary),
+                title,
+                style: lalezar(19, pal.textPrimary),
                 textAlign: TextAlign.center,
               ),
+              if (message != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  message!,
+                  style: vazir(13, pal.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 16),
+                BizButton(
+                  label: actionLabel!,
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  onPressed: onAction,
+                ),
+              ],
             ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              BizButton(
-                label: actionLabel!,
-                icon: HugeIcons.strokeRoundedAdd01,
-                onPressed: onAction,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

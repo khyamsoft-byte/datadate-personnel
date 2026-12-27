@@ -1,4 +1,4 @@
-/// مدل مستقل نقش‌ها و دسترسی‌ها برای محیط Mock/آفلاین.
+/// مدل مستقل نقش‌ها و دسترسی‌ها برای محیط Local/آفلاین.
 class AccessPermission {
   const AccessPermission(this.id, this.group, this.label);
   final String id;

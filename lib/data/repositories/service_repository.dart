@@ -1,4 +1,4 @@
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/service.dart';
 import '../models/employee_service_config.dart';
 import 'operations_repository.dart';
@@ -25,8 +25,8 @@ abstract class ServiceRepository {
   Future<void> saveEmployeeServiceConfig(EmployeeServiceConfig config);
 }
 
-class MockServiceRepository implements ServiceRepository {
-  MockServiceRepository(this._db);
+class LocalServiceRepository implements ServiceRepository {
+  LocalServiceRepository(this._db);
 
   final AppDatabase _db;
 

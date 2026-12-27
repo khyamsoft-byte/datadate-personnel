@@ -2,7 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Tenant-scoped repository for records stored in public.app_records.
 ///
-/// The existing Mock repositories remain the default UI data source. This
+/// The existing Local repositories remain the default UI data source. This
 /// repository is the authenticated remote data layer used when a feature is
 /// explicitly migrated to Supabase.
 class SupabaseRepository {

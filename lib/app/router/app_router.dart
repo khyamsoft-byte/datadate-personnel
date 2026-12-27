@@ -3,7 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_palette.dart';
-import '../../data/mock/app_database.dart';
+import '../../data/local/app_database.dart';
 import '../../core/responsive/app_shell.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/badges.dart';
@@ -441,7 +441,7 @@ GoRouter buildRouter(AppDatabase database) {
                           .toList(),
                       onChanged: (id) {
                         if (id != null) {
-                          database.switchMockAccount(id);
+                          database.switchLocalAccount(id);
                           context.go('/dashboard');
                         }
                       },

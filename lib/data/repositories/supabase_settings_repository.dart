@@ -68,7 +68,7 @@ class SupabaseSettingsRepository implements BusinessSettingsRepository {
     final location = _asMap(data['location']);
 
     // All business identity fields come from the server. Other settings
-    // categories are intentionally not loaded or defaulted from demo data.
+    // categories are intentionally not loaded or defaulted from seed data.
     return BusinessSettings(
       name: _string(business['name']),
       slogan: _string(profile['slogan']),

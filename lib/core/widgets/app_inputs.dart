@@ -83,6 +83,7 @@ class AppTextField extends StatelessWidget {
               : null,
           decoration: InputDecoration(
             hintText: hint,
+          hintMaxLines: 1,
             filled: true,
             fillColor: pal.surfaceAlt,
             contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: dense ? 12 : 15),
@@ -139,6 +140,7 @@ class SearchField extends StatelessWidget {
         style: TextStyle(fontSize: 13, color: pal.textPrimary, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: hint,
+          hintMaxLines: 1,
           filled: false,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,

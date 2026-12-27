@@ -5,7 +5,7 @@ import '../models/employee_schedule.dart';
 import '../models/employee_hr.dart';
 import '../models/employee_wallet.dart';
 import '../models/enums.dart';
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 
 class EmployeeAnalyticsFilter {
   const EmployeeAnalyticsFilter({required this.from, required this.to, this.employeeId, this.serviceId, this.status});

@@ -1,6 +1,6 @@
 import '../../../../core/providers/db_bound_provider.dart';
 import '../../../../core/utils/jalali.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/appointment.dart';
 import '../../../../data/models/customer.dart';
 import '../../../../data/models/employee.dart';
@@ -94,7 +94,7 @@ class BookingProvider extends DbBoundProvider {
 
   @override
   void onDatabaseChanged() {
-    if (_services is MockServiceRepository) _refreshAfterDatabaseChange();
+    if (_services is LocalServiceRepository) _refreshAfterDatabaseChange();
   }
 
   Future<void> _refreshAfterDatabaseChange() async {
@@ -124,7 +124,7 @@ class BookingProvider extends DbBoundProvider {
         }
       }
     } catch (_) {
-      if (_services is MockServiceRepository) {
+      if (_services is LocalServiceRepository) {
         _availableServices = db.services.where((item) => item.isActive).toList();
         _availableEmployees = db.employees.where((item) => item.isActive).toList();
       } else {
@@ -145,7 +145,7 @@ class BookingProvider extends DbBoundProvider {
       _availableServices = services;
     } catch (_) {
       if (generation != _catalogGeneration) return;
-      _availableServices = _services is MockServiceRepository
+      _availableServices = _services is LocalServiceRepository
           ? db.services.where((service) => service.isActive).toList()
           : const [];
     } finally {
@@ -214,19 +214,19 @@ class BookingProvider extends DbBoundProvider {
 
   /// تاریخ‌های قابل انتخاب تا سقف مجاز رزرو.
   List<JalaliDate> get selectableDates {
-    final maxDays = _services is MockServiceRepository ? db.settings.bookingRules.maxAdvanceDays.clamp(7, 60) : 30;
+    final maxDays = _services is LocalServiceRepository ? db.settings.bookingRules.maxAdvanceDays.clamp(7, 60) : 30;
     final today = JalaliDate.today();
     return [for (var i = 0; i < maxDays; i++) today.addDays(i)];
   }
 
   bool isDateEnabled(JalaliDate date) {
     if (_employee != null) {
-      if (_employees is MockEmployeeRepository) {
+      if (_employees is LocalEmployeeRepository) {
         return db.employeeShiftsForDate(_employee!.id, date.toDateTime()).isNotEmpty;
       }
       return (_employee!.schedule[date.weekday] ?? const <Shift>[]).isNotEmpty;
     }
-    return _services is MockServiceRepository ? !db.settings.holidays.contains(date.weekday) : true;
+    return _services is LocalServiceRepository ? !db.settings.holidays.contains(date.weekday) : true;
   }
 
   Future<void> _loadSlots() async {
@@ -251,10 +251,10 @@ class BookingProvider extends DbBoundProvider {
       return;
     }
     if (generation != _slotGeneration) return;
-    final shifts = _employees is MockEmployeeRepository
+    final shifts = _employees is LocalEmployeeRepository
         ? db.employeeShiftsForDate(employee.id, _date.toDateTime())
         : (employee.schedule[_date.weekday] ?? const <Shift>[]);
-    final interval = _services is MockServiceRepository
+    final interval = _services is LocalServiceRepository
         ? db.settings.bookingRules.slotIntervalMinutes.clamp(15, 60)
         : 30;
     final slots = <BookingSlot>[];
@@ -270,7 +270,7 @@ class BookingProvider extends DbBoundProvider {
           final end = start.add(Duration(minutes: service.durationMinutes + service.bufferMinutes));
           return a.startAt.isBefore(end) && start.isBefore(a.endAt);
         });
-        final scheduleAvailable = _employees is MockEmployeeRepository
+        final scheduleAvailable = _employees is LocalEmployeeRepository
             ? db.isEmployeeAvailableAt(
                 employeeId: employee.id,
                 startAt: start,
@@ -341,7 +341,7 @@ class BookingProvider extends DbBoundProvider {
       }
 
       Customer? customer;
-      if (_customers is MockCustomerRepository) {
+      if (_customers is LocalCustomerRepository) {
         customer = db.customers.where((item) => item.phone == _phone).firstOrNull;
         if (customer == null) {
           customer = Customer(

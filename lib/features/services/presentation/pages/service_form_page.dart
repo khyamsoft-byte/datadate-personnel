@@ -15,7 +15,7 @@ import '../../../../core/widgets/badges.dart';
 import '../../../../core/widgets/feedback.dart';
 import '../../../../data/models/service.dart';
 import '../../../../data/models/employee_service_config.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../employees/presentation/providers/employees_provider.dart';
 import '../providers/services_provider.dart';
 

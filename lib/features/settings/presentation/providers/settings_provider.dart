@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../app/theme/app_palette.dart';
 import '../../../../core/providers/db_bound_provider.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/business_settings.dart';
 import '../../../../data/models/employee.dart';
 import '../../../../data/repositories/settings_repository.dart';

@@ -1,5 +1,5 @@
 import '../../core/utils/jalali.dart';
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/appointment.dart';
 import '../models/customer.dart';
 import '../models/dashboard_stats.dart';
@@ -32,8 +32,8 @@ abstract class DashboardRepository {
   Future<ReportAnalytics> fetchReportAnalytics({required ReportDateRange range, ReportAnalyticsFilter filter = const ReportAnalyticsFilter()});
 }
 
-class MockDashboardRepository implements DashboardRepository {
-  MockDashboardRepository(this._db);
+class LocalDashboardRepository implements DashboardRepository {
+  LocalDashboardRepository(this._db);
 
   final AppDatabase _db;
 

@@ -1,5 +1,5 @@
 import '../../core/models/page_result.dart';
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/appointment.dart';
 import '../models/enums.dart';
 import 'operations_repository.dart';
@@ -39,8 +39,8 @@ abstract class AppointmentRepository {
   Future<void> delete(String id);
 }
 
-class MockAppointmentRepository implements AppointmentRepository {
-  MockAppointmentRepository(this._db);
+class LocalAppointmentRepository implements AppointmentRepository {
+  LocalAppointmentRepository(this._db);
 
   final AppDatabase _db;
 

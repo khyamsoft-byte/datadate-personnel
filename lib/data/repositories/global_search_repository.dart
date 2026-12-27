@@ -1,6 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/appointment.dart';
 import '../models/business_finance.dart';
 import '../models/customer.dart';
@@ -60,7 +60,7 @@ class GlobalSearchResult {
   final bool showDetailsPage;
 }
 
-/// جست‌وجوی مشترک؛ منبع پیش‌فرض Mock برای عملکرد کامل آفلاین است.
+/// جست‌وجوی مشترک؛ منبع پیش‌فرض Local برای عملکرد کامل آفلاین است.
 /// در صورت فراهم‌کردن remote و businessId، نتایج مجاز app_records نیز ادغام می‌شوند.
 class GlobalSearchRepository {
   GlobalSearchRepository(
@@ -71,10 +71,10 @@ class GlobalSearchRepository {
     AppointmentRepository? appointmentRepository,
     SupabaseRepository? remote,
     String? businessId,
-  })  : _customers = customerRepository ?? MockCustomerRepository(_database),
-        _employees = employeeRepository ?? MockEmployeeRepository(_database),
-        _services = serviceRepository ?? MockServiceRepository(_database),
-        _appointments = appointmentRepository ?? MockAppointmentRepository(_database),
+  })  : _customers = customerRepository ?? LocalCustomerRepository(_database),
+        _employees = employeeRepository ?? LocalEmployeeRepository(_database),
+        _services = serviceRepository ?? LocalServiceRepository(_database),
+        _appointments = appointmentRepository ?? LocalAppointmentRepository(_database),
         _remote = remote,
         _businessId = businessId;
 

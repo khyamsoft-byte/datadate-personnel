@@ -98,10 +98,14 @@ class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      'مدیریت شیفت‌های کاری',
-                      style: TextStyle(fontSize: 12, color: pal.textSecondary, fontWeight: FontWeight.w600),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'مدیریت شیفت‌های کاری',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: pal.textSecondary, fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ],
                 ),

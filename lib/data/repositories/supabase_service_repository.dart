@@ -4,7 +4,7 @@ import 'service_repository.dart';
 import 'supabase_repository.dart';
 
 /// Remote implementation of the service catalog backed by tenant-scoped
-/// app_records. The default application mode remains MockServiceRepository,
+/// app_records. The default application mode remains LocalServiceRepository,
 /// so the UI continues to work fully offline.
 class SupabaseServiceRepository implements ServiceRepository {
   SupabaseServiceRepository({

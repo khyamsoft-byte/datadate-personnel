@@ -7,8 +7,8 @@ class AttendanceRecord {
 }
 enum EmployeeDocumentType { contract, identity, certificate, specialty, attachment }
 class EmployeeDocument {
- const EmployeeDocument({required this.id,required this.employeeId,required this.title,required this.type,required this.fileName,required this.addedAt,this.expiresAt,this.note='',this.mockPreview='نمونه نمایشی سند'});
- final String id,employeeId,title,fileName,note,mockPreview; final EmployeeDocumentType type; final DateTime addedAt; final DateTime? expiresAt;
+ const EmployeeDocument({required this.id,required this.employeeId,required this.title,required this.type,required this.fileName,required this.addedAt,this.expiresAt,this.note='',this.localPreview='نمونه نمایشی سند'});
+ final String id,employeeId,title,fileName,note,localPreview; final EmployeeDocumentType type; final DateTime addedAt; final DateTime? expiresAt;
  bool get isExpired => expiresAt != null && expiresAt!.isBefore(DateTime.now());
  bool get isExpiringSoon => expiresAt != null && !isExpired && expiresAt!.difference(DateTime.now()).inDays <= 30;
 }

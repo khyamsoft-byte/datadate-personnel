@@ -89,11 +89,19 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
             ],
           ),
           const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6, right: 4),
+            child: Text(
+              'ارائه‌دهنده (کلید خودتان)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: vazir(13, pal.textSecondary, weight: FontWeight.w700),
+            ),
+          ),
           DropdownButtonFormField<AiProvider>(
             initialValue: _provider,
+            isExpanded: true,
             decoration: InputDecoration(
-              labelText: 'ارائه‌دهنده (کلید خودتان)',
-              labelStyle: vazir(13, pal.textSecondary),
               filled: true,
               fillColor: pal.surface,
               border: OutlineInputBorder(
@@ -103,7 +111,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
             ),
             items: [
               for (final p in AiProvider.values)
-                DropdownMenuItem(value: p, child: Text(p.label)),
+                DropdownMenuItem(value: p, child: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (p) {
               if (p == null) return;

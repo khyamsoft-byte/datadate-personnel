@@ -1,6 +1,6 @@
 import '../../core/models/page_result.dart';
 import '../../core/models/app_failure.dart';
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/appointment.dart';
 import '../models/customer.dart';
 import 'operations_repository.dart';
@@ -28,8 +28,8 @@ abstract class CustomerRepository {
   Future<void> delete(String id);
 }
 
-class MockCustomerRepository implements CustomerRepository {
-  MockCustomerRepository(this._db);
+class LocalCustomerRepository implements CustomerRepository {
+  LocalCustomerRepository(this._db);
 
   final AppDatabase _db;
 

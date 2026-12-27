@@ -1,6 +1,6 @@
 import '../../../../core/providers/db_bound_provider.dart';
 import '../../../../core/utils/jalali.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/appointment.dart';
 import '../../../../data/models/business_settings.dart';
 import '../../../../data/models/employee.dart';
@@ -121,7 +121,7 @@ class CalendarProvider extends DbBoundProvider {
       _rangeAppointments = appointments;
     } catch (_) {
       if (generation != _loadGeneration) return;
-      if (_appointments is MockAppointmentRepository) {
+      if (_appointments is LocalAppointmentRepository) {
         _employeeList = db.employees;
         _serviceList = db.services;
         _rangeAppointments = db.appointments;
@@ -140,7 +140,7 @@ class CalendarProvider extends DbBoundProvider {
 
   @override
   void onDatabaseChanged() {
-    if (_appointments is! MockAppointmentRepository) return;
+    if (_appointments is! LocalAppointmentRepository) return;
     _loadGeneration++;
     _rangeAppointments = db.appointments;
     _employeeList = db.employees;
@@ -194,7 +194,7 @@ class CalendarProvider extends DbBoundProvider {
   /// خانه‌های زمانی یک روز بر اساس ساعات کاری و نوبت‌های ثبت‌شده.
   List<TimeSlot> slotsFor(JalaliDate date, {int? intervalMinutes, String? employee}) {
     final stepMinutes = intervalMinutes ??
-        (_appointments is MockAppointmentRepository
+        (_appointments is LocalAppointmentRepository
             ? db.settings.bookingRules.slotIntervalMinutes
             : 30);
     final dayAppointments = appointmentsOn(date)
@@ -202,7 +202,7 @@ class CalendarProvider extends DbBoundProvider {
         .toList();
     final exception = exceptionFor(date);
     final shifts = employee != null
-        ? _appointments is MockAppointmentRepository
+        ? _appointments is LocalAppointmentRepository
             ? db.employeeShiftsForDate(employee, date.toDateTime())
             : (_employeeList.where((item) => item.id == employee).firstOrNull?.schedule[date.weekday] ?? const <Shift>[])
         : exception != null
@@ -225,7 +225,7 @@ class CalendarProvider extends DbBoundProvider {
 
   /// آیا روز تعطیل است؟
   ScheduleException? exceptionFor(JalaliDate date) {
-    if (_appointments is! MockAppointmentRepository) return null;
+    if (_appointments is! LocalAppointmentRepository) return null;
     final key = date.toDateTime().toIso8601String().substring(0, 10);
     for (final exception in db.settings.scheduleExceptions) { if (exception.dateKey == key) return exception; }
     return null;
@@ -233,7 +233,7 @@ class CalendarProvider extends DbBoundProvider {
 
   bool isHoliday(JalaliDate date, {String? employeeId}) {
     if (employeeId != null) {
-      if (_appointments is MockAppointmentRepository) {
+      if (_appointments is LocalAppointmentRepository) {
         return db.employeeShiftsForDate(employeeId, date.toDateTime()).isEmpty;
       }
       return _employeeList

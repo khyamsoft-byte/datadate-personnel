@@ -1,7 +1,7 @@
 import '../../../../core/providers/db_bound_provider.dart';
 import '../../../../core/models/app_failure.dart';
 import '../../../../core/utils/jalali.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/dashboard_stats.dart';
 import '../../../../data/models/report_analytics.dart';
 import '../../../../data/models/enums.dart';

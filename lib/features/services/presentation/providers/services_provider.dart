@@ -1,6 +1,6 @@
 import '../../../../core/providers/db_bound_provider.dart';
 import '../../../../core/models/app_failure.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/service.dart';
 import '../../../../data/models/employee_service_config.dart';
 import '../../../../data/repositories/service_repository.dart';
@@ -59,7 +59,7 @@ class ServicesProvider extends DbBoundProvider {
         ));
     } catch (error) {
       _loadNotice = AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
-      if (_repository is MockServiceRepository) {
+      if (_repository is LocalServiceRepository) {
         _items = db.services;
         _categories = db.serviceCategories;
         _employeeConfigs
@@ -80,7 +80,7 @@ class ServicesProvider extends DbBoundProvider {
 
   @override
   void onDatabaseChanged() {
-    if (_repository is! MockServiceRepository) return;
+    if (_repository is! LocalServiceRepository) return;
     _items = db.services;
     _categories = db.serviceCategories;
     _employeeConfigs

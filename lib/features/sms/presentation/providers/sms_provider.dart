@@ -1,6 +1,6 @@
 import '../../../../core/models/page_result.dart';
 import '../../../../core/providers/db_bound_provider.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/business_settings.dart';
 import '../../../../data/models/enums.dart';
 import '../../../../data/models/sms_message.dart';
@@ -46,7 +46,7 @@ class SmsProvider extends DbBoundProvider {
       _templates = await _repository.fetchTemplates();
       _provider = await _repository.fetchProviderSettings();
     } catch (error) {
-      // Keep the seeded in-memory values visible if a mock read fails.
+      // Keep the seeded in-memory values visible if a local read fails.
       _page = PageResult(items: db.smsMessages, total: db.smsMessages.length, page: 1, pageSize: 8);
       _templates = db.smsTemplates;
       _provider = db.settings.smsProvider;
@@ -121,7 +121,7 @@ class SmsProvider extends DbBoundProvider {
     _sendingTest = true;
     notifyListeners();
     try {
-      return await _repository.sendMock(
+      return await _repository.sendLocal(
         recipientName: recipient,
         phone: phone,
         templateKey: 'test',
@@ -141,7 +141,7 @@ class SmsProvider extends DbBoundProvider {
     required String content,
     required String appointmentId,
   }) async {
-    return _repository.sendMock(
+    return _repository.sendLocal(
       recipientName: recipient,
       phone: phone,
       templateKey: 'confirmation',

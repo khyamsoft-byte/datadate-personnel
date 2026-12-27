@@ -1,4 +1,4 @@
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/employee.dart';
 import '../models/employee_service_config.dart';
 import '../models/service.dart';
@@ -21,8 +21,8 @@ abstract class EmployeeRepository {
   Future<void> setBusinessMembership(String employeeId, String? userId);
 }
 
-class MockEmployeeRepository implements EmployeeRepository {
-  MockEmployeeRepository(this._db);
+class LocalEmployeeRepository implements EmployeeRepository {
+  LocalEmployeeRepository(this._db);
 
   final AppDatabase _db;
 

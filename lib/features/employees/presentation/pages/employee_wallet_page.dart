@@ -10,7 +10,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page.dart';
 import '../../../../core/widgets/feedback.dart';
 import '../../../../core/widgets/sensitive_operation_dialog.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/employee_wallet.dart';
 import '../../../../data/repositories/employee_wallet_repository.dart';
 import '../../../../data/services/employee_wallet_service.dart';

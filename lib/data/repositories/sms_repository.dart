@@ -1,5 +1,5 @@
 import '../../core/models/page_result.dart';
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/business_settings.dart';
 import '../models/enums.dart';
 import '../models/sms_message.dart';
@@ -23,7 +23,7 @@ abstract class SmsRepository {
   Future<void> updateProviderSettings(SmsProviderSettings settings);
 
   /// شبیه‌سازی ارسال پیامک (بدون اتصال به پنل واقعی).
-  Future<SmsMessage> sendMock({
+  Future<SmsMessage> sendLocal({
     required String recipientName,
     required String phone,
     required String templateKey,
@@ -36,8 +36,8 @@ abstract class SmsRepository {
   Future<void> updateNotifications(NotificationSettings notifications);
 }
 
-class MockSmsRepository implements SmsRepository {
-  MockSmsRepository(this._db);
+class LocalSmsRepository implements SmsRepository {
+  LocalSmsRepository(this._db);
 
   final AppDatabase _db;
 
@@ -100,7 +100,7 @@ class MockSmsRepository implements SmsRepository {
   }
 
   @override
-  Future<SmsMessage> sendMock({
+  Future<SmsMessage> sendLocal({
     required String recipientName,
     required String phone,
     required String templateKey,

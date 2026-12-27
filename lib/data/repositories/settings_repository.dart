@@ -1,4 +1,4 @@
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/business_settings.dart';
 
 abstract class SettingsRepository {
@@ -7,8 +7,8 @@ abstract class SettingsRepository {
   Future<void> saveSettings(BusinessSettings settings, {String? logTitle, String? logDescription});
 }
 
-class MockSettingsRepository implements SettingsRepository {
-  MockSettingsRepository(this._db);
+class LocalSettingsRepository implements SettingsRepository {
+  LocalSettingsRepository(this._db);
 
   final AppDatabase _db;
 

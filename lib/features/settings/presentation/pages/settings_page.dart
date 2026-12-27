@@ -275,9 +275,13 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           Expanded(child: Text(title, style: lalezar(19, pal.textPrimary))),
           if (sideNote != null)
-            Text(
-              sideNote,
-              style: vazir(12, BizColors.limeDeep, weight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                sideNote,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: vazir(12, BizColors.limeDeep, weight: FontWeight.w700),
+              ),
             ),
         ],
       ),
@@ -1450,7 +1454,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final pal = context.pal;
     final inv = provider.invoiceSettings;
     final days = parseAmount(_settlementDays.text).toInt();
-    final dueSample = DateTime.now().add(
+    final duePreview = DateTime.now().add(
       Duration(days: days > 0 ? days : inv.defaultSettlementDays),
     );
     return Column(
@@ -1579,7 +1583,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               2080500,
                             ),
                             dueDateText: JalaliDate.fromDateTime(
-                              dueSample,
+                              duePreview,
                             ).long,
                           ),
                       style: vazir(
@@ -1656,12 +1660,16 @@ class _SettingsPageState extends State<SettingsPage> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: selected ? BizColors.black : pal.border),
         ),
-        child: Text(
-          label,
-          style: vazir(
-            13.5,
-            selected ? BizColors.lime : pal.textSecondary,
-            weight: FontWeight.w800,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: vazir(
+              13.5,
+              selected ? BizColors.lime : pal.textSecondary,
+              weight: FontWeight.w800,
+            ),
           ),
         ),
       ),
@@ -2015,7 +2023,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: 'درصد فعلی ذخیره‌شده',
                 value: '${FaNum.convert(amountText(inv.defaultTaxPercent))}٪',
                 subtitle: 'ارزش افزوده',
-                onTap: () {},
+                onTap: () => setState(() => _taxPercent.text = amountText(inv.defaultTaxPercent)),
               ),
             ),
           ],

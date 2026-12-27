@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../data/mock/app_database.dart';
+import '../../data/local/app_database.dart';
 
 /// پایه Providerهایی که باید با تغییرات پایگاه‌داده همگام شوند.
 abstract class DbBoundProvider extends ChangeNotifier {

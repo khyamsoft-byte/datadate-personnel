@@ -2,7 +2,7 @@ import '../../../../core/models/page_result.dart';
 import '../../../../core/utils/jalali.dart';
 import '../../../../core/providers/db_bound_provider.dart';
 import '../../../../core/models/app_failure.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/appointment.dart';
 import '../../../../data/models/enums.dart';
 import '../../../../data/repositories/appointment_repository.dart';
@@ -51,7 +51,7 @@ class AppointmentsProvider extends DbBoundProvider {
     } catch (error) {
       if (generation != _loadGeneration) return;
       _loadNotice = AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
-      if (_repository is MockAppointmentRepository) {
+      if (_repository is LocalAppointmentRepository) {
         final all = db.appointments;
         _page = PageResult(items: all, total: all.length, page: 1, pageSize: _pageSize);
       } else {
@@ -67,7 +67,7 @@ class AppointmentsProvider extends DbBoundProvider {
 
   @override
   void onDatabaseChanged() {
-    if (_repository is MockAppointmentRepository) _loadSilently();
+    if (_repository is LocalAppointmentRepository) _loadSilently();
   }
 
   Future<void> _loadSilently() async {
@@ -96,7 +96,7 @@ class AppointmentsProvider extends DbBoundProvider {
     } catch (error) {
       if (generation != _loadGeneration) return;
       _loadNotice = AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
-      if (_repository is MockAppointmentRepository) {
+      if (_repository is LocalAppointmentRepository) {
         final all = db.appointments;
         _page = PageResult(items: all, total: all.length, page: 1, pageSize: _pageSize);
       } else {
@@ -231,8 +231,8 @@ class AppointmentsProvider extends DbBoundProvider {
 
   /// یافتن همگام (برای فرم‌ها).
   Appointment? appointmentById(String id) =>
-      _repository is MockAppointmentRepository ? db.appointmentById(id) : null;
+      _repository is LocalAppointmentRepository ? db.appointmentById(id) : null;
 
   List<Appointment> get allAppointments =>
-      _repository is MockAppointmentRepository ? db.appointments : const [];
+      _repository is LocalAppointmentRepository ? db.appointments : const [];
 }

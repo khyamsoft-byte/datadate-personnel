@@ -186,7 +186,7 @@ class _BusinessProfilePageState extends State<BusinessProfilePage> {
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
-    final sample = Invoice(
+    final previewInvoice = Invoice(
       id: 'preview',
       number: context.read<BusinessSuiteProvider>().nextInvoiceNumber(),
       customerName: 'مشتری نمونه',
@@ -307,7 +307,7 @@ class _BusinessProfilePageState extends State<BusinessProfilePage> {
               style: vazir(12.5, pal.textSecondary),
             ),
           ),
-          InvoicePreview(invoice: sample, profile: _draft()),
+          InvoicePreview(invoice: previewInvoice, profile: _draft()),
           const SizedBox(height: 20),
           BizButton(
             label: 'ذخیره پروفایل',

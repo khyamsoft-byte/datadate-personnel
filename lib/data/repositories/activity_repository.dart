@@ -1,4 +1,4 @@
-import '../mock/app_database.dart';
+import '../local/app_database.dart';
 import '../models/activity_log.dart';
 import '../models/enums.dart';
 
@@ -8,8 +8,8 @@ abstract class ActivityRepository {
   Future<List<ActivityLog>> fetchRecent({int limit = 6});
 }
 
-class MockActivityRepository implements ActivityRepository {
-  MockActivityRepository(this._db);
+class LocalActivityRepository implements ActivityRepository {
+  LocalActivityRepository(this._db);
 
   final AppDatabase _db;
 

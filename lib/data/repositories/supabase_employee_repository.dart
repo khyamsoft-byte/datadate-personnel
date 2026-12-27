@@ -520,7 +520,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
   }
 }
 
-/// Missing configuration must never fall back to AppDatabase or Mock data.
+/// Missing configuration must never fall back to AppDatabase or Local data.
 class UnavailableEmployeeRepository implements EmployeeRepository {
   Never _fail() => throw StateError(
         'اتصال Supabase فعال نیست؛ اطلاعات آزمایشی پرسنل نمایش داده نمی‌شود.',

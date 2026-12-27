@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -82,23 +83,32 @@ class _BookingRulesPageState extends State<BookingRulesPage> {
                 const SectionHeader(title: 'رزرو آنلاین'),
                 AppSwitchRow(
                   title: 'امکان رزرو آنلاین توسط مشتری',
-                  description: 'اگر غیرفعال شود، صفحه رزرو عمومی فقط نمایشی خواهد بود.',
+                  description:
+                      'اگر غیرفعال شود، صفحه رزرو عمومی فقط نمایشی خواهد بود.',
                   value: _rules.allowOnlineBooking,
-                  onChanged: (v) => setState(() => _rules = _rules.copyWith(allowOnlineBooking: v)),
+                  onChanged: (v) => setState(
+                    () => _rules = _rules.copyWith(allowOnlineBooking: v),
+                  ),
                   icon: HugeIcons.strokeRoundedGlobe02,
                 ),
                 AppSwitchRow(
                   title: 'نیاز به تأیید دستی نوبت‌ها',
-                  description: 'نوبت‌های جدید در وضعیت «در انتظار» ثبت می‌شوند.',
+                  description:
+                      'نوبت‌های جدید در وضعیت «در انتظار» ثبت می‌شوند.',
                   value: _rules.requireConfirmation,
-                  onChanged: (v) => setState(() => _rules = _rules.copyWith(requireConfirmation: v)),
+                  onChanged: (v) => setState(
+                    () => _rules = _rules.copyWith(requireConfirmation: v),
+                  ),
                   icon: HugeIcons.strokeRoundedCheckmarkBadge01,
                 ),
                 AppSwitchRow(
                   title: 'جلوگیری از تداخل زمانی',
-                  description: 'برای هر متخصص تنها یک نوبت در هر بازه مجاز است.',
+                  description:
+                      'برای هر متخصص تنها یک نوبت در هر بازه مجاز است.',
                   value: _rules.preventOverlap,
-                  onChanged: (v) => setState(() => _rules = _rules.copyWith(preventOverlap: v)),
+                  onChanged: (v) => setState(
+                    () => _rules = _rules.copyWith(preventOverlap: v),
+                  ),
                   icon: HugeIcons.strokeRoundedUnavailable,
                 ),
               ],
@@ -113,13 +123,17 @@ class _BookingRulesPageState extends State<BookingRulesPage> {
                 AppSwitchRow(
                   title: 'اجازه لغو نوبت توسط مشتری',
                   value: _rules.allowCustomerCancel,
-                  onChanged: (v) => setState(() => _rules = _rules.copyWith(allowCustomerCancel: v)),
+                  onChanged: (v) => setState(
+                    () => _rules = _rules.copyWith(allowCustomerCancel: v),
+                  ),
                   icon: HugeIcons.strokeRoundedCalendarCheckIn01,
                 ),
                 AppSwitchRow(
                   title: 'اجازه جابه‌جایی نوبت توسط مشتری',
                   value: _rules.allowReschedule,
-                  onChanged: (v) => setState(() => _rules = _rules.copyWith(allowReschedule: v)),
+                  onChanged: (v) => setState(
+                    () => _rules = _rules.copyWith(allowReschedule: v),
+                  ),
                   icon: HugeIcons.strokeRoundedArrowLeftRight,
                 ),
                 const SizedBox(height: 10),
@@ -179,32 +193,59 @@ class _BookingRulesPageState extends State<BookingRulesPage> {
               children: [
                 Row(
                   children: [
-                    HugeIcon(icon: HugeIcons.strokeRoundedAlert01, size: 16, color: pal.danger),
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedAlert01,
+                      size: 16,
+                      color: pal.danger,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'پیامدهای لغو مکرر',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: pal.textPrimary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: pal.textPrimary,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'مشتریانی که بیش از ${FaNum.ofInt(_rules.cancelPenaltyCount)} بار نوبت خود را لغو کنند در گزارش پایبندی مشخص می‌شوند.',
-                  style: TextStyle(fontSize: 11, color: pal.textSecondary, height: 1.8),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: pal.textSecondary,
+                    height: 1.8,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    SoftButton(label: 'تاریخچه لغوها', icon: HugeIcons.strokeRoundedClock01, dense: true, onTap: () {}),
+                    SoftButton(
+                      label: 'تاریخچه لغوها',
+                      icon: HugeIcons.strokeRoundedClock01,
+                      dense: true,
+                      onTap: () => context.push('/activity'),
+                    ),
                     const SizedBox(width: 8),
-                    SoftButton(label: 'گزارش مشتریان', icon: HugeIcons.strokeRoundedUserGroup, dense: true, onTap: () {}),
+                    SoftButton(
+                      label: 'گزارش مشتریان',
+                      icon: HugeIcons.strokeRoundedUserGroup,
+                      dense: true,
+                      onTap: () => context.push('/business-customers'),
+                    ),
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          SolidButton(label: 'ذخیره قواعد', icon: HugeIcons.strokeRoundedFloppyDisk, loading: _saving, onPressed: _save),
+          SolidButton(
+            label: 'ذخیره قواعد',
+            icon: HugeIcons.strokeRoundedFloppyDisk,
+            loading: _saving,
+            onPressed: _save,
+          ),
         ],
       ),
     );

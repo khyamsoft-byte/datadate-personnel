@@ -1,5 +1,5 @@
 import '../../../../core/providers/db_bound_provider.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/activity_log.dart';
 import '../../../../data/models/enums.dart';
 import '../../../../data/repositories/activity_repository.dart';

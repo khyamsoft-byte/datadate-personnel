@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/widgets/app_page.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/feedback.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 class EmployeeNoticesPage extends StatelessWidget{
  const EmployeeNoticesPage({super.key,required this.employeeId});final String employeeId;
  @override Widget build(BuildContext context){
