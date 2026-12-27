@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../app/theme/app_palette.dart';
+import 'animated_search_border.dart';
 
 const _black = Color(0xFF141416);
 const _lime = Color(0xFFBFE35C);
@@ -46,61 +47,62 @@ class DatadateGlassSearchBar extends StatelessWidget {
               saturation: 1.3,
               backerColor: surface.withValues(alpha: .55),
             ),
-            child: Container(
-              height: 56,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: dark ? .18 : .65),
-                  width: .9,
+            child: AnimatedSearchBottomBorder(
+              borderRadius: 999,
+              inset: 30,
+              clipChild: false,
+              child: Container(
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _black.withValues(alpha: .08),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: _black.withValues(alpha: .08),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      color: _black,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedSearch01,
-                        color: _lime,
-                        size: 19,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(
+                        color: _black,
+                        shape: BoxShape.circle,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child:
-                        child ??
-                        Text(
-                          'جستجو در فاکتور، مشتری، کالا، پیگیری…',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: context.pal.textMuted,
-                          ),
+                      child: const Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedSearch01,
+                          color: _lime,
+                          size: 19,
                         ),
-                  ),
-                  trailing ??
-                      const HugeIcon(
-                        icon: HugeIcons.strokeRoundedSparkles,
-                        color: _limeDeep,
-                        size: 18,
                       ),
-                ],
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child:
+                          child ??
+                          Text(
+                            'جستجو در فاکتور، مشتری، کالا، پیگیری…',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: context.pal.textMuted,
+                            ),
+                          ),
+                    ),
+                    trailing ??
+                        const HugeIcon(
+                          icon: HugeIcons.strokeRoundedSparkles,
+                          color: _limeDeep,
+                          size: 18,
+                        ),
+                  ],
+                ),
               ),
             ),
           ),

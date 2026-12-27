@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import '../../core/widgets/animated_search_border.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -715,40 +716,33 @@ class _InventoryPageState extends State<InventoryPage> {
     final hasUnfiled = provider.inventory.any((e) => e.folderId == null);
 
     return [
-      TextField(
-        onChanged: (v) => setState(() => _query = v.trim()),
-        style: vazir(14, pal.textPrimary),
-        decoration: InputDecoration(
-          hintText: 'جستجو در نام کالا یا بارکد…',
-          hintStyle: vazir(13, pal.textMuted),
-          prefixIcon: SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: HugeIcon(
-                icon: HugeIcons.strokeRoundedSearch01,
-                color: pal.textMuted,
-                size: 20,
+      AnimatedSearchBottomBorder(
+        child: TextField(
+          onChanged: (v) => setState(() => _query = v.trim()),
+          style: vazir(14, pal.textPrimary),
+          decoration: InputDecoration(
+            hintText: 'جستجو در نام کالا یا بارکد…',
+            hintStyle: vazir(13, pal.textMuted),
+            prefixIcon: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedSearch01,
+                  color: pal.textMuted,
+                  size: 20,
+                ),
               ),
             ),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            maxWidth: 48,
-            maxHeight: 48,
-          ),
-          filled: true,
-          fillColor: pal.surface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(99),
-            borderSide: BorderSide(color: pal.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(99),
-            borderSide: BorderSide(color: pal.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(99),
-            borderSide: const BorderSide(color: BizColors.limeDeep, width: 1.6),
+            prefixIconConstraints: const BoxConstraints(
+              maxWidth: 48,
+              maxHeight: 48,
+            ),
+            filled: true,
+            fillColor: pal.surface,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
           ),
         ),
       ),
@@ -990,7 +984,9 @@ class _InventoryPageState extends State<InventoryPage> {
         decoration: BoxDecoration(
           color: selected ? BizColors.blackGlass : pal.surface,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? BizColors.blackGlass : pal.border),
+          border: Border.all(
+            color: selected ? BizColors.blackGlass : pal.border,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1819,7 +1815,9 @@ class _InventoryPageState extends State<InventoryPage> {
         decoration: BoxDecoration(
           color: isDefault ? BizColors.blackGlass : pal.surface,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: isDefault ? BizColors.blackGlass : pal.border),
+          border: Border.all(
+            color: isDefault ? BizColors.blackGlass : pal.border,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

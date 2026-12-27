@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import '../../core/widgets/animated_search_border.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -247,43 +248,33 @@ class _InvoicesPageState extends State<InvoicesPage> {
                         style: vazir(12.5, pal.textSecondary),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
-                        onChanged: (v) => setState(() => _query = v),
-                        style: vazir(14, pal.textPrimary),
-                        decoration: InputDecoration(
-                          hintText: 'جستجو در فاکتور، مشتری، کالا، پیگیری…',
-                          hintStyle: vazir(13, pal.textMuted),
-                          prefixIcon: SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Center(
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedSearch01,
-                                color: pal.textMuted,
-                                size: 20,
+                      AnimatedSearchBottomBorder(
+                        child: TextField(
+                          onChanged: (v) => setState(() => _query = v),
+                          style: vazir(14, pal.textPrimary),
+                          decoration: InputDecoration(
+                            hintText: 'جستجو در فاکتور، مشتری، کالا، پیگیری…',
+                            hintStyle: vazir(13, pal.textMuted),
+                            prefixIcon: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedSearch01,
+                                  color: pal.textMuted,
+                                  size: 20,
+                                ),
                               ),
                             ),
-                          ),
-                          prefixIconConstraints: const BoxConstraints(
-                            maxWidth: 48,
-                            maxHeight: 48,
-                          ),
-                          filled: true,
-                          fillColor: pal.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(99),
-                            borderSide: BorderSide(color: pal.border),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(99),
-                            borderSide: BorderSide(color: pal.border),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(99),
-                            borderSide: const BorderSide(
-                              color: BizColors.limeDeep,
-                              width: 1.6,
+                            prefixIconConstraints: const BoxConstraints(
+                              maxWidth: 48,
+                              maxHeight: 48,
                             ),
+                            filled: true,
+                            fillColor: pal.surface,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
                           ),
                         ),
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/widgets/animated_search_border.dart';
 
 import '../../../../app/theme/app_palette.dart';
 import '../../../../core/utils/fa_num.dart';
@@ -133,48 +134,38 @@ class _EmployeesPageState extends State<EmployeesPage> {
           const SizedBox(height: 14),
           StaggeredEntrance(
             index: 1,
-            child: TextField(
-              controller: _search,
-              onChanged: (v) => setState(() => _query = v),
-              style: vazir(14, pal.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'جستجو در نام، سمت یا شماره تماس…',
-                hintStyle: vazir(13, pal.textMuted),
-                prefixIcon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedSearch01,
-                  color: pal.textMuted,
-                  size: 20,
-                ),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _search.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: HugeIcon(
-                          icon: HugeIcons.strokeRoundedCancel01,
-                          color: pal.textMuted,
-                          size: 18,
-                        ),
-                      ),
-                filled: true,
-                fillColor: pal.surface,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(99),
-                  borderSide: BorderSide(color: pal.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(99),
-                  borderSide: BorderSide(color: pal.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(99),
-                  borderSide: const BorderSide(
-                    color: BizColors.limeDeep,
-                    width: 1.6,
+            child: AnimatedSearchBottomBorder(
+              child: TextField(
+                controller: _search,
+                onChanged: (v) => setState(() => _query = v),
+                style: vazir(14, pal.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'جستجو در نام، سمت یا شماره تماس…',
+                  hintStyle: vazir(13, pal.textMuted),
+                  prefixIcon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedSearch01,
+                    color: pal.textMuted,
+                    size: 20,
                   ),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            _search.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: HugeIcon(
+                            icon: HugeIcons.strokeRoundedCancel01,
+                            color: pal.textMuted,
+                            size: 18,
+                          ),
+                        ),
+                  filled: true,
+                  fillColor: pal.surface,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
               ),
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/widgets/animated_search_border.dart';
 
 import '../../core/motion/app_motion.dart';
 import '../../core/widgets/app_page.dart';
@@ -335,19 +336,19 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
             ),
           ),
           const SizedBox(height: 16),
-          TextField(
-            onChanged: (v) => setState(() => _query = v.trim()),
-            decoration: InputDecoration(
-              hintText: 'جستجو در راهنما…',
-              prefixIcon: Padding(
-                padding: const EdgeInsets.all(12),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedSearch01,
-                  size: 20,
+          AnimatedSearchBottomBorder(
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v.trim()),
+              decoration: InputDecoration(
+                hintText: 'جستجو در راهنما…',
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedSearch01,
+                    size: 20,
+                  ),
                 ),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
+                border: InputBorder.none,
               ),
             ),
           ),

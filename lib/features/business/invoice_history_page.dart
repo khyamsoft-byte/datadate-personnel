@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import '../../core/widgets/animated_search_border.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -119,26 +120,22 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                TextField(
-                  onChanged: (v) => setState(() => _query = v.trim()),
-                  style: vazir(14, pal.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'جستجو: مشتری، شماره، پرسنل یا قلم فاکتور',
-                    hintStyle: vazir(13, pal.textMuted),
-                    prefixIcon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedSearch01,
-                      color: pal.textMuted,
-                      size: 20,
-                    ),
-                    filled: true,
-                    fillColor: pal.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
+                AnimatedSearchBottomBorder(
+                  child: TextField(
+                    onChanged: (v) => setState(() => _query = v.trim()),
+                    style: vazir(14, pal.textPrimary),
+                    decoration: InputDecoration(
+                      hintText: 'جستجو: مشتری، شماره، پرسنل یا قلم فاکتور',
+                      hintStyle: vazir(13, pal.textMuted),
+                      prefixIcon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedSearch01,
+                        color: pal.textMuted,
+                        size: 20,
+                      ),
+                      filled: true,
+                      fillColor: pal.surface,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
                     ),
                   ),
                 ),
