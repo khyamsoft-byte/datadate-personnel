@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_palette.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/responsive/app_shell.dart';
+import '../../../../core/widgets/glass_search_bar.dart';
+import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/jalali.dart';
@@ -146,7 +147,7 @@ class _DashboardBody extends StatelessWidget {
         const SizedBox(height: 16),
         section(_Hero(dashboard: dashboard)),
         const SizedBox(height: 12),
-        section(const _GlassSearchBar()),
+        section(const _DatadateGlassSearchBar()),
         const SizedBox(height: 12),
         section(_PeriodChips(dashboard: dashboard)),
         const SizedBox(height: 14),
@@ -235,6 +236,8 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        const _ThemeToggleButton(),
+        const SizedBox(width: 10),
         Material(
           color: _lime,
           shape: const CircleBorder(),
@@ -262,82 +265,42 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// نوار جستجوی سراسری گلس لیکوئید زیر کانتینر اول پیشخوان؛
-/// با هیرو انیمیشن به صفحهٔ جستجو می‌رود.
-class _GlassSearchBar extends StatelessWidget {
-  const _GlassSearchBar();
+/// دکمهٔ روز/شب روبه‌روی عنوان دیتادیت (سمت چپ هدر)؛
+/// آفتاب در تم روشن و ماه در تم تاریک، با پاشش رنگ.
+class _ThemeToggleButton extends StatelessWidget {
+  const _ThemeToggleButton();
 
   @override
   Widget build(BuildContext context) {
-    return Hero(
-      tag: 'global-search-bar',
-      child: Material(
-        color: Colors.transparent,
-        child: GestureDetector(
-          key: const ValueKey('dashboard-glass-search'),
-          onTap: () => context.push('/search'),
-          child: RepaintBoundary(
-            child: GlassContainer(
-              useOwnLayer: true,
-              quality: GlassQuality.premium,
-              shape: const LiquidRoundedSuperellipse(borderRadius: 999),
-              color: (context.pal.isDark ? const Color(0xFF1B1B1F) : Colors.white).withValues(alpha: .55),
-              settings: LiquidGlassSettings(
-                glassColor: (context.pal.isDark ? const Color(0xFF1B1B1F) : Colors.white).withValues(alpha: .45),
-                blur: 9,
-                saturation: 1.3,
-                backerColor: (context.pal.isDark ? const Color(0xFF1B1B1F) : Colors.white).withValues(alpha: .55),
+    final settings = context.watch<SettingsProvider>();
+    final dark = context.pal.isDark;
+    return Material(
+      color: dark ? _lime : _black,
+      shape: const CircleBorder(),
+      child: InkWell(
+        key: const ValueKey('dashboard-theme-toggle'),
+        customBorder: const CircleBorder(),
+        onTapDown: (d) => settings.setPalette(
+          dark ? 'light' : 'dark',
+          splashOrigin: d.globalPosition,
+        ),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              transitionBuilder: (child, anim) => RotationTransition(
+                turns: Tween(begin: .6, end: 1.0).animate(anim),
+                child: FadeTransition(opacity: anim, child: child),
               ),
-              child: Container(
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: (context.pal.isDark ? Colors.white : Colors.white).withValues(alpha: context.pal.isDark ? .18 : .65),
-                    width: .9,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _black.withValues(alpha: .08),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: _black,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(
-                        child: HugeIcon(
-                          icon: HugeIcons.strokeRoundedSearch01,
-                          color: _lime,
-                          size: 19,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'جستجو در فاکتور، مشتری، کالا، پیگیری…',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, color: context.pal.textMuted),
-                      ),
-                    ),
-                    const HugeIcon(
-                      icon: HugeIcons.strokeRoundedSparkles,
-                      color: _limeDeep,
-                      size: 18,
-                    ),
-                  ],
-                ),
+              child: HugeIcon(
+                key: ValueKey(dark),
+                icon: dark
+                    ? HugeIcons.strokeRoundedMoon01
+                    : HugeIcons.strokeRoundedSun01,
+                color: dark ? _black : _lime,
+                size: 23,
               ),
             ),
           ),
@@ -345,6 +308,18 @@ class _GlassSearchBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// نوار جستجوی سراسری گلس لیکوئید زیر کانتینر اول پیشخوان؛
+/// با هیرو انیمیشن به صفحهٔ جستجو می‌رود.
+class _DatadateGlassSearchBar extends StatelessWidget {
+  const _DatadateGlassSearchBar();
+
+  @override
+  Widget build(BuildContext context) => DatadateGlassSearchBar(
+        key: const ValueKey('dashboard-glass-search'),
+        onTap: () => context.push('/search'),
+      );
 }
 
 // ------------------------------------------------------------------ هیرو
