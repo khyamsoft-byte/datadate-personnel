@@ -8,6 +8,7 @@ import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/jalali.dart';
+import '../../core/widgets/glass_search_bar.dart';
 import '../../core/widgets/jalali_picker.dart';
 import '../../data/local/app_database.dart';
 import 'business_models.dart';
@@ -207,6 +208,14 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   String _query = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   _ProjectFilter _filter = _ProjectFilter.all;
 
   bool _matches(ProjectFinance f) {
@@ -299,28 +308,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                TextField(
+                DatadateInlineGlassSearch(
+                  controller: _searchController,
+                  hint: 'جستجو: نام پروژه یا مشتری',
                   onChanged: (v) => setState(() => _query = v.trim()),
-                  style: vazir(14, pal.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'جستجو: نام پروژه یا مشتری',
-                    hintStyle: vazir(13, pal.textMuted),
-                    prefixIcon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedSearch01,
-                      color: pal.textMuted,
-                      size: 20,
-                    ),
-                    filled: true,
-                    fillColor: pal.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 10),
                 FittedBox(

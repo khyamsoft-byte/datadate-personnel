@@ -6,6 +6,7 @@ import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/jalali.dart';
+import '../../core/widgets/glass_search_bar.dart';
 import '../../core/widgets/jalali_picker.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
@@ -36,6 +37,13 @@ class _ChecksPageState extends State<ChecksPage> {
   CheckStatus? _status;
   bool _onlyUpcoming = false;
   String _query = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _createCheck({BizCheck? existing}) async {
     final provider = context.read<BusinessSuiteProvider>();
@@ -324,28 +332,10 @@ class _ChecksPageState extends State<ChecksPage> {
                 const SizedBox(height: 14),
                 _reminderBanner(provider),
                 const SizedBox(height: 14),
-                TextField(
+                DatadateInlineGlassSearch(
+                  controller: _searchController,
+                  hint: 'جستجو: مشتری، بانک یا شماره چک',
                   onChanged: (v) => setState(() => _query = v.trim()),
-                  style: vazir(14, pal.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'جستجو: مشتری، بانک یا شماره چک',
-                    hintStyle: vazir(13, pal.textMuted),
-                    prefixIcon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedSearch01,
-                      color: pal.textMuted,
-                      size: 20,
-                    ),
-                    filled: true,
-                    fillColor: pal.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 10),
                 SingleChildScrollView(

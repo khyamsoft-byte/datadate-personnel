@@ -82,7 +82,8 @@ class DatadateGlassSearchBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: child ??
+                    child:
+                        child ??
                         Text(
                           'جستجو در فاکتور، مشتری، کالا، پیگیری…',
                           maxLines: 1,
@@ -107,5 +108,58 @@ class DatadateGlassSearchBar extends StatelessWidget {
       ),
     );
     return heroTag == null ? bar : Hero(tag: heroTag!, child: bar);
+  }
+}
+
+/// جستجوی درون‌صفحه‌ای با همان نوار گلس مشترک؛ نتیجه‌ها همان‌جا
+/// در همان بخش فیلتر می‌شوند و به صفحهٔ جستجوی سراسری نمی‌رود.
+class DatadateInlineGlassSearch extends StatelessWidget {
+  const DatadateInlineGlassSearch({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return DatadateGlassSearchBar(
+      heroTag: null,
+      trailing: controller.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'پاک کردن',
+              onPressed: () {
+                controller.clear();
+                onChanged('');
+              },
+              icon: HugeIcon(
+                icon: HugeIcons.strokeRoundedCancel01,
+                color: pal.textSecondary,
+                size: 19,
+              ),
+            ),
+      child: TextField(
+        controller: controller,
+        textInputAction: TextInputAction.search,
+        onChanged: onChanged,
+        style: TextStyle(fontSize: 13.5, color: pal.textPrimary),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(fontSize: 13.5, color: pal.textMuted),
+          hintMaxLines: 1,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: false,
+          isDense: true,
+        ),
+      ),
+    );
   }
 }
