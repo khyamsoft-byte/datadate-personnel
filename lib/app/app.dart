@@ -7,6 +7,7 @@ import '../data/local/app_database.dart';
 import 'router/app_router.dart';
 import 'splash_screen.dart';
 import 'theme/app_theme.dart';
+import 'theme/theme_splash.dart';
 import '../features/onboarding/help_center_page.dart';
 import '../features/cloud/update_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -26,15 +27,15 @@ class _DataDateAppState extends State<DataDateApp> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.watch<SettingsProvider>().palette;
+    final settings = context.watch<SettingsProvider>();
+    final palette = settings.palette;
     return MaterialApp.router(
       title: 'دیتادیت — مدیریت پرسنل و کسب‌وکار',
       debugShowCheckedModeBanner: false,
       routerConfig: _router,
-      theme: AppTheme.build(
-        palette,
-        formAccentColor: context.watch<SettingsProvider>().formAccentColor,
-      ),
+      theme: AppTheme.build(palette, formAccentColor: settings.formAccentColor),
+      themeAnimationDuration: const Duration(milliseconds: 650),
+      themeAnimationCurve: Curves.easeInOutCubic,
       locale: const Locale('fa', 'IR'),
       supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
       localizationsDelegates: const [
@@ -68,6 +69,13 @@ class _DataDateAppState extends State<DataDateApp> {
                 return Stack(
                   children: [
                     child ?? const SizedBox.shrink(),
+                    Positioned.fill(
+                      child: ThemeSplash(
+                        changeCount: settings.themeChangeCount,
+                        origin: settings.themeSplashOrigin,
+                        color: palette.background,
+                      ),
+                    ),
                     if (!_splashDone)
                       Positioned.fill(
                         child: DataDateSplash(

@@ -355,7 +355,7 @@ class _DataDateLogo extends StatelessWidget {
                   fontFamily: 'Lalezar',
                   fontSize: 17,
                   height: 1.05,
-                  color: pal.textPrimary,
+                  color: pal.brandTitle,
                 ),
               ),
               Text(

@@ -72,7 +72,7 @@ class _PageSkeletonState extends State<PageSkeleton> with SingleTickerProviderSt
   Widget _block(double height, {double? width, double radius = 12}) => Container(
     height: height,
     width: width,
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius)),
+    decoration: BoxDecoration(color: context.pal.surface, borderRadius: BorderRadius.circular(radius)),
   );
 
   Widget _line(double width, {double height = 10}) => _block(height, width: width, radius: 8);

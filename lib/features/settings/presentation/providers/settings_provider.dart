@@ -19,7 +19,9 @@ class SettingsProvider extends DbBoundProvider {
 
   BusinessSettings? _settings;
   bool _loading = true;
-  String _paletteId = 'pastel_pink';
+  String _paletteId = 'light';
+  Offset? themeSplashOrigin;
+  int themeChangeCount = 0;
   String _formThemeId = 'pastel_pink';
   bool _saving = false;
 
@@ -47,7 +49,7 @@ class SettingsProvider extends DbBoundProvider {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      _paletteId = AppPalette.byId(prefs.getString('datetime_palette') ?? 'pastel_pink').id;
+      _paletteId = AppPalette.byId(prefs.getString('datetime_palette') ?? 'light').id;
       _formThemeId = AppFormTheme.byId(prefs.getString('datetime_form_theme') ?? 'pastel_pink').id;
       _settings = await _repository.fetchSettings();
     } catch (error, stackTrace) {
@@ -66,7 +68,10 @@ class SettingsProvider extends DbBoundProvider {
     notifyListeners();
   }
 
-  Future<void> setPalette(String id) async {
+  Future<void> setPalette(String id, {Offset? splashOrigin}) async {
+    if (AppPalette.byId(id).id == _paletteId) return;
+    themeSplashOrigin = splashOrigin;
+    themeChangeCount++;
     _paletteId = AppPalette.byId(id).id;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();

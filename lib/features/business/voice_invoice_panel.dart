@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../app/theme/app_palette.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
@@ -399,9 +400,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F4F1),
+        color: context.pal.surface,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFE3E7D8)),
+        border: Border.all(color: context.pal.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x1A141416),
@@ -477,7 +478,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                   : 'متن فاکتور را بنویسید',
               hintText: 'برای آقای رضایی دو تا شامپو ۱۸۰ تومن',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.pal.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
@@ -515,7 +516,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFE3E7D8)),
+        border: Border.all(color: context.pal.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x26141416),
@@ -756,7 +757,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
           labelText: label,
           labelStyle: vazir(11.5, const Color(0xFF76767E)),
           filled: true,
-          fillColor: const Color(0xFFF4F4F1),
+          fillColor: context.pal.surfaceAlt,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide.none,

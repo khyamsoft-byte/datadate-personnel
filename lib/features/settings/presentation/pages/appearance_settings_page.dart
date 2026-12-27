@@ -20,9 +20,10 @@ class AppearanceSettingsPage extends StatelessWidget {
     final pal = context.pal;
     return PageScaffold(
       title: 'ظاهر برنامه',
-      subtitle: 'انتخاب تم و شخصی‌سازی فرم‌ها',
+      subtitle: 'فقط دو تم: روشن و تاریک',
       icon: HugeIcons.strokeRoundedPaintBoard,
-      showBackButton: true,
+      showBackButton: false,
+      showGlobalSearch: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -30,7 +31,7 @@ class AppearanceSettingsPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SectionHeader(title: '۱. تم کلی اپلیکیشن'),
+                const SectionHeader(title: 'تم برنامه'),
                 const SizedBox(height: 5),
                 Text(
                   'این انتخاب رنگ پس‌زمینه، کارت‌ها، متن‌ها و اجزای اصلی تمام صفحات را تغییر می‌دهد.',
@@ -46,8 +47,9 @@ class AppearanceSettingsPage extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(AppRadius.lg),
+                      onTapDown: (d) => settings.setPalette(palette.id,
+                          splashOrigin: d.globalPosition),
                       onTap: () async {
-                        await settings.setPalette(palette.id);
                         if (context.mounted)
                           AppToast.show(
                             context,
@@ -85,9 +87,9 @@ class AppearanceSettingsPage extends StatelessWidget {
                                 icon: settings.paletteId == palette.id
                                     ? HugeIcons.strokeRoundedCheckmarkCircle01
                                     : (palette.isDark
-                                          ? HugeIcons.strokeRoundedHome01
-                                          : HugeIcons.strokeRoundedPaintBoard),
-                                color: Colors.white,
+                                          ? HugeIcons.strokeRoundedMoon01
+                                          : HugeIcons.strokeRoundedSun01),
+                                color: const Color(0xFF141416),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -145,150 +147,6 @@ class AppearanceSettingsPage extends StatelessWidget {
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SectionHeader(
-                  title: '۲. تم مستقل فرم‌ها',
-                  subtitle: 'این انتخاب جدا از تم کلی برنامه ذخیره می‌شود',
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'رنگ فیلدها، کادر انتخاب، چک‌باکس‌ها و دکمه‌های فرم را از این قسمت تغییر بده.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: pal.textMuted,
-                    height: 1.8,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                for (final formTheme in AppFormTheme.all)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      onTap: () async {
-                        await settings.setFormTheme(formTheme.id);
-                        if (context.mounted)
-                          AppToast.show(
-                            context,
-                            'تم فرم «${formTheme.label}» فعال شد',
-                          );
-                      },
-                      child: AnimatedContainer(
-                        duration: AppDurations.normal,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: formTheme.soft,
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                          border: Border.all(
-                            color: settings.formThemeId == formTheme.id
-                                ? formTheme.accent
-                                : pal.border,
-                            width: settings.formThemeId == formTheme.id ? 2 : 1,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: formTheme.accent,
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                              child: HugeIcon(
-                                icon: settings.formThemeId == formTheme.id
-                                    ? HugeIcons.strokeRoundedCheckmarkCircle01
-                                    : HugeIcons.strokeRoundedEdit02,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 11),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    formTheme.label,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF332A30),
-                                    ),
-                                  ),
-                                  Text(
-                                    formTheme.description,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      color: Color(0xFF74636B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (settings.formThemeId == formTheme.id)
-                              StatusBadge(
-                                label: 'فعال',
-                                color: formTheme.accent,
-                                dense: true,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                TextField(
-                  decoration: InputDecoration(
-                    labelText: 'پیش‌نمایش فیلد فرم',
-                    hintText: 'متن نمونه را وارد کنید',
-                    fillColor: settings.formTheme.soft,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: settings.formAccentColor.withValues(alpha: .55),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: settings.formAccentColor,
-                        width: 1.8,
-                      ),
-                    ),
-                    floatingLabelStyle: TextStyle(
-                      color: settings.formAccentColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'این دکمهٔ پیش‌نمایش فرم است؛ رنگ و سبک آن از تنظیمات بالا می‌آید.',
-                        ),
-                      ),
-                    ),
-                    icon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                      size: 17,
-                    ),
-                    label: const Text('دکمه نمونه فرم'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: settings.formAccentColor,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),

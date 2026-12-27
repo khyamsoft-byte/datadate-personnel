@@ -517,7 +517,7 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
                 child: QrImageView(
                   data: 'datadate-attendance:${employee.id}:$code',
                   size: 112,
-                  backgroundColor: Colors.white,
+                  backgroundColor: context.pal.surface,
                 ),
               ),
             ],

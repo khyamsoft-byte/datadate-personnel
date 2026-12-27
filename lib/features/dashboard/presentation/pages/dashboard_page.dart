@@ -18,9 +18,6 @@ import '../providers/dashboard_provider.dart';
 const _black = Color(0xFF141416);
 const _lime = Color(0xFFBFE35C);
 const _limeDeep = Color(0xFF5C7A1E);
-const _ink = Color(0xFF1C1C1E);
-const _muted = Color(0xFF76767E);
-const _border = Color(0xFFE7E7DF);
 
 /// پیشخوان دیتادیت — مطابق کانسپت تأییدشده، با دادهٔ واقعی.
 class DashboardPage extends StatelessWidget {
@@ -78,25 +75,25 @@ class _LoadingOrError extends StatelessWidget {
             if (!error) ...[
               const CircularProgressIndicator(color: _limeDeep),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'در حال بارگذاری پیشخوان…',
-                style: TextStyle(fontSize: 14, color: _muted),
+                style: TextStyle(fontSize: 14, color: context.pal.textMuted),
               ),
             ] else ...[
-              const Text(
+              Text(
                 'بارگذاری داده‌های پیشخوان ناموفق بود.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: _ink,
+                  color: context.pal.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'اتصال یا حافظهٔ دستگاه را بررسی کنید و دوباره تلاش کنید.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: _muted),
+                style: TextStyle(fontSize: 12.5, color: context.pal.textMuted),
               ),
             ],
             const SizedBox(height: 18),
@@ -218,7 +215,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 12),
         ],
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -228,12 +225,12 @@ class _Header extends StatelessWidget {
                   fontFamily: 'Lalezar',
                   fontSize: 27,
                   height: 1.1,
-                  color: _ink,
+                  color: context.pal.brandTitle,
                 ),
               ),
               Text(
                 'مدیریت پرسنل و کسب‌وکار',
-                style: TextStyle(fontSize: 11.5, color: _muted),
+                style: TextStyle(fontSize: 11.5, color: context.pal.textMuted),
               ),
             ],
           ),
@@ -284,12 +281,12 @@ class _GlassSearchBar extends StatelessWidget {
               useOwnLayer: true,
               quality: GlassQuality.premium,
               shape: const LiquidRoundedSuperellipse(borderRadius: 999),
-              color: Colors.white.withValues(alpha: .55),
+              color: (context.pal.isDark ? const Color(0xFF1B1B1F) : Colors.white).withValues(alpha: .55),
               settings: LiquidGlassSettings(
-                glassColor: Colors.white.withValues(alpha: .45),
+                glassColor: (context.pal.isDark ? const Color(0xFF1B1B1F) : Colors.white).withValues(alpha: .45),
                 blur: 9,
                 saturation: 1.3,
-                backerColor: Colors.white.withValues(alpha: .55),
+                backerColor: (context.pal.isDark ? const Color(0xFF1B1B1F) : Colors.white).withValues(alpha: .55),
               ),
               child: Container(
                 height: 56,
@@ -297,7 +294,7 @@ class _GlassSearchBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: .65),
+                    color: (context.pal.isDark ? Colors.white : Colors.white).withValues(alpha: context.pal.isDark ? .18 : .65),
                     width: .9,
                   ),
                   boxShadow: [
@@ -326,12 +323,12 @@ class _GlassSearchBar extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'جستجو در فاکتور، مشتری، کالا، پیگیری…',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, color: _muted),
+                        style: TextStyle(fontSize: 13.5, color: context.pal.textMuted),
                       ),
                     ),
                     const HugeIcon(
@@ -487,7 +484,7 @@ class _HeroStat extends StatelessWidget {
 
 // ------------------------------------------------------------ فیلتر دوره
 class _PeriodChips extends StatelessWidget {
-  const _PeriodChips({required this.dashboard});
+  _PeriodChips({required this.dashboard});
   final DashboardProvider dashboard;
 
   @override
@@ -496,7 +493,7 @@ class _PeriodChips extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: pal.surface,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: pal.border),
         boxShadow: [
@@ -545,7 +542,7 @@ class _PeriodChip extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-        color: selected ? _lime : _muted,
+        color: selected ? _lime : context.pal.textMuted,
       ),
     );
     return Semantics(
@@ -583,7 +580,7 @@ class _PeriodChip extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.pal.surface,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Center(child: text),
@@ -626,10 +623,10 @@ class _QuickActions extends StatelessWidget {
                       items[i].$1,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: _ink,
+                        color: context.pal.textPrimary,
                       ),
                     ),
                   ],
@@ -655,7 +652,7 @@ class _KpiCard extends StatelessWidget {
         'تعداد فاکتور',
         dashboard.periodInvoiceCount.toDouble(),
         (v) => FaNum.ofInt(v.round()),
-        _ink,
+        context.pal.textPrimary,
       ),
       ('فروش', dashboard.periodSales.toDouble(), _moneyShort, _limeDeep),
       (
@@ -668,7 +665,7 @@ class _KpiCard extends StatelessWidget {
         'مانده',
         dashboard.periodRemaining.toDouble(),
         _moneyShort,
-        dashboard.periodRemaining > 0 ? const Color(0xFFC25E2E) : _ink,
+        dashboard.periodRemaining > 0 ? const Color(0xFFC25E2E) : context.pal.textPrimary,
       ),
     ];
     return _WhiteCard(
@@ -678,17 +675,17 @@ class _KpiCard extends StatelessWidget {
         children: [
           Text(
             'شاخص‌های ${dashboard.period.label}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: _ink,
+              color: context.pal.textPrimary,
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           Row(
             children: [
               for (var i = 0; i < cells.length; i++) ...[
-                if (i > 0) Container(width: 1, height: 38, color: _border),
+                if (i > 0) Container(width: 1, height: 38, color: context.pal.border),
                 Expanded(
                   child: Column(
                     children: [
@@ -704,13 +701,13 @@ class _KpiCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      SizedBox(height: 3),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           cells[i].$1,
                           maxLines: 1,
-                          style: const TextStyle(fontSize: 10, color: _muted),
+                          style: TextStyle(fontSize: 10, color: context.pal.textMuted),
                         ),
                       ),
                     ],
@@ -877,9 +874,9 @@ class _WeekChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'فروش هفته',
-            style: TextStyle(fontSize: 11.5, color: _muted),
+            style: TextStyle(fontSize: 11.5, color: context.pal.textMuted),
           ),
           const SizedBox(height: 3),
           FittedBox(
@@ -888,10 +885,10 @@ class _WeekChart extends StatelessWidget {
             child: CounterUp(
               value: dashboard.weekSalesTotal.toDouble(),
               format: (v) => Fmt.compactMoney(v),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: _ink,
+                color: context.pal.textPrimary,
               ),
             ),
           ),
@@ -924,7 +921,7 @@ class _WeekChart extends StatelessWidget {
                             fontWeight: days[i].isToday
                                 ? FontWeight.w800
                                 : FontWeight.w500,
-                            color: days[i].isToday ? _limeDeep : _muted,
+                            color: days[i].isToday ? (context.pal.isDark ? _lime : _limeDeep) : context.pal.textMuted,
                           ),
                         ),
                       ],
@@ -934,15 +931,15 @@ class _WeekChart extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: _border),
-          const SizedBox(height: 10),
+          SizedBox(height: 14),
+          Divider(height: 1, color: context.pal.border),
+          SizedBox(height: 10),
           Text(
             'وضعیت پرداخت ${dashboard.period.label}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: _ink,
+              color: context.pal.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -1036,7 +1033,7 @@ class _StatusBar extends StatelessWidget {
               child: Text(
                 label,
                 maxLines: 1,
-                style: const TextStyle(fontSize: 10.5, color: _muted),
+                style: TextStyle(fontSize: 10.5, color: context.pal.textMuted),
               ),
             ),
           ),
@@ -1046,18 +1043,18 @@ class _StatusBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: fraction.clamp(0, 1),
                 minHeight: 7,
-                backgroundColor: const Color(0xFFF0F0EC),
+                backgroundColor: context.pal.surfaceAlt,
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Text(
             FaNum.ofInt(count),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              color: _ink,
+              color: context.pal.textPrimary,
             ),
           ),
         ],
@@ -1201,8 +1198,8 @@ class _OverdueCard extends StatelessWidget {
     return PressScale(
       onTap: () => context.push('/invoices'),
       child: _WhiteCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        borderColor: hasOverdue ? const Color(0xFFF3D2CB) : _border,
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        borderColor: hasOverdue ? context.pal.dangerSoft : context.pal.border,
         child: Row(
           children: [
             Container(
@@ -1229,27 +1226,27 @@ class _OverdueCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'فاکتورهای سررسیدگذشته',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: _ink,
+                      color: context.pal.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  SizedBox(height: 3),
                   Text(
                     hasOverdue
                         ? '${FaNum.ofInt(overdue.length)} فاکتور · مانده ${Fmt.compactMoney(dashboard.overdueRemaining)}'
                         : 'فاکتور سررسیدگذشته‌ای ندارید.',
-                    style: const TextStyle(fontSize: 11.5, color: _muted),
+                    style: TextStyle(fontSize: 11.5, color: context.pal.textMuted),
                   ),
                 ],
               ),
             ),
-            const HugeIcon(
+            HugeIcon(
               icon: HugeIcons.strokeRoundedArrowLeft01,
-              color: _muted,
+              color: context.pal.textMuted,
               size: 18,
             ),
           ],
@@ -1290,7 +1287,7 @@ class _OpenInvoices extends StatelessWidget {
               : Column(
                   children: [
                     for (var i = 0; i < invoices.length && i < 5; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: _border),
+                      if (i > 0) Divider(height: 1, color: context.pal.border),
                       _InvoiceRow(invoice: invoices[i]),
                     ],
                   ],
@@ -1327,18 +1324,18 @@ class _InvoiceRow extends StatelessWidget {
                         : invoice.customerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      color: _ink,
+                      color: context.pal.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  SizedBox(height: 3),
                   Text(
                     'فاکتور ${FaNum.convert(invoice.number)} · مانده ${Fmt.compactMoney(invoice.remaining)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: _muted),
+                    style: TextStyle(fontSize: 11, color: context.pal.textMuted),
                   ),
                 ],
               ),
@@ -1411,19 +1408,19 @@ class _FollowUps extends StatelessWidget {
                           color: _limeDeep,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       for (final item in upcoming.take(3))
                         _FollowUpRow(item: item),
                     ],
                     if (latest.isNotEmpty) ...[
                       if (upcoming.isNotEmpty)
-                        const Divider(height: 18, color: _border),
-                      const Text(
+                        Divider(height: 18, color: context.pal.border),
+                      Text(
                         'آخرین پیگیری‌ها',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
-                          color: _muted,
+                          color: context.pal.textMuted,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1451,12 +1448,12 @@ class _FollowUpRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       onTap: () => context.push('/follow-ups'),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
             CircleAvatar(
               radius: 19,
-              backgroundColor: const Color(0xFFEFF6DC),
+              backgroundColor: context.pal.purpleSoft,
               child: Text(
                 initial,
                 style: const TextStyle(
@@ -1475,17 +1472,17 @@ class _FollowUpRow extends StatelessWidget {
                     item.customerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: _ink,
+                      color: context.pal.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     '${jalali.relativeLabel()} ${jalali.short} · ${Fmt.clock(item.scheduledAt)}',
                     maxLines: 1,
-                    style: const TextStyle(fontSize: 10.5, color: _muted),
+                    style: TextStyle(fontSize: 10.5, color: context.pal.textMuted),
                   ),
                 ],
               ),
@@ -1549,7 +1546,7 @@ class _WhiteCard extends StatelessWidget {
       radius: 24,
       padding: padding ?? const EdgeInsets.all(16),
       tint: borderColor == null
-          ? Colors.white.withValues(alpha: 0.66)
+          ? (context.pal.isDark ? context.pal.surface.withValues(alpha: 0.88) : Colors.white.withValues(alpha: 0.66))
           : borderColor!.withValues(alpha: 0.35),
       child: child,
     );
@@ -1576,10 +1573,10 @@ class _SectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: _ink,
+                color: context.pal.textPrimary,
               ),
             ),
           ),
@@ -1624,17 +1621,17 @@ class _EmptyRow extends StatelessWidget {
         Container(
           width: 42,
           height: 42,
-          decoration: const BoxDecoration(
-            color: Color(0xFFF0F0EC),
+          decoration: BoxDecoration(
+            color: context.pal.surfaceAlt,
             shape: BoxShape.circle,
           ),
-          child: HugeIcon(icon: icon, color: _muted, size: 20),
+          child: HugeIcon(icon: icon, color: context.pal.textMuted, size: 20),
         ),
-        const SizedBox(width: 11),
+        SizedBox(width: 11),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 12.5, color: _muted),
+            style: TextStyle(fontSize: 12.5, color: context.pal.textMuted),
           ),
         ),
         TextButton(

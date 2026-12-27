@@ -377,7 +377,7 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
                     children: [
                       CircleAvatar(
                         radius: 22,
-                        backgroundColor: const Color(0xFFEFF6DC),
+                        backgroundColor: context.pal.purpleSoft,
                         child: Text(
                           item.customerName.trim().isEmpty
                               ? '؟'
