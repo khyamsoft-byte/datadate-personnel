@@ -123,6 +123,12 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    precacheImage(const AssetImage('assets/image/voice-spheres.jpg'), context);
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     _levelFallbackTimer?.cancel();
@@ -292,29 +298,29 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     final provider = context.watch<BusinessSuiteProvider>();
     final aiOn = provider.aiSettings.enabled;
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF1B2013), Color(0xFF0E0E10)],
-        ),
-      ),
+      color: Colors.white,
       child: Stack(
         children: [
-          Positioned(
-            top: -70,
-            left: -50,
-            child: _sphere(260, BizColors.lime.withValues(alpha: .22)),
-          ),
-          Positioned(
-            top: 150,
-            right: -36,
-            child: _sphere(120, const Color(0xFF2E2E35)),
-          ),
-          Positioned(
-            top: 230,
-            left: 26,
-            child: _sphere(84, const Color(0xFF8FB83A)),
+          // عکس کره‌های مشکی و لیمویی کاربر، پس‌زمینهٔ کل کانتینر ویس؛
+          // بخش سفید بالا با صفحه یکی می‌شود و کره‌های پایین پشت قرص
+          // شیشه‌ای و میکروفون دیده می‌شوند.
+          Positioned.fill(
+            child: Image.asset(
+              'assets/image/voice-spheres.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomCenter,
+              filterQuality: FilterQuality.high,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.white, Color(0xFF1B2013)],
+                  ),
+                ),
+              ),
+            ),
           ),
           Column(
             children: [
@@ -327,7 +333,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                       key: const ValueKey('voice-caption'),
                       style: vazir(
                         16,
-                        Colors.white.withValues(alpha: .92),
+                        const Color(0xFF141416),
                         weight: FontWeight.w800,
                       ),
                       textAlign: TextAlign.center,
@@ -339,7 +345,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                                 ? 'هوش مصنوعی روشن است؛ پیش‌نمایش را بررسی و تأیید کنید.'
                                 : 'کلید API ثبت نشده؛ تجزیه محلی انجام می‌شود.')
                           : 'هوش مصنوعی خاموش است؛ تجزیه محلی انجام می‌شود و هیچ درخواستی ارسال نمی‌شود.',
-                      style: vazir(11.5, Colors.white.withValues(alpha: .65)),
+                      style: vazir(11.5, const Color(0xFF4B5563)),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -376,6 +382,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
               _voiceBox(),
             ],
           ),
@@ -384,26 +391,20 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     );
   }
 
-  Widget _sphere(double size, Color color) => IgnorePointer(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          center: const Alignment(-.45, -.5),
-          colors: [color, color.withValues(alpha: 0)],
-        ),
-      ),
-    ),
-  );
-
   Widget _transcriptSheet(BusinessSuiteProvider provider) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
       decoration: BoxDecoration(
         color: const Color(0xFFF4F4F1),
         borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFE3E7D8)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A141416),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -500,6 +501,14 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFE3E7D8)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x26141416),
+            blurRadius: 28,
+            offset: Offset(0, 12),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -898,9 +907,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                                             Colors.white.withValues(
                                               alpha: .28 + level * .30,
                                             ),
-                                            const Color(
-                                              0xFFF04BC8,
-                                            ).withValues(alpha: .18 + level * .22),
+                                            const Color(0xFFF04BC8).withValues(
+                                              alpha: .18 + level * .22,
+                                            ),
                                             Colors.transparent,
                                           ],
                                           stops: const [0, .38, .85],
@@ -969,20 +978,21 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                               _timerText,
                               key: const ValueKey('voice-timer'),
                               textAlign: TextAlign.center,
-                              style: vazir(
-                                30,
-                                Colors.white,
-                                weight: FontWeight.w700,
-                              ).copyWith(
-                                height: 1,
-                                shadows: const [
-                                  Shadow(
-                                    color: Color(0x66000000),
-                                    blurRadius: 10,
-                                    offset: Offset(0, 1),
+                              style:
+                                  vazir(
+                                    30,
+                                    Colors.white,
+                                    weight: FontWeight.w700,
+                                  ).copyWith(
+                                    height: 1,
+                                    shadows: const [
+                                      Shadow(
+                                        color: Color(0x66000000),
+                                        blurRadius: 10,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
                             ),
                           ),
                           // میکروفون سمت راست (شروع RTL)، وسط عمودی
@@ -1050,16 +1060,23 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              _recording
-                  ? (estimated
-                        ? 'در حال شنیدن… (سطح صدا تخمینی است)'
-                        : 'در حال شنیدن… برای توقف، دکمهٔ توقف را بزنید.')
-                  : (_recognizer.supported
-                        ? 'برای شروع ضبط، میکروفون را بزنید.'
-                        : 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بالا بنویسید.'),
-              style: vazir(11, Colors.white.withValues(alpha: .6)),
-              textAlign: TextAlign.center,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .55),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                _recording
+                    ? (estimated
+                          ? 'در حال شنیدن… (سطح صدا تخمینی است)'
+                          : 'در حال شنیدن… برای توقف، دکمهٔ توقف را بزنید.')
+                    : (_recognizer.supported
+                          ? 'برای شروع ضبط، میکروفون را بزنید.'
+                          : 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بالا بنویسید.'),
+                style: vazir(11, Colors.white.withValues(alpha: .92)),
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ),

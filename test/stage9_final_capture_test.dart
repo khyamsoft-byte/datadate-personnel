@@ -40,10 +40,16 @@ Future<void> _fonts(WidgetTester tester) async {
     await rootBundle.load('assets/icons3d/reports.png');
     await rootBundle.load('assets/icons3d/dashboard.png');
     await rootBundle.load('assets/icons3d/ai.png');
+    final spheres = await rootBundle.load('assets/image/voice-spheres.jpg');
+    final codec = await ui.instantiateImageCodec(spheres.buffer.asUint8List());
+    await codec.getNextFrame();
   });
 }
 
 Future<void> _capture(WidgetTester tester, GlobalKey key, String path) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 350)),
+  );
   await tester.pump(const Duration(milliseconds: 700));
   final boundary =
       key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
