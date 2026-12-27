@@ -34,7 +34,7 @@ class _DataDateAppState extends State<DataDateApp> {
       debugShowCheckedModeBanner: false,
       routerConfig: _router,
       theme: AppTheme.build(palette, formAccentColor: settings.formAccentColor),
-      themeAnimationDuration: const Duration(milliseconds: 650),
+      themeAnimationDuration: const Duration(milliseconds: 950),
       themeAnimationCurve: Curves.easeInOutCubic,
       locale: const Locale('fa', 'IR'),
       supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
