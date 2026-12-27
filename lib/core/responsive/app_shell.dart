@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -8,7 +12,7 @@ import '../../app/theme/app_palette.dart';
 import '../../app/theme/app_tokens.dart';
 import '../../core/motion/app_motion.dart';
 import '../../core/utils/fa_num.dart';
-import '../../data/mock/app_database.dart';
+import '../../data/local/app_database.dart';
 import '../../features/business/business_provider.dart';
 import '../../features/cloud/update_service.dart';
 import 'nav_destinations.dart';
@@ -70,7 +74,7 @@ void _showAccountPicker(BuildContext context, AppDatabase database) {
                 database.accessRoleById(account.roleId)?.name ?? 'نقش نامشخص',
               ),
               onTap: () {
-                database.switchMockAccount(account.id);
+                database.switchLocalAccount(account.id);
                 Navigator.pop(sheetContext);
               },
             ),
@@ -385,7 +389,6 @@ class _AppShellState extends State<AppShell> {
                               onSelect: _navigate,
                               onAdd: () =>
                                   runContextAdd(context, widget.location),
-                              onMore: () => setState(() => _drawerOpen = true),
                             ),
                     ),
                     if (_drawerOpen)
@@ -769,29 +772,84 @@ class _DrawerItem extends StatelessWidget {
   }
 }
 
-/// ناوبری پایین شناور مشکی مطابق کانسپت:
-/// پیشخوان، پرسنل، «+» میانی لیمویی، فاکتورها، بیشتر.
-class MobileBottomNav extends StatelessWidget {
+/// ناوبری پایین شناور مشکی: پیشخوان، فاکتورها، «+» میانی لیمویی،
+/// پرسنل، حضور و غیاب. آیتم انتخاب‌شده با حباب شیشه‌ای مایع شفاف
+/// مشخص می‌شود که با فیزیک فنری (overshoot و کشش/فشردگی ژله‌ای در
+/// جهت حرکت) بین تب‌ها جابه‌جا می‌شود.
+class MobileBottomNav extends StatefulWidget {
   const MobileBottomNav({
     super.key,
     required this.location,
     required this.onSelect,
     required this.onAdd,
-    required this.onMore,
   });
 
   final String location;
   final ValueChanged<String> onSelect;
   final VoidCallback onAdd;
-  final VoidCallback onMore;
 
-  bool _selected(NavDestination destination) =>
-      location == destination.route ||
-      location.startsWith('${destination.route}/');
+  @override
+  State<MobileBottomNav> createState() => _MobileBottomNavState();
+}
+
+class _MobileBottomNavState extends State<MobileBottomNav>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _bubble = AnimationController.unbounded(
+    vsync: this,
+  );
+
+  /// ستون هر تب در شبکهٔ پنج‌ستونی (ستون وسط جای دکمهٔ «+» است).
+  static const _columns = [0, 1, 3, 4];
+
+  int get _selectedIndex {
+    for (var i = 0; i < mobileDestinations.length; i++) {
+      final route = mobileDestinations[i].route;
+      if (widget.location == route || widget.location.startsWith('$route/')) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final index = _selectedIndex;
+    _bubble.value = index < 0 ? 0 : _columns[index].toDouble();
+  }
+
+  @override
+  void didUpdateWidget(MobileBottomNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location == widget.location) return;
+    final index = _selectedIndex;
+    if (index < 0) return;
+    final target = _columns[index].toDouble();
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _bubble.value = target;
+      return;
+    }
+    // فنر کم‌میرا: overshoot و برگشت ژله‌ای مثل آیفون.
+    final simulation = SpringSimulation(
+      const SpringDescription(mass: 1, stiffness: 210, damping: 15),
+      _bubble.value,
+      target,
+      _bubble.velocity,
+    );
+    _bubble.animateWith(simulation);
+  }
+
+  @override
+  void dispose() {
+    _bubble.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final moreSelected = !mobileDestinations.any(_selected);
+    final selected = _selectedIndex;
     return SafeArea(
       top: false,
       child: SizedBox(
@@ -817,36 +875,75 @@ class MobileBottomNav extends StatelessWidget {
                   shape: const LiquidRoundedSuperellipse(borderRadius: 26),
                   child: SizedBox(
                     height: 68,
-                    child: Row(
-                      children: [
-                        _NavSlot(
-                          destination: mobileDestinations[0],
-                          selected: _selected(mobileDestinations[0]),
-                          onTap: () => onSelect(mobileDestinations[0].route),
-                        ),
-                        _NavSlot(
-                          destination: mobileDestinations[1],
-                          selected: _selected(mobileDestinations[1]),
-                          onTap: () => onSelect(mobileDestinations[1].route),
-                        ),
-                        const Expanded(child: SizedBox.shrink()),
-                        _NavSlot(
-                          destination: mobileDestinations[2],
-                          selected: _selected(mobileDestinations[2]),
-                          onTap: () => onSelect(mobileDestinations[2].route),
-                        ),
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: onMore,
-                            child: _NavSlotContent(
-                              icon: HugeIcons.strokeRoundedLayer,
-                              label: 'بیشتر',
-                              selected: moreSelected,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final slotWidth = constraints.maxWidth / 5;
+                        return Stack(
+                          children: [
+                            // حباب شیشه‌ای مایع انتخاب
+                            if (selected >= 0)
+                              AnimatedBuilder(
+                                animation: _bubble,
+                                builder: (context, _) {
+                                  final column = _bubble.value;
+                                  final velocity = _bubble.velocity;
+                                  // کشش در جهت حرکت و فشردگی عمودی
+                                  final double stretch =
+                                      1 + math.min(velocity.abs() * .09, .38);
+                                  final squash = 1 / math.sqrt(stretch);
+                                  // RTL: ستون صفر سمت راست است.
+                                  final right =
+                                      column * slotWidth + slotWidth * .03;
+                                  return Positioned(
+                                    right: right,
+                                    top: 8,
+                                    width: slotWidth * .94,
+                                    height: 52,
+                                    child: Transform(
+                                      alignment: Alignment.center,
+                                      transform: Matrix4.identity()
+                                        ..scaleByDouble(stretch, squash, 1, 1),
+                                      child: const _LiquidBubble(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            Row(
+                              children: [
+                                _NavSlot(
+                                  destination: mobileDestinations[0],
+                                  selected: selected == 0,
+                                  onTap: () => widget.onSelect(
+                                    mobileDestinations[0].route,
+                                  ),
+                                ),
+                                _NavSlot(
+                                  destination: mobileDestinations[1],
+                                  selected: selected == 1,
+                                  onTap: () => widget.onSelect(
+                                    mobileDestinations[1].route,
+                                  ),
+                                ),
+                                const Expanded(child: SizedBox.shrink()),
+                                _NavSlot(
+                                  destination: mobileDestinations[2],
+                                  selected: selected == 2,
+                                  onTap: () => widget.onSelect(
+                                    mobileDestinations[2].route,
+                                  ),
+                                ),
+                                _NavSlot(
+                                  destination: mobileDestinations[3],
+                                  selected: selected == 3,
+                                  onTap: () => widget.onSelect(
+                                    mobileDestinations[3].route,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -855,11 +952,69 @@ class MobileBottomNav extends StatelessWidget {
             Positioned(
               bottom: 44,
               child: _AddButton(
-                onTap: onAdd,
-                label: contextAddAction(location).label,
+                onTap: widget.onAdd,
+                label: contextAddAction(widget.location).label,
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// حباب شفاف شیشه‌ای با برق لبه و شکست نور ملایم.
+class _LiquidBubble extends StatelessWidget {
+  const _LiquidBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [
+                Colors.white.withValues(alpha: .34),
+                Colors.white.withValues(alpha: .12),
+                _lime.withValues(alpha: .16),
+              ],
+            ),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: .55),
+              width: 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.white.withValues(alpha: .18),
+                blurRadius: 14,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              margin: const EdgeInsets.only(top: 3),
+              height: 10,
+              width: 34,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0),
+                    Colors.white.withValues(alpha: .65),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -907,23 +1062,29 @@ class _NavSlotContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? _lime : const Color(0xFF9A9AA2);
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          HugeIcon(icon: icon, size: 23, color: color),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-              color: color,
-            ),
+    return SizedBox(
+      height: 68,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HugeIcon(icon: icon, size: 23, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

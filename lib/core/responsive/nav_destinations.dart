@@ -154,9 +154,10 @@ const List<NavDestination> appDestinations = [
   ),
 ];
 
-/// اقلام ناوبری پایین موبایل مطابق کانسپت تأییدشده:
-/// پیشخوان، پرسنل، دکمهٔ «+» میانی (افزودن سریع)، فاکتورها، بیشتر (منوی کشویی).
-/// دکمهٔ «+» و «بیشتر» در پوسته ساخته می‌شوند؛ این فهرست فقط مقصدهای مسیردار است.
+/// اقلام ناوبری پایین موبایل: پیشخوان، فاکتورها، «+» میانی، پرسنل،
+/// حضور و غیاب. بقیهٔ بخش‌ها از منوی کشویی در دسترس‌اند.
+/// دکمهٔ «+» در پوسته ساخته می‌شود؛ این فهرست فقط مقصدهای مسیردار است
+/// و ترتیب آن از راست (شروع RTL) به چپ است.
 const List<NavDestination> mobileDestinations = [
   NavDestination(
     label: 'پیشخوان',
@@ -164,13 +165,18 @@ const List<NavDestination> mobileDestinations = [
     route: '/dashboard',
   ),
   NavDestination(
+    label: 'فاکتورها',
+    icon: HugeIcons.strokeRoundedInvoice01,
+    route: '/invoices',
+  ),
+  NavDestination(
     label: 'پرسنل',
     icon: HugeIcons.strokeRoundedUserGroup,
     route: '/employees',
   ),
   NavDestination(
-    label: 'فاکتورها',
-    icon: HugeIcons.strokeRoundedInvoice01,
-    route: '/invoices',
+    label: 'حضور و غیاب',
+    icon: HugeIcons.strokeRoundedClock01,
+    route: '/attendance',
   ),
 ];
