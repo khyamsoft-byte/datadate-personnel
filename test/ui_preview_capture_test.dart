@@ -606,6 +606,12 @@ void main() {
     // تنظیمات: سوییچ QR حضور اینجاست؛ پیشخوان/حضور با گلس لیکوئید
     router.go('/settings');
     await capture('19-settings-mobile');
+
+    // مرحلهٔ ۶: تنظیمات عمومی + تنظیمات فاکتور (تب چاپ)
+    router.go('/settings');
+    await capture('23-settings-mobile');
+    router.go('/settings?tab=invoice');
+    await capture('24-invoice-settings-mobile');
     router.go('/attendance');
     await capture('17-attendance-mobile');
     router.go('/dashboard');
