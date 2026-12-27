@@ -920,10 +920,10 @@ class _WeekChecksPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height - 8);
     final outer = math.min(size.width / 2 - 10, size.height - 10);
-    const thickness = 24.0;
+    const thickness = 38.0;
     final inner = outer - thickness;
     final segment = math.pi / 7;
-    const gap = .14;
+    const gap = .07;
 
     for (final day in days) {
       // شنبه راستِ پایین، جمعه چپِ پایین (خوانش راست‌به‌چپ).
@@ -957,29 +957,15 @@ class _WeekChecksPainter extends CustomPainter {
             ],
           ),
       );
-      // نرم‌کردن گوشه‌های هر بخش (ردیوس).
+      // گوشه‌های ردیوس‌دار مینیمال هم‌رنگ بدنه.
       canvas.drawPath(
         sector,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 7
+          ..strokeWidth = 6
           ..strokeJoin = StrokeJoin.round
           ..color = Color.lerp(_lime.withValues(alpha: .20), _lime, intensity)!,
       );
-      // برق بالای هر بخش گلس.
-      canvas.save();
-      canvas.clipPath(sector);
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: outer - 5),
-        start,
-        sweep,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7
-          ..color = Colors.white.withValues(alpha: .22),
-      );
-      canvas.restore();
       // قاب روشن؛ امروز پررنگ‌تر.
       canvas.drawPath(
         sector,
@@ -993,17 +979,6 @@ class _WeekChecksPainter extends CustomPainter {
       );
     }
 
-    // نور کف نیم‌دایره مثل رفرنس.
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(center.dx, center.dy + 5),
-        width: outer * 1.45,
-        height: 12,
-      ),
-      Paint()
-        ..color = _lime.withValues(alpha: .22 * progress)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-    );
   }
 
   @override
