@@ -26,15 +26,25 @@ Color quotationStatusColor(BuildContext context, QuotationStatus status) {
 
 /// پیش‌فاکتورها: جستجو/فیلتر، تبدیل یک‌ضربه‌ای به فاکتور.
 class QuotationsPage extends StatefulWidget {
-  const QuotationsPage({super.key,this.autoAdd=false});
- final bool autoAdd;
+  const QuotationsPage({super.key, this.autoAdd = false});
+  final bool autoAdd;
 
   @override
   State<QuotationsPage> createState() => _QuotationsPageState();
 }
 
 class _QuotationsPageState extends State<QuotationsPage> {
- @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const QuotationFormPage())));}
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoAdd)
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const QuotationFormPage())),
+      );
+  }
+
   String _query = '';
   QuotationStatus? _status;
 
@@ -220,14 +230,28 @@ class _QuotationsPageState extends State<QuotationsPage> {
                 BizChip(
                   label: 'اشتراک PDF',
                   color: BizColors.limeDeep,
-                  onTap: () =>
-                      shareInvoicePdf(q.toInvoiceView(), provider.profile),
+                  onTap: () => shareInvoicePdf(
+                    q.toInvoiceView(),
+                    provider.profile,
+                    settings: provider.appSettings,
+                    customerBalance: provider.customerBalanceForInvoice(
+                      q.toInvoiceView(),
+                    ),
+                    itemBarcodes: provider.itemBarcodesFor(q.toInvoiceView()),
+                  ),
                 ),
                 BizChip(
                   label: 'چاپ',
                   color: BizColors.limeDeep,
-                  onTap: () =>
-                      printInvoicePdf(q.toInvoiceView(), provider.profile),
+                  onTap: () => printInvoicePdf(
+                    q.toInvoiceView(),
+                    provider.profile,
+                    settings: provider.appSettings,
+                    customerBalance: provider.customerBalanceForInvoice(
+                      q.toInvoiceView(),
+                    ),
+                    itemBarcodes: provider.itemBarcodesFor(q.toInvoiceView()),
+                  ),
                 ),
                 BizChip(
                   label: 'حذف',
@@ -567,6 +591,13 @@ class _QuotationFormPageState extends State<QuotationFormPage> {
                       await shareInvoicePdf(
                         saved.toInvoiceView(),
                         provider.profile,
+                        settings: provider.appSettings,
+                        customerBalance: provider.customerBalanceForInvoice(
+                          saved.toInvoiceView(),
+                        ),
+                        itemBarcodes: provider.itemBarcodesFor(
+                          saved.toInvoiceView(),
+                        ),
                       );
                     }
                   },

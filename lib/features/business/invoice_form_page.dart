@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../../core/utils/jalali.dart';
 import '../../data/mock/app_database.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
+import 'settings_models.dart';
 import 'invoice_letterhead.dart';
 import 'invoice_pdf.dart';
 import 'invoices_page.dart' show invoiceStatusColor;
@@ -133,6 +135,21 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     _letterhead = src?.letterhead ?? provider.profile.defaultLetterhead;
     if (src == null) {
       _number.text = provider.nextInvoiceNumber();
+      // پیش‌فرض‌های تنظیمات فاکتور (مرحلهٔ ۶): مالیات، رند و تسویه.
+      final invSettings = provider.invoiceSettings;
+      _taxPercent.text = amountText(invSettings.defaultTaxPercent);
+      _roundingUnit = invSettings.defaultRoundingUnit;
+      _settlementByDays =
+          invSettings.settlementMethod == SettlementMethod.byDays;
+      final days = invSettings.defaultSettlementDays;
+      if (days > 0) {
+        _settlementDays.text = '$days';
+        _dueAt = DateTime(
+          _issuedAt.year,
+          _issuedAt.month,
+          _issuedAt.day,
+        ).add(Duration(days: days));
+      }
       final preset = provider.customerById(widget.initialCustomerId);
       if (preset != null) {
         _customerId = preset.id;
@@ -348,8 +365,15 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         icon: HugeIcons.strokeRoundedPrinter,
                         dark: true,
                         expand: true,
-                        onPressed: () =>
-                            printInvoicePdf(saved, provider.profile),
+                        onPressed: () => printInvoicePdf(
+                          saved,
+                          provider.profile,
+                          settings: provider.appSettings,
+                          customerBalance: provider.customerBalanceForInvoice(
+                            saved,
+                          ),
+                          itemBarcodes: provider.itemBarcodesFor(saved),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -358,8 +382,15 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         label: 'اشتراک PDF',
                         icon: HugeIcons.strokeRoundedShare08,
                         expand: true,
-                        onPressed: () =>
-                            shareInvoicePdf(saved, provider.profile),
+                        onPressed: () => shareInvoicePdf(
+                          saved,
+                          provider.profile,
+                          settings: provider.appSettings,
+                          customerBalance: provider.customerBalanceForInvoice(
+                            saved,
+                          ),
+                          itemBarcodes: provider.itemBarcodesFor(saved),
+                        ),
                       ),
                     ),
                   ],
@@ -547,6 +578,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
 
   /// ساخت سریع مشتری از داخل فرم فاکتور (مشتری‌محور بودن حفظ می‌شود).
   Future<void> _quickCreateCustomer() async {
+    final tagLabels = context.read<BusinessSuiteProvider>();
     final name = TextEditingController(text: _customer.text);
     final phone = TextEditingController(text: _phone.text);
     final address = TextEditingController(text: _address.text);
@@ -580,7 +612,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                   children: [
                     for (final t in CustomerTag.values)
                       TagChip(
-                        label: t.label,
+                        label: tagLabels.customerTagLabel(t),
                         colorValue: t.colorValue,
                         selected: tag == t,
                         onTap: () => setLocal(() => tag = t),
@@ -749,7 +781,14 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           tooltip: 'چاپ PDF',
           onPressed: () async {
             final saved = await _save();
-            if (saved != null) await printInvoicePdf(saved, provider.profile);
+            if (saved != null)
+              await printInvoicePdf(
+                saved,
+                provider.profile,
+                settings: provider.appSettings,
+                customerBalance: provider.customerBalanceForInvoice(saved),
+                itemBarcodes: provider.itemBarcodesFor(saved),
+              );
           },
           icon: HugeIcon(
             icon: HugeIcons.strokeRoundedPrinter,
@@ -761,7 +800,14 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           tooltip: 'اشتراک‌گذاری PDF',
           onPressed: () async {
             final saved = await _save();
-            if (saved != null) await shareInvoicePdf(saved, provider.profile);
+            if (saved != null)
+              await shareInvoicePdf(
+                saved,
+                provider.profile,
+                settings: provider.appSettings,
+                customerBalance: provider.customerBalanceForInvoice(saved),
+                itemBarcodes: provider.itemBarcodesFor(saved),
+              );
           },
           icon: HugeIcon(
             icon: HugeIcons.strokeRoundedShare08,
@@ -842,7 +888,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         children: [
                           for (final t in InvoiceTag.values)
                             TagChip(
-                              label: t.label,
+                              label: provider.invoiceTagLabel(t),
                               colorValue: t.colorValue,
                               selected: _tag == t,
                               onTap: () => setState(() => _tag = t),
@@ -1274,6 +1320,82 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                           ),
                         ),
                       ],
+                      if (_dueAt != null &&
+                          provider.invoiceSettings.reminderMessage
+                              .trim()
+                              .isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: BizColors.black,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  const HugeIcon(
+                                    icon: HugeIcons.strokeRoundedNotification01,
+                                    color: BizColors.lime,
+                                    size: 17,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      'پیام یادآوری سررسید',
+                                      style: vazir(
+                                        12.5,
+                                        BizColors.lime,
+                                        weight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () async {
+                                      await Clipboard.setData(
+                                        ClipboardData(
+                                          text: _reminderText(provider),
+                                        ),
+                                      );
+                                      if (context.mounted) {
+                                        showBizSnack(
+                                          context,
+                                          'متن پیام یادآوری کپی شد.',
+                                        );
+                                      }
+                                    },
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const HugeIcon(
+                                          icon: HugeIcons.strokeRoundedCopy01,
+                                          color: Colors.white,
+                                          size: 15,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'کپی',
+                                          style: vazir(12, Colors.white),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _reminderText(provider),
+                                style: vazir(
+                                  12.5,
+                                  Colors.white.withValues(alpha: .85),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       BizTextField(
                         controller: _terms,
@@ -1536,6 +1658,17 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// متن پیام یادآوری سررسید با جای‌نگهدارهای پرشده از روی فرم.
+  String _reminderText(BusinessSuiteProvider provider) {
+    final draft = _draft(context.read<AppDatabase>());
+    return provider.invoiceSettings.renderReminder(
+      customerName: draft.customerName.isEmpty ? 'مشتری' : draft.customerName,
+      invoiceNumber: FaNum.convert(draft.number.isEmpty ? '—' : draft.number),
+      amountText: Fmt.money(draft.remaining),
+      dueDateText: _dueAt == null ? '—' : JalaliDate.fromDateTime(_dueAt!).long,
     );
   }
 

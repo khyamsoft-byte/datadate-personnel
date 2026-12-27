@@ -6,7 +6,8 @@ bool get imagePickSupported => true;
 
 /// انتخاب فایل تصویر در وب و برگرداندن آن به‌صورت data URL (base64).
 Future<String?> pickImageDataUrl() async {
-  final input = html.FileUploadInputElement()..accept = 'image/*';
+  final input = html.FileUploadInputElement()
+    ..accept = '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
   final completer = Completer<String?>();
   input.onChange.listen((_) {
     final file = input.files?.firstOrNull;

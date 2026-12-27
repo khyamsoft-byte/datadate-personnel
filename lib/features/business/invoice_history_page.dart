@@ -368,12 +368,24 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> {
                 BizChip(
                   label: 'چاپ مجدد',
                   color: BizColors.limeDeep,
-                  onTap: () => printInvoicePdf(inv, provider.profile),
+                  onTap: () => printInvoicePdf(
+                    inv,
+                    provider.profile,
+                    settings: provider.appSettings,
+                    customerBalance: provider.customerBalanceForInvoice(inv),
+                    itemBarcodes: provider.itemBarcodesFor(inv),
+                  ),
                 ),
                 BizChip(
                   label: 'اشتراک PDF',
                   color: BizColors.limeDeep,
-                  onTap: () => shareInvoicePdf(inv, provider.profile),
+                  onTap: () => shareInvoicePdf(
+                    inv,
+                    provider.profile,
+                    settings: provider.appSettings,
+                    customerBalance: provider.customerBalanceForInvoice(inv),
+                    itemBarcodes: provider.itemBarcodesFor(inv),
+                  ),
                 ),
                 BizChip(
                   label: 'تکثیر',

@@ -80,7 +80,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       FaNum.convert(inv.number),
       inv.customerName,
       inv.displayTitle,
-      inv.tag.label,
+      provider.invoiceTagLabel(inv.tag),
       inv.staffName,
       inv.notes,
       for (final item in inv.items) item.name,
@@ -486,7 +486,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                         if (inv.tag != InvoiceTag.none) ...[
                           const SizedBox(width: 8),
                           TagChip(
-                            label: inv.tag.label,
+                            label: provider.invoiceTagLabel(inv.tag),
                             colorValue: inv.tag.colorValue,
                             showDot: false,
                           ),
@@ -505,7 +505,13 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 IconButton(
                   tooltip: 'چاپ',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => printInvoicePdf(inv, provider.profile),
+                  onPressed: () => printInvoicePdf(
+                    inv,
+                    provider.profile,
+                    settings: provider.appSettings,
+                    customerBalance: provider.customerBalanceForInvoice(inv),
+                    itemBarcodes: provider.itemBarcodesFor(inv),
+                  ),
                   icon: HugeIcon(
                     icon: HugeIcons.strokeRoundedPrinter,
                     color: pal.textSecondary,
@@ -515,7 +521,13 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 IconButton(
                   tooltip: 'اشتراک‌گذاری PDF',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => shareInvoicePdf(inv, provider.profile),
+                  onPressed: () => shareInvoicePdf(
+                    inv,
+                    provider.profile,
+                    settings: provider.appSettings,
+                    customerBalance: provider.customerBalanceForInvoice(inv),
+                    itemBarcodes: provider.itemBarcodesFor(inv),
+                  ),
                   icon: HugeIcon(
                     icon: HugeIcons.strokeRoundedShare08,
                     color: pal.textSecondary,
@@ -546,9 +558,25 @@ class _InvoicesPageState extends State<InvoicesPage> {
                         await provider.markInvoicePaid(inv.id);
                         if (mounted) showBizSnack(context, 'فاکتور تسویه شد.');
                       case 'pdf':
-                        await shareInvoicePdf(inv, provider.profile);
+                        await shareInvoicePdf(
+                          inv,
+                          provider.profile,
+                          settings: provider.appSettings,
+                          customerBalance: provider.customerBalanceForInvoice(
+                            inv,
+                          ),
+                          itemBarcodes: provider.itemBarcodesFor(inv),
+                        );
                       case 'print':
-                        await printInvoicePdf(inv, provider.profile);
+                        await printInvoicePdf(
+                          inv,
+                          provider.profile,
+                          settings: provider.appSettings,
+                          customerBalance: provider.customerBalanceForInvoice(
+                            inv,
+                          ),
+                          itemBarcodes: provider.itemBarcodesFor(inv),
+                        );
                       case 'delete':
                         await provider.deleteInvoice(inv.id);
                         if (mounted) showBizSnack(context, 'فاکتور حذف شد.');
