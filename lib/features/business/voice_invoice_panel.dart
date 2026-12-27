@@ -301,14 +301,17 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       color: Colors.white,
       child: Stack(
         children: [
-          // عکس کره‌های مشکی و لیمویی کاربر، پس‌زمینهٔ کل کانتینر ویس؛
-          // بخش سفید بالا با صفحه یکی می‌شود و کره‌های پایین پشت قرص
-          // شیشه‌ای و میکروفون دیده می‌شوند.
-          Positioned.fill(
+          // عکس کره‌ها کوچک‌تر و فقط در بخش پایینی کانتینر؛ از پایین
+          // کراپ می‌شود تا کره‌ها کمتر غالب باشند و پشت قرص بمانند.
+          Positioned(
+            left: 35,
+            right: 35,
+            bottom: 0,
+            height: 260,
             child: Image.asset(
               'assets/image/voice-spheres.jpg',
               fit: BoxFit.cover,
-              alignment: Alignment.bottomCenter,
+              alignment: const Alignment(0, 0.65),
               filterQuality: FilterQuality.high,
               excludeFromSemantics: true,
               errorBuilder: (_, _, _) => const DecoratedBox(
@@ -859,11 +862,14 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                             ),
                           ),
                         ),
-                        // نور رنگی تمام‌قاب: کل کادر قرص را لبه‌به‌لبه
-                        // می‌گیرد و داخل کپسول بریده می‌شود؛ مثل فریم‌های
-                        // نزدیک مرجع، با هستهٔ روشن‌تر در پایین.
+                        // نور رنگی: در عرض کل کانتینر، در ارتفاع فقط
+                        // نیمهٔ پایینی قرص (44 از 88) و داخل کپسول بریده.
                         if (_recording)
-                          Positioned.fill(
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: boxHeight / 2,
                             child: TweenAnimationBuilder<double>(
                               tween: Tween(end: _level),
                               duration: const Duration(milliseconds: 110),
