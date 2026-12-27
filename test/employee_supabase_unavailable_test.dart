@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
 import 'package:datetime/data/repositories/supabase_employee_repository.dart';
 import 'package:datetime/features/employees/presentation/providers/employees_provider.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   test('employee provider never falls back to AppDatabase when Supabase is unavailable', () async {
-    final database = AppDatabase();
+    final database = seededTestDatabase();
     expect(database.employees, isNotEmpty);
 
     final provider = EmployeesProvider(

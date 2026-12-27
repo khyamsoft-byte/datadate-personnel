@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:datetime/data/mock/app_database.dart';
 import 'package:datetime/data/repositories/global_search_repository.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +21,7 @@ void main() {
     });
 
     test('searches local offline customer, service, category and appointment data', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final repository = GlobalSearchRepository(db);
 
       final customer = db.customers.first;
@@ -45,7 +45,7 @@ void main() {
     });
 
     test('matches phone numbers written with Persian digits', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final customer = db.customers.first;
       const digits = '۰۱۲۳۴۵۶۷۸۹';
       final persianPhone = customer.phone.replaceAllMapped(
@@ -58,8 +58,8 @@ void main() {
     });
 
     test('does not expose finance records to a role without finance permission', () async {
-      final db = AppDatabase();
-      db.switchMockAccount('demo-custom');
+      final db = seededTestDatabase();
+      db.switchLocalAccount('demo-custom');
       final repository = GlobalSearchRepository(db);
 
       final results = await repository.search('DOC-DM-RENT-001');
@@ -68,8 +68,8 @@ void main() {
     });
 
     test('staff search is limited to their own appointments and income', () async {
-      final db = AppDatabase();
-      db.switchMockAccount('demo-staff');
+      final db = seededTestDatabase();
+      db.switchLocalAccount('demo-staff');
       final repository = GlobalSearchRepository(db);
 
       final otherAppointment = db.appointments.firstWhere(
@@ -86,7 +86,7 @@ void main() {
     });
 
     test('searches finance documents and activity history when permissions allow', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final repository = GlobalSearchRepository(db);
 
       final expense = db.businessExpenses.first;
@@ -107,8 +107,8 @@ void main() {
       }
     });
 
-    test('invalidates cached results after changing the active mock account', () async {
-      final db = AppDatabase();
+    test('invalidates cached results after changing the active local account', () async {
+      final db = seededTestDatabase();
       final repository = GlobalSearchRepository(db);
       final customer = db.customers.first;
       final results = await repository.search(customer.fullName);
@@ -116,12 +116,12 @@ void main() {
           item.type == GlobalSearchType.customer && item.id == customer.id);
       expect(canOpenGlobalSearchResult(db, result), isTrue);
 
-      db.switchMockAccount('demo-custom');
+      db.switchLocalAccount('demo-custom');
       expect(canOpenGlobalSearchResult(db, result), isFalse);
     });
 
     test('local search completes without waiting for any network service', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final repository = GlobalSearchRepository(db);
       final stopwatch = Stopwatch()..start();
       final results = await repository.search('سارا');
@@ -132,7 +132,7 @@ void main() {
     });
 
     test('persists, deduplicates and clears recent searches per account', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final repository = GlobalSearchRepository(db);
       await repository.rememberSearch('سارا');
       await repository.rememberSearch('  سارا  ');

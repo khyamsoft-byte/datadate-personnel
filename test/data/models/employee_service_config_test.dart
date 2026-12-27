@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
 import 'package:datetime/data/models/employee_service_config.dart';
 import 'package:datetime/data/models/enums.dart';
 import 'package:datetime/data/models/service.dart';
+import '../../support/seeded_database.dart';
 
 void main() {
   group('EmployeeServiceConfig', () {
@@ -26,7 +26,7 @@ void main() {
     });
 
     test('database applies custom price, duration and commission and excludes disabled services', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final service = db.services.first;
       db.saveEmployeeServiceConfig(EmployeeServiceConfig(
@@ -52,7 +52,7 @@ void main() {
     });
 
     test('service with appointment history is archived instead of deleted', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final appointment = db.appointments.first;
       final serviceId = appointment.serviceIds.first;
       final service = db.serviceById(serviceId);
@@ -64,7 +64,7 @@ void main() {
     });
 
     test('appointment snapshots keep service-specific price and commission after rules change', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final service = db.services.first;
       db.saveEmployeeServiceConfig(EmployeeServiceConfig(
@@ -113,7 +113,7 @@ void main() {
     });
 
     test('newly created services retain their general settings', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final service = Service(id: 'srv-new-test', title: 'خدمت تست', price: 10000, durationMinutes: 25);
       db.addService(service);
       expect(db.serviceById(service.id)?.price, 10000);

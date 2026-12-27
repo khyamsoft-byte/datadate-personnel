@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:datetime/core/utils/jalali.dart';
-import 'package:datetime/data/mock/app_database.dart';
 import 'package:datetime/data/models/appointment.dart';
 import 'package:datetime/data/models/customer.dart';
 import 'package:datetime/data/models/enums.dart';
 import 'package:datetime/data/models/report_analytics.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   group('Datamonck service, customer and appointment reports', () {
     test('status changes, service price snapshots, repeat visits and direct costs stay consistent', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final now = DateTime.now();
       final customer = Customer(
         id: 'phase4-customer', fullName: 'مشتری آزمون فاز چهار',
@@ -66,7 +66,7 @@ void main() {
       final filter = ReportAnalyticsFilter(
         serviceId: service.id, employeeId: employee.id, customerId: customer.id,
       );
-      final report = await MockDashboardRepository(db).fetchReportAnalytics(range: range, filter: filter);
+      final report = await LocalDashboardRepository(db).fetchReportAnalytics(range: range, filter: filter);
 
       expect(report.operationalAppointments, hasLength(4));
       expect(report.operationalStatusCounts[AppointmentStatus.completed.label], 2);
@@ -97,7 +97,7 @@ void main() {
     });
 
     test('category filter narrows operational and linked financial reports', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final now = DateTime.now();
       final template = db.appointments.first;
       final targetService = db.services.first.copyWith(category: 'گروه گزارش تست');
@@ -126,7 +126,7 @@ void main() {
         JalaliDate.fromDateTime(now.subtract(const Duration(days: 2))),
         JalaliDate.fromDateTime(now.add(const Duration(days: 2))),
       );
-      final filtered = await MockDashboardRepository(db).fetchReportAnalytics(
+      final filtered = await LocalDashboardRepository(db).fetchReportAnalytics(
         range: range,
         filter: const ReportAnalyticsFilter(category: 'گروه گزارش تست'),
       );
@@ -142,8 +142,8 @@ void main() {
     });
 
     test('combined status and service filters narrow linked finance totals', () async {
-      final db = AppDatabase();
-      final repository = MockDashboardRepository(db);
+      final db = seededTestDatabase();
+      final repository = LocalDashboardRepository(db);
       final range = ReportDateRange.custom(
         JalaliDate.fromDateTime(DateTime(2000, 1, 1)),
         JalaliDate.fromDateTime(DateTime(2100, 1, 1)),

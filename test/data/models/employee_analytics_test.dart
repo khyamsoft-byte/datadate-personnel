@@ -1,17 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/employee_analytics.dart';
 import 'package:datetime/data/models/enums.dart';
 import 'package:datetime/data/models/employee_wallet.dart';
+import '../../support/seeded_database.dart';
 
 void main() {
   group('EmployeeAnalyticsCalculator', () {
     late AppDatabase db;
 
-    setUp(() => db = AppDatabase());
+    setUp(() => db = seededTestDatabase());
     tearDown(() => db.dispose());
 
-    test('calculates counts and financial totals from mock appointments and ledger', () {
+    test('calculates counts and financial totals from local appointments and ledger', () {
       final employee = db.employees.first;
       final now = DateTime.now();
       final filter = EmployeeAnalyticsFilter(

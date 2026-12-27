@@ -19,7 +19,7 @@ void main() {
       expect(draft.items[0].name, contains('شامپو'));
       expect(draft.items[0].qty, 2);
       expect(draft.items[0].unitPrice, 180000);
-      expect(draft.items[1].name, contains('کوتاهی مو'));
+      expect(draft.items[1].name, 'کوتاهی مو');
       expect(draft.items[1].qty, 1);
       expect(draft.items[1].unitPrice, 260000);
       expect(draft.grandTotal, 620000);

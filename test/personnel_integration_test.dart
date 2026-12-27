@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:datetime/core/utils/jalali.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/appointment.dart';
 import 'package:datetime/data/models/employee.dart';
 import 'package:datetime/data/models/employee_analytics.dart';
@@ -11,11 +11,12 @@ import 'package:datetime/data/models/employee_schedule.dart';
 import 'package:datetime/data/models/employee_service_config.dart';
 import 'package:datetime/data/models/employee_wallet.dart';
 import 'package:datetime/data/models/enums.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   group('Phase 10 personnel integration', () {
     test('service edits and employee edits keep both sides of the relation synchronized', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final service = db.services.first;
 
@@ -32,7 +33,7 @@ void main() {
     });
 
     test('attendance supports multiple non-overlapping shifts in one day', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final day = DateTime(2026, 1, 10);
       db.recordAttendance(AttendanceRecord(
@@ -57,7 +58,7 @@ void main() {
     });
 
     test('employee role cannot mutate another employee schedule or delete their leave', () {
-      final db = AppDatabase()..switchMockAccount('demo-staff');
+      final db = seededTestDatabase()..switchLocalAccount('demo-staff');
       final target = db.employeeById('emp-shima')!;
       final day = DateTime(2026, 12, 1);
       expect(
@@ -66,7 +67,7 @@ void main() {
         )),
         throwsA(isA<AccessDeniedException>()),
       );
-      db.switchMockAccount('demo-global-admin');
+      db.switchLocalAccount('demo-global-admin');
       final leave = EmployeeLeave(
         id: 'phase10-protected-leave', employeeId: target.id,
         startAt: day, endAt: day.add(const Duration(days: 1)),
@@ -74,12 +75,12 @@ void main() {
         createdAt: DateTime.now(), description: 'درخواست آزمایشی',
       );
       db.addEmployeeLeave(leave);
-      db.switchMockAccount('demo-staff');
+      db.switchLocalAccount('demo-staff');
       expect(() => db.deleteEmployeeLeave(leave.id), throwsA(isA<AccessDeniedException>()));
     });
 
     test('complete personnel financial journey remains consistent through settlement', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final now = DateTime.now();
       final monthStart = DateTime(now.year, now.month, 1);
       final employeeTemplate = db.employees.first;
@@ -231,7 +232,7 @@ void main() {
     });
 
     test('commission refunds and attendance policy flow into payroll preview', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final now = DateTime.now();
       final template = db.employees.first;
       final service = db.services.first;

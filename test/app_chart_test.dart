@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:datetime/app/theme/app_palette.dart';
 import 'package:datetime/core/widgets/app_chart.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -86,7 +87,7 @@ void main() {
       onTypeChanged: (value) => selected = value,
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.swap_horiz_rounded));
+    await tester.tap(find.byWidgetPredicate((w) => w is HugeIcon));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ناحیه‌ای').last);
     await tester.pumpAndSettle();

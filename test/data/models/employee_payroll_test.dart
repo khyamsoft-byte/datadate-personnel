@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:datetime/data/models/employee_payroll.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import '../../support/seeded_database.dart';
 void main() {
  final date=DateTime(2026,11,18);
  test('approved payroll items only; salary, commission, bonus, deductions, advance and payments', () {
@@ -27,7 +27,7 @@ void main() {
   expect(a.outstanding,300);
  });
  test('Datamonck seeds payroll records for at least five employees', () {
-  final db=AppDatabase();
+  final db=seededTestDatabase();
   expect(db.employees.length, greaterThanOrEqualTo(5));
   for (final employee in db.employees.take(5)) {
    expect(db.salaryContractsFor(employee.id), isNotEmpty);
@@ -35,7 +35,7 @@ void main() {
   }
  });
  test('salary changes append history and payroll reads the active contract', () {
-  final db=AppDatabase(); final employee=db.employees.first;
+  final db=seededTestDatabase(); final employee=db.employees.first;
   final first=db.salaryContractsFor(employee.id).first;
   db.saveSalaryContract(SalaryContract(id:'salary-next',employeeId:employee.id,monthlyBase:25000000,effectiveFrom:date));
   expect(db.salaryContractsFor(employee.id),hasLength(2));
@@ -43,7 +43,7 @@ void main() {
   expect(first.monthlyBase,isNot(25000000));
  });
  test('rejects duplicate payroll adjustment identifiers', () {
-  final db=AppDatabase(); final employee=db.employees.first;
+  final db=seededTestDatabase(); final employee=db.employees.first;
   final item=PayrollAdjustment(id:'unique-adjustment',employeeId:employee.id,amount:100,date:date,
     description:'پاداش',createdBy:'مدیر',status:PayrollRecordStatus.approved,bonusType:PayrollBonusType.manual);
   db.addPayrollAdjustment(item);

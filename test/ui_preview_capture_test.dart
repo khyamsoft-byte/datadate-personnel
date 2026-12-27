@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:datetime/app/app.dart';
 import 'package:datetime/core/responsive/app_shell.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/employee.dart';
 import 'package:datetime/data/repositories/activity_repository.dart';
 import 'package:datetime/data/repositories/business_settings_repository.dart';
@@ -466,12 +466,12 @@ void main() {
     db.addEmployee(Employee(id: 'e1', fullName: 'سارا رضایی', phone: '09120000001', title: 'کارشناس فروش', schedule: weekSchedule));
     db.addEmployee(Employee(id: 'e2', fullName: 'محمد احمدی', phone: '09120000002', title: 'تکنسین فنی', schedule: weekSchedule));
     db.addEmployee(Employee(id: 'e3', fullName: 'نگار کریمی', phone: '09120000003', title: 'پشتیبانی', schedule: weekSchedule));
-    final customers = MockCustomerRepository(db);
-    final services = MockServiceRepository(db);
-    final employees = MockEmployeeRepository(db);
-    final settings = MockSettingsRepository(db);
+    final customers = LocalCustomerRepository(db);
+    final services = LocalServiceRepository(db);
+    final employees = LocalEmployeeRepository(db);
+    final settings = LocalSettingsRepository(db);
     final businessSettings = UnavailableBusinessSettingsRepository();
-    final activity = MockActivityRepository(db);
+    final activity = LocalActivityRepository(db);
 
     final boundaryKey = GlobalKey();
 
@@ -502,7 +502,7 @@ void main() {
               Provider<CustomerRepository>.value(value: customers),
               Provider<ServiceRepository>.value(value: services),
               Provider<EmployeeRepository>.value(value: employees),
-              Provider<SmsRepository>.value(value: MockSmsRepository(db)),
+              Provider<SmsRepository>.value(value: LocalSmsRepository(db)),
               Provider<SettingsRepository>.value(value: settings),
               Provider<BusinessSettingsRepository>.value(
                 value: businessSettings,
@@ -524,7 +524,7 @@ void main() {
                 create: (_) => ActivityProvider(activity, db),
               ),
             ],
-            child: const DateTimeApp(),
+            child: const DataDateApp(),
           ),
         ),
       );

@@ -1,18 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:datetime/core/utils/jalali.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/appointment.dart';
 import 'package:datetime/data/models/enums.dart';
 import 'package:datetime/data/repositories/appointment_repository.dart';
 import 'package:datetime/features/appointments/presentation/providers/appointments_provider.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   late AppDatabase db;
   late AppointmentsProvider provider;
 
   setUp(() async {
-    db = AppDatabase();
-    provider = AppointmentsProvider(MockAppointmentRepository(db), db);
+    db = seededTestDatabase();
+    provider = AppointmentsProvider(LocalAppointmentRepository(db), db);
     await provider.load();
   });
 

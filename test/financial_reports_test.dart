@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:datetime/core/utils/jalali.dart';
-import 'package:datetime/data/mock/app_database.dart';
 import 'package:datetime/data/models/business_finance.dart';
 import 'package:datetime/data/models/enums.dart';
 import 'package:datetime/data/models/report_analytics.dart';
@@ -8,6 +7,7 @@ import 'package:datetime/data/models/employee_wallet.dart';
 import 'package:datetime/data/models/employee_finance.dart';
 import 'package:datetime/data/models/employee_service_config.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   ReportDateRange allTime() => ReportDateRange.custom(
@@ -17,7 +17,7 @@ void main() {
 
   group('Datamonck financial reports', () {
     test('tracks partial receipt and refund without duplicating revenue or commission', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final pending = db.appointments.firstWhere((item) => item.status == AppointmentStatus.pending);
       db.changeStatus(pending, AppointmentStatus.completed);
 
@@ -44,7 +44,7 @@ void main() {
         idempotencyKey: 'test-receipt-${pending.id}',
       ), throwsStateError);
 
-      final report = await MockDashboardRepository(db).fetchReportAnalytics(range: allTime());
+      final report = await LocalDashboardRepository(db).fetchReportAnalytics(range: allTime());
       final financeEntries = db.employeeFinanceEntries.where((entry) =>
         entry.appointmentId == pending.id);
       final expectedRevenue = financeEntries.fold<int>(0, (sum, entry) => sum + entry.receivedAmount);
@@ -61,7 +61,7 @@ void main() {
     });
 
     test('full refund reverses service revenue and cannot be re-collected', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final pending = db.appointments.firstWhere((item) => item.status == AppointmentStatus.pending);
       db.changeStatus(pending, AppointmentStatus.completed);
       final billable = db.employeeFinanceEntries.where((entry) =>
@@ -87,7 +87,7 @@ void main() {
         description: 'دریافت مجدد',
         idempotencyKey: 'recollect-${pending.id}',
       ), throwsArgumentError);
-      final report = await MockDashboardRepository(db).fetchReportAnalytics(range: allTime());
+      final report = await LocalDashboardRepository(db).fetchReportAnalytics(range: allTime());
       final appointmentRevenue = db.employeeFinanceEntries.where((entry) => entry.appointmentId == pending.id)
           .fold<int>(0, (sum, entry) => sum + entry.receivedAmount);
       expect(appointmentRevenue, 0);
@@ -114,7 +114,7 @@ void main() {
     });
 
     test('combined payment-method and settlement-status filters stay on their source ledgers', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       // Use a completed appointment without a seeded receipt so this
       // filter test exercises a valid collection instead of attempting to
       // over-collect an already settled Datamonck appointment.
@@ -144,7 +144,7 @@ void main() {
       );
       expect(settlement.status, EmployeeWalletSettlementStatus.partial);
 
-      final report = await MockDashboardRepository(db).fetchReportAnalytics(
+      final report = await LocalDashboardRepository(db).fetchReportAnalytics(
         range: allTime(),
         filter: const ReportAnalyticsFilter(
           paymentMethod: 'cash',
@@ -158,7 +158,7 @@ void main() {
     });
 
     test('service commission override is snapshotted and honored over fixed monthly default', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final source = db.appointments.firstWhere((item) => item.status == AppointmentStatus.pending);
       final serviceId = source.serviceIds.first;
       final service = db.serviceById(serviceId)!;
@@ -207,7 +207,7 @@ void main() {
     });
 
     test('requires a source document and prevents duplicate expense documents', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final expense = BusinessExpense(
         id: 'expense-test-1',
         createdAt: DateTime.now(),
@@ -230,7 +230,7 @@ void main() {
     });
 
     test('aggregates income, collection, operating costs, payroll and settlements from shared sources', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       db.accruePayrollBaseToWallet(employee.id);
       final settlementStart = DateTime(2000, 1, 1);
@@ -246,7 +246,7 @@ void main() {
           idempotencyKey: 'financial-report-wallet-settlement',
         );
       }
-      final report = await MockDashboardRepository(db).fetchReportAnalytics(range: allTime());
+      final report = await LocalDashboardRepository(db).fetchReportAnalytics(range: allTime());
       final received = db.employeeFinanceEntries.fold<int>(0, (sum, entry) => sum + entry.receivedAmount);
       final collected = db.appointmentPayments.fold<int>(0, (sum, payment) => sum + payment.signedAmount);
       final operating = db.businessExpenses.where((item) => item.status == BusinessExpenseStatus.posted)

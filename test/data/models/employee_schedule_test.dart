@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:datetime/core/utils/jalali.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/employee.dart';
 import 'package:datetime/data/models/employee_schedule.dart';
+import '../../support/seeded_database.dart';
 
 void main() {
   group('Employee schedule and leave management', () {
@@ -10,7 +11,7 @@ void main() {
     late Employee employee;
 
     setUp(() {
-      db = AppDatabase();
+      db = seededTestDatabase();
       employee = db.employees.first;
     });
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/customer.dart';
 import 'package:datetime/data/models/service.dart';
 import 'package:datetime/data/models/employee_service_config.dart';
@@ -7,6 +7,7 @@ import 'package:datetime/data/repositories/customer_repository.dart';
 import 'package:datetime/data/repositories/service_repository.dart';
 import 'package:datetime/features/customers/presentation/providers/customers_provider.dart';
 import 'package:datetime/features/services/presentation/providers/services_provider.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   group('مشتریان', () {
@@ -14,8 +15,8 @@ void main() {
     late CustomersProvider provider;
 
     setUp(() async {
-      db = AppDatabase();
-      provider = CustomersProvider(MockCustomerRepository(db), db);
+      db = seededTestDatabase();
+      provider = CustomersProvider(LocalCustomerRepository(db), db);
       await Future<void>.delayed(const Duration(milliseconds: 60));
     });
 
@@ -56,8 +57,8 @@ void main() {
     late ServicesProvider provider;
 
     setUp(() async {
-      db = AppDatabase();
-      provider = ServicesProvider(MockServiceRepository(db), db);
+      db = seededTestDatabase();
+      provider = ServicesProvider(LocalServiceRepository(db), db);
       await Future<void>.delayed(const Duration(milliseconds: 60));
     });
 

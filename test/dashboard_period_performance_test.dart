@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
 
 void main() {
   group('Dashboard performance periods', () {
-    late MockDashboardRepository repository;
+    late LocalDashboardRepository repository;
 
     setUp(() {
-      repository = MockDashboardRepository(AppDatabase());
+      repository = LocalDashboardRepository(AppDatabase());
     });
 
     test('daily period returns 24 hourly buckets', () async {

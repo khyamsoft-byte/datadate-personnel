@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/appointment.dart';
 import 'package:datetime/data/models/employee_finance.dart';
 import 'package:datetime/data/models/enums.dart';
+import '../../support/seeded_database.dart';
 
 void main() {
   group('CommissionCalculator', () {
@@ -35,7 +36,7 @@ void main() {
       final employee = db.employees.first;
       final service = db.services.first;
       return Appointment(
-        id: id, reference: id, customerId: 'customer-mock', customerName: 'مشتری آزمایشی',
+        id: id, reference: id, customerId: 'customer-local', customerName: 'مشتری آزمایشی',
         customerPhone: '09120000000', serviceIds: [service.id], serviceName: service.title,
         employeeId: employee.id, employeeName: employee.fullName, startAt: DateTime(2026, 11, 10),
         durationMinutes: service.durationMinutes, status: AppointmentStatus.pending, price: price,
@@ -43,7 +44,7 @@ void main() {
     }
 
     test('creates commission once when appointment is completed; cancelled appointments create none', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final first = pendingAppointment(db, 'appt-finance-once');
       db.addAppointment(first);
       db.changeStatus(first, AppointmentStatus.completed);
@@ -59,7 +60,7 @@ void main() {
     });
 
     test('fixed salary plus commission keeps both parts in employee profile', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       db.savePayProfile(EmployeePayProfile(employeeId: employee.id, method: EmployeePaymentMethod.fixedPlusCommission, monthlySalary: 12000000, generalRateBps: 3000));
       final appointment = pendingAppointment(db, 'appt-salary-plus');
@@ -71,7 +72,7 @@ void main() {
     });
 
     test('discount and refunds create immutable traceable adjustment entries', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final appointment = pendingAppointment(db, 'appt-finance-refund');
       db.addAppointment(appointment);
@@ -86,7 +87,7 @@ void main() {
     });
 
     test('changing future rate does not rewrite existing ledger snapshots', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final appointment = pendingAppointment(db, 'appt-snapshot');
       db.addAppointment(appointment);

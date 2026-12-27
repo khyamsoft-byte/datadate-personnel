@@ -1,15 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:datetime/core/utils/jalali.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/enums.dart';
 import 'package:datetime/data/models/report_analytics.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   group('Datamonck report analytics', () {
     test('aggregates appointments, revenue, costs and profit from shared data', () async {
-      final db = AppDatabase();
-      final repository = MockDashboardRepository(db);
+      final db = seededTestDatabase();
+      final repository = LocalDashboardRepository(db);
       final range = ReportDateRange.custom(
         JalaliDate.fromDateTime(DateTime(2000, 1, 1)),
         JalaliDate.fromDateTime(DateTime(2100, 1, 1)),
@@ -30,7 +31,7 @@ void main() {
     });
 
     test('combined filters match service category, customer, staff and appointment status', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final source = db.appointments.first;
       final service = db.services.first;
       final item = source.copyWith(
@@ -69,8 +70,8 @@ void main() {
     });
 
     test('dashboard and report monthly revenue reconcile to the same finance ledger', () async {
-      final db = AppDatabase();
-      final repository = MockDashboardRepository(db);
+      final db = seededTestDatabase();
+      final repository = LocalDashboardRepository(db);
       final report = await repository.fetchReportAnalytics(
         range: ReportDateRange.preset(ReportPeriod.thisMonth),
       );
@@ -88,13 +89,13 @@ void main() {
     });
 
     test('accountant sees financial ledgers but not operational or customer details', () async {
-      final db = AppDatabase();
-      db.switchMockAccount('demo-accountant');
+      final db = seededTestDatabase();
+      db.switchLocalAccount('demo-accountant');
       final range = ReportDateRange.custom(
         JalaliDate(1400, 1, 1),
         JalaliDate(1450, 1, 1),
       );
-      final report = await MockDashboardRepository(db).fetchReportAnalytics(range: range);
+      final report = await LocalDashboardRepository(db).fetchReportAnalytics(range: range);
       expect(report.revenue, greaterThan(0));
       expect(report.employees, isNotEmpty);
       expect(report.walletTransactions, isNotEmpty);
@@ -103,17 +104,17 @@ void main() {
       expect(report.customerDebts, isEmpty);
       expect(report.totalAppointments, 0);
       expect(report.uniqueCustomers, 0);
-      final dashboard = await MockDashboardRepository(db).fetchStats();
+      final dashboard = await LocalDashboardRepository(db).fetchStats();
       expect(dashboard.totalAppointments, 0);
       expect(dashboard.totalCustomers, 0);
-      expect(await MockDashboardRepository(db).fetchUpcoming(), isEmpty);
-      expect(await MockDashboardRepository(db).fetchServiceRevenue(), isEmpty);
+      expect(await LocalDashboardRepository(db).fetchUpcoming(), isEmpty);
+      expect(await LocalDashboardRepository(db).fetchServiceRevenue(), isEmpty);
     });
 
     test('blocks report access without income permission', () async {
-      final db = AppDatabase();
-      db.switchMockAccount('demo-operator');
-      final repository = MockDashboardRepository(db);
+      final db = seededTestDatabase();
+      db.switchLocalAccount('demo-operator');
+      final repository = LocalDashboardRepository(db);
       final range = ReportDateRange.preset(ReportPeriod.thisMonth);
       await expectLater(repository.fetchReportAnalytics(range: range), throwsA(isA<AccessDeniedException>()));
     });

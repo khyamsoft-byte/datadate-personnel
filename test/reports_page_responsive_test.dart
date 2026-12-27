@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:datetime/app/theme/app_palette.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
 import 'package:datetime/features/reports/presentation/pages/reports_page.dart';
 import 'package:datetime/features/reports/presentation/providers/reports_provider.dart';
@@ -16,7 +16,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     tester.view.devicePixelRatio = 1;
     final db = AppDatabase();
-    final reports = ReportsProvider(MockDashboardRepository(db), db);
+    final reports = ReportsProvider(LocalDashboardRepository(db), db);
     final router = GoRouter(
       routes: [GoRoute(path: '/', builder: (context, state) => const ReportsPage())],
     );

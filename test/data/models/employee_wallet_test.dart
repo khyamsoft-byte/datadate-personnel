@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/employee_wallet.dart';
+import '../../support/seeded_database.dart';
 
 void main() {
   group('Employee wallet ledger', () {
@@ -8,7 +9,7 @@ void main() {
     late String employeeId;
 
     setUp(() {
-      db = AppDatabase();
+      db = seededTestDatabase();
       employeeId = db.employees.first.id;
     });
 

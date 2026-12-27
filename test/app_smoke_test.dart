@@ -3,7 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:datetime/app/app.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/repositories/appointment_repository.dart';
 import 'package:datetime/data/repositories/customer_repository.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
@@ -28,11 +28,11 @@ import 'package:datetime/features/sms/presentation/providers/sms_provider.dart';
 void main() {
   testWidgets('برنامه بدون خطا بالا می‌آید و پیشخوان رندر می‌شود', (tester) async {
     final db = AppDatabase();
-    final appointments = MockAppointmentRepository(db);
-    final customers = MockCustomerRepository(db);
-    final services = MockServiceRepository(db);
-    final employees = MockEmployeeRepository(db);
-    final settings = MockSettingsRepository(db);
+    final appointments = LocalAppointmentRepository(db);
+    final customers = LocalCustomerRepository(db);
+    final services = LocalServiceRepository(db);
+    final employees = LocalEmployeeRepository(db);
+    final settings = LocalSettingsRepository(db);
 
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
@@ -53,12 +53,12 @@ void main() {
           ChangeNotifierProvider(create: (_) => CustomersProvider(customers, db)),
           ChangeNotifierProvider(create: (_) => ServicesProvider(services, db)),
           ChangeNotifierProvider(create: (_) => EmployeesProvider(employees, db)),
-          ChangeNotifierProvider(create: (_) => SmsProvider(MockSmsRepository(db), db)),
-          ChangeNotifierProvider(create: (_) => ReportsProvider(MockDashboardRepository(db), db)),
-          ChangeNotifierProvider(create: (_) => ActivityProvider(MockActivityRepository(db), db)),
+          ChangeNotifierProvider(create: (_) => SmsProvider(LocalSmsRepository(db), db)),
+          ChangeNotifierProvider(create: (_) => ReportsProvider(LocalDashboardRepository(db), db)),
+          ChangeNotifierProvider(create: (_) => ActivityProvider(LocalActivityRepository(db), db)),
           ChangeNotifierProvider(create: (_) => BookingProvider(appointments, services, employees, customers, db)),
         ],
-        child: const DateTimeApp(),
+        child: const DataDateApp(),
       ),
     );
 

@@ -16,7 +16,7 @@ import 'package:datetime/data/repositories/service_repository.dart';
 import 'package:datetime/features/booking/presentation/providers/booking_provider.dart';
 import 'package:datetime/features/reports/presentation/providers/reports_provider.dart';
 
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/appointment.dart';
 import 'package:datetime/data/models/business_finance.dart';
 import 'package:datetime/data/models/customer.dart';
@@ -26,13 +26,14 @@ import 'package:datetime/data/models/service.dart';
 import 'package:datetime/data/models/employee_wallet.dart';
 import 'package:datetime/data/models/employee_hr.dart';
 import 'package:datetime/data/repositories/operations_repository.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   late AppDatabase db;
   late OperationsRepository operations;
 
   setUp(() {
-    db = AppDatabase();
+    db = seededTestDatabase();
     operations = OperationsRepository(db);
   });
 
@@ -372,6 +373,7 @@ void main() {
     final employee = db.employees.first;
     final current = db.accessAssignmentFor(employee.id)!;
     final before = db.activityLogs.length;
+    final undoableBefore = operations.latestUndoableLogFor(employee.id)?.id;
 
     await expectLater(
       operations.assignEmployeeRole(
@@ -385,7 +387,7 @@ void main() {
     );
 
     expect(db.activityLogs.length, before);
-    expect(operations.latestUndoableLogFor(employee.id), isNull);
+    expect(operations.latestUndoableLogFor(employee.id)?.id, undoableBefore);
   });
 
   test('unchanged attendance payroll policy does not create a fake undo entry', () async {
@@ -414,12 +416,12 @@ void main() {
   test('activity provider refreshes complete audit history after undo', () async {
     const customer = Customer(id: 'history-refresh-customer', fullName: 'مشتری تاریخچه', phone: '09129999999');
     db.addCustomer(customer);
-    // Sensitive operations include a local mock delay. Advance the widget-test
+    // Sensitive operations include a local local delay. Advance the widget-test
     // clock before awaiting it, otherwise FakeAsync waits forever.
     final deleteFuture = operations.deleteCustomer(customer.id);
     await deleteFuture;
 
-    final provider = ActivityProvider(MockActivityRepository(db), db);
+    final provider = ActivityProvider(LocalActivityRepository(db), db);
     addTearDown(provider.dispose);
     await provider.load();
 
@@ -449,7 +451,7 @@ void main() {
       );
     }
 
-    final repository = MockActivityRepository(db);
+    final repository = LocalActivityRepository(db);
     final all = await repository.fetchLogs();
     expect(all.where((log) => log.operationType == 'audit_test_event'), hasLength(115));
 
@@ -544,7 +546,7 @@ void main() {
     );
     db.addAppointment(appointment);
 
-    final reports = ReportsProvider(MockDashboardRepository(db), db);
+    final reports = ReportsProvider(LocalDashboardRepository(db), db);
     addTearDown(reports.dispose);
     await reports.load();
     final cancelledBefore = reports.analytics.cancelledAppointments;
@@ -569,10 +571,10 @@ void main() {
     db.addService(service);
 
     final provider = BookingProvider(
-      MockAppointmentRepository(db),
-      MockServiceRepository(db),
-      MockEmployeeRepository(db),
-      MockCustomerRepository(db),
+      LocalAppointmentRepository(db),
+      LocalServiceRepository(db),
+      LocalEmployeeRepository(db),
+      LocalCustomerRepository(db),
       db,
     );
     addTearDown(provider.dispose);
@@ -632,9 +634,9 @@ void main() {
     db.addCustomer(customer);
     await tester.runAsync(() => operations.deleteCustomer(customer.id));
 
-    final provider = ActivityProvider(MockActivityRepository(db), db);
+    final provider = ActivityProvider(LocalActivityRepository(db), db);
     addTearDown(provider.dispose);
-    // The repository uses Future.delayed for local mock latency. In a widget
+    // The repository uses Future.delayed for local local latency. In a widget
     // test, advance the fake clock with pump instead of awaiting that Future
     // before the test binding has had a chance to advance time.
     provider.search(customer.id);
@@ -649,7 +651,7 @@ void main() {
     // Use bounded pumps for route/dialog transitions instead of pumpAndSettle.
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
-    expect(provider.loading, isFalse, reason: 'activity history should finish its local mock load');
+    expect(provider.loading, isFalse, reason: 'activity history should finish its local local load');
 
     final undoButton = find.byTooltip('بازگردانی این تغییر');
     expect(undoButton, findsOneWidget);

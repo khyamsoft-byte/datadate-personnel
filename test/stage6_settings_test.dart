@@ -13,7 +13,7 @@ import 'package:datetime/features/business/image_processing.dart';
 import 'package:datetime/features/business/invoice_pdf.dart';
 import 'package:datetime/app/theme/app_palette.dart';
 import 'package:datetime/app/theme/app_theme.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/repositories/settings_repository.dart';
 import 'package:datetime/features/business/settings_models.dart';
 import 'package:datetime/features/settings/presentation/pages/settings_page.dart';
@@ -513,7 +513,7 @@ void main() {
               value: business,
             ),
             ChangeNotifierProvider(
-              create: (_) => SettingsProvider(MockSettingsRepository(db), db),
+              create: (_) => SettingsProvider(LocalSettingsRepository(db), db),
             ),
           ],
           child: MaterialApp(
@@ -584,7 +584,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.text('اشتراک').first);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('مشاهدهٔ اشتراک و پلن‌ها'), findsOneWidget);
+      expect(find.text('مشاهدهٔ لایسنس سالانه'), findsOneWidget);
       expect(tester.takeException(), isNull);
       // تخلیهٔ تایمر اسنک‌بار ذخیره
       await tester.pump(const Duration(seconds: 5));

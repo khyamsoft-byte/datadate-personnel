@@ -2,12 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:datetime/core/utils/jalali.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/report_analytics.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
 import 'package:datetime/features/reports/utils/report_phase_five.dart';
 import 'package:datetime/features/reports/utils/report_executive_pdf_export.dart';
 import 'package:datetime/features/reports/utils/saved_report_store.dart';
+import 'support/seeded_database.dart';
 
 ReportAnalytics sample({
   num revenue = 1000,
@@ -105,15 +106,15 @@ void main() {
   });
 
   test('staff without income permission cannot retrieve management reports', () async {
-    final db = AppDatabase();
-    db.switchMockAccount('demo-staff');
+    final db = seededTestDatabase();
+    db.switchLocalAccount('demo-staff');
     expect(db.canOpenRoute('/reports'), isFalse);
     final range = ReportDateRange.custom(
       JalaliDate.fromDateTime(DateTime(2000, 1, 1)),
       JalaliDate.fromDateTime(DateTime(2100, 1, 1)),
     );
     await expectLater(
-      MockDashboardRepository(db).fetchReportAnalytics(range: range),
+      LocalDashboardRepository(db).fetchReportAnalytics(range: range),
       throwsA(isA<AccessDeniedException>()),
     );
   });

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:datetime/app/app.dart';
 import 'package:datetime/core/responsive/app_shell.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/repositories/appointment_repository.dart';
 import 'package:datetime/data/repositories/customer_repository.dart';
 import 'package:datetime/data/repositories/dashboard_repository.dart';
@@ -29,15 +29,16 @@ import 'package:datetime/features/services/presentation/providers/services_provi
 import 'package:datetime/features/settings/presentation/providers/settings_provider.dart';
 import 'package:datetime/features/settings/presentation/providers/business_settings_provider.dart';
 import 'package:datetime/features/sms/presentation/providers/sms_provider.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   testWidgets('تمام مسیرهای اصلی پرسنل و صفحات وابسته بدون Runtime exception باز می‌شوند', (tester) async {
-    final db = AppDatabase();
-    final appointments = MockAppointmentRepository(db);
-    final customers = MockCustomerRepository(db);
-    final services = MockServiceRepository(db);
-    final employees = MockEmployeeRepository(db);
-    final settings = MockSettingsRepository(db);
+    final db = seededTestDatabase();
+    final appointments = LocalAppointmentRepository(db);
+    final customers = LocalCustomerRepository(db);
+    final services = LocalServiceRepository(db);
+    final employees = LocalEmployeeRepository(db);
+    final settings = LocalSettingsRepository(db);
     final businessSettings = UnavailableBusinessSettingsRepository();
 
     tester.view.physicalSize = const Size(320, 844);
@@ -66,12 +67,12 @@ void main() {
           ChangeNotifierProvider(create: (_) => CustomersProvider(customers, db)),
           ChangeNotifierProvider(create: (_) => ServicesProvider(services, db)),
           ChangeNotifierProvider(create: (_) => EmployeesProvider(employees, db)),
-          ChangeNotifierProvider(create: (_) => SmsProvider(MockSmsRepository(db), db)),
-          ChangeNotifierProvider(create: (_) => ReportsProvider(MockDashboardRepository(db), db)),
-          ChangeNotifierProvider(create: (_) => ActivityProvider(MockActivityRepository(db), db)),
+          ChangeNotifierProvider(create: (_) => SmsProvider(LocalSmsRepository(db), db)),
+          ChangeNotifierProvider(create: (_) => ReportsProvider(LocalDashboardRepository(db), db)),
+          ChangeNotifierProvider(create: (_) => ActivityProvider(LocalActivityRepository(db), db)),
           ChangeNotifierProvider(create: (_) => BookingProvider(appointments, services, employees, customers, db)),
         ],
-        child: const DateTimeApp(),
+        child: const DataDateApp(),
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));

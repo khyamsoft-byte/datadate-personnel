@@ -1,16 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/models/enums.dart';
 import 'package:datetime/data/models/employee_wallet.dart';
 import 'package:datetime/data/models/employee_payroll.dart';
 import 'package:datetime/data/repositories/employee_wallet_repository.dart';
 import 'package:datetime/data/services/employee_wallet_service.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   group('employee wallet core — Datamonck', () {
     test('wallet derives commission from completed appointment finance documents', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final appointment = db.appointments.firstWhere((item) => item.status == AppointmentStatus.pending);
       db.changeStatus(appointment, AppointmentStatus.completed);
 
@@ -30,7 +31,7 @@ void main() {
     });
 
     test('salary, bonus, advance and deductions are sourced from payroll records and reconcile', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final now = DateTime.now();
 
@@ -68,7 +69,7 @@ void main() {
     });
 
     test('settlement writes linked immutable payment and salary-payment ledger document', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employee = db.employees.first;
       final start = DateTime(2000, 1, 1);
       final end = DateTime(2100, 1, 1);
@@ -108,7 +109,7 @@ void main() {
     });
 
     test('manual transaction API cannot fabricate commissions, refunds, payments or salary accrual', () {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final employeeId = db.employees.first.id;
       for (final type in [
         EmployeeWalletTransactionType.commission,
@@ -124,8 +125,8 @@ void main() {
     });
 
     test('staff wallet access is employee-scoped and hides salary-only documents', () {
-      final db = AppDatabase();
-      db.switchMockAccount('demo-staff');
+      final db = seededTestDatabase();
+      db.switchLocalAccount('demo-staff');
       final ownEmployeeId = db.currentAccessAccount.employeeId!;
       final otherEmployeeId = db.employees.firstWhere((item) => item.id != ownEmployeeId).id;
 
@@ -172,7 +173,7 @@ void main() {
     });
 
     test('repository and service expose computed wallet and debt report', () async {
-      final db = AppDatabase();
+      final db = seededTestDatabase();
       final repository = EmployeeWalletRepository(db);
       final service = EmployeeWalletService(repository);
       final employeeId = db.employees.first.id;

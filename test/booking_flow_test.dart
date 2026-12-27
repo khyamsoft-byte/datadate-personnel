@@ -1,22 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
+import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/repositories/appointment_repository.dart';
 import 'package:datetime/data/repositories/customer_repository.dart';
 import 'package:datetime/data/repositories/employee_repository.dart';
 import 'package:datetime/data/repositories/service_repository.dart';
 import 'package:datetime/features/booking/presentation/providers/booking_provider.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   late AppDatabase db;
   late BookingProvider booking;
 
   setUp(() async {
-    db = AppDatabase();
+    db = seededTestDatabase();
     booking = BookingProvider(
-      MockAppointmentRepository(db),
-      MockServiceRepository(db),
-      MockEmployeeRepository(db),
-      MockCustomerRepository(db),
+      LocalAppointmentRepository(db),
+      LocalServiceRepository(db),
+      LocalEmployeeRepository(db),
+      LocalCustomerRepository(db),
       db,
     );
     await Future<void>.delayed(const Duration(milliseconds: 400));

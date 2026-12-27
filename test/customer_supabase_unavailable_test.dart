@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:datetime/data/mock/app_database.dart';
 import 'package:datetime/data/repositories/supabase_customer_repository.dart';
 import 'package:datetime/features/customers/presentation/providers/customers_provider.dart';
+import 'support/seeded_database.dart';
 
 void main() {
   test('customer provider never exposes local records when Supabase is unavailable', () async {
-    final database = AppDatabase();
+    final database = seededTestDatabase();
     expect(database.customers, isNotEmpty);
 
     final provider = CustomersProvider(
