@@ -456,7 +456,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: BizColors.black,
+                    color: BizColors.blackGlass,
                     borderRadius: BorderRadius.circular(15),
                   ),
                   alignment: Alignment.center,
@@ -1077,7 +1077,7 @@ class ProjectDetailPage extends StatelessWidget {
                               if (project.personnelCost > 0)
                                 PieChartSectionData(
                                   value: project.personnelCost.toDouble(),
-                                  color: BizColors.black,
+                                  color: BizColors.blackGlass,
                                   title: 'پرسنل',
                                   radius: 34,
                                   titleStyle: vazir(

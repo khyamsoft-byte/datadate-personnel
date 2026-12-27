@@ -224,7 +224,10 @@ class _LeaveBodyState extends State<LeaveBody> {
           subtitle: pendingCount == 0
               ? 'درخواست، تأیید و ماندهٔ مرخصی هر همکار.'
               : '${FaNum.ofInt(pendingCount)} درخواست در انتظار تأیید شماست.',
-          trailing: const Biz3dIcon('shifts', size: 84),
+          trailing: const ClearGlassCircle(
+            size: 96,
+            child: Biz3dIcon('shifts', size: 76),
+          ),
         ),
         const SectionTitle('انتخاب پرسنل'),
         if (employees.isEmpty)
@@ -408,10 +411,12 @@ class _LeaveBodyState extends State<LeaveBody> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         decoration: BoxDecoration(
           color: highlight
-              ? BizColors.black
+              ? BizColors.blackGlass
               : pal.surfaceAlt.withValues(alpha: .6),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: highlight ? BizColors.black : pal.border),
+          border: Border.all(
+            color: highlight ? BizColors.blackGlass : pal.border,
+          ),
         ),
         child: Column(
           children: [

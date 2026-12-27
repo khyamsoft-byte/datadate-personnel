@@ -515,7 +515,7 @@ class _CustomersPageState extends State<CustomersPage> {
         .invoicesForCustomer(customer.id)
         .any((i) => i.isOverdue);
     final avatarColors = [
-      (BizColors.black, BizColors.lime),
+      (BizColors.blackGlass, BizColors.lime),
       (const Color(0xFFE4F2C4), BizColors.onLime),
       (pal.border.withValues(alpha: .5), pal.textSecondary),
     ];
@@ -659,7 +659,7 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: BizColors.black,
+              color: BizColors.blackGlass,
               borderRadius: BorderRadius.circular(26),
             ),
             child: Column(
@@ -1015,7 +1015,7 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: BizColors.black,
+                      color: BizColors.blackGlass,
                       borderRadius: BorderRadius.circular(13),
                     ),
                     alignment: Alignment.center,

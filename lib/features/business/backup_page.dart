@@ -493,7 +493,7 @@ class _BackupPageState extends State<BackupPage> {
                             width: 28,
                             height: 28,
                             decoration: const BoxDecoration(
-                              color: BizColors.black,
+                              color: BizColors.blackGlass,
                               shape: BoxShape.circle,
                             ),
                             alignment: Alignment.center,

@@ -329,10 +329,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                   padding: const EdgeInsets.all(14),
                   constraints: const BoxConstraints(maxWidth: 520),
                   decoration: BoxDecoration(
-                    color: message.fromUser ? BizColors.black : pal.surface,
+                    color: message.fromUser ? BizColors.blackGlass : pal.surface,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: message.fromUser ? BizColors.black : pal.border,
+                      color: message.fromUser ? BizColors.blackGlass : pal.border,
                     ),
                   ),
                   child: Column(

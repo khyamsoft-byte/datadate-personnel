@@ -639,7 +639,7 @@ class _InventoryPageState extends State<InventoryPage> {
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(vertical: 11),
             decoration: BoxDecoration(
-              color: selected ? BizColors.black : Colors.transparent,
+              color: selected ? BizColors.blackGlass : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -988,9 +988,9 @@ class _InventoryPageState extends State<InventoryPage> {
           8,
         ),
         decoration: BoxDecoration(
-          color: selected ? BizColors.black : pal.surface,
+          color: selected ? BizColors.blackGlass : pal.surface,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? BizColors.black : pal.border),
+          border: Border.all(color: selected ? BizColors.blackGlass : pal.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1148,7 +1148,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: BizColors.black,
+                  color: BizColors.blackGlass,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Center(
@@ -1817,9 +1817,9 @@ class _InventoryPageState extends State<InventoryPage> {
       child: Container(
         padding: EdgeInsetsDirectional.fromSTEB(14, 8, isCustom ? 6 : 14, 8),
         decoration: BoxDecoration(
-          color: isDefault ? BizColors.black : pal.surface,
+          color: isDefault ? BizColors.blackGlass : pal.surface,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: isDefault ? BizColors.black : pal.border),
+          border: Border.all(color: isDefault ? BizColors.blackGlass : pal.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

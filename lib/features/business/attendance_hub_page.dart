@@ -303,7 +303,9 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
                   curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   decoration: BoxDecoration(
-                    color: _tab == i ? BizColors.black : Colors.transparent,
+                    color: _tab == i
+                        ? BizColors.blackGlass
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Row(
@@ -424,16 +426,9 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
     final overtime = today.fold<int>(0, (s, e) => s + e.overtimeMinutes);
     final spacedCode = FaNum.convert(code.split('').join(' '));
 
-    return Container(
+    return BlackGlassContainer(
+      radius: 26,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [Color(0xFF232B12), BizColors.black, BizColors.black],
-        ),
-        borderRadius: BorderRadius.circular(26),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1027,7 +1022,7 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: BizColors.black,
+                      color: BizColors.blackGlass,
                       borderRadius: BorderRadius.circular(15),
                     ),
                     alignment: Alignment.center,

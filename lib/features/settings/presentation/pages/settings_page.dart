@@ -176,8 +176,9 @@ class _SettingsPageState extends State<SettingsPage> {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: BizColors.black,
+        color: BizColors.blackGlass,
         borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: Colors.white.withValues(alpha: .14)),
         boxShadow: [
           BoxShadow(
             color: BizColors.black.withValues(alpha: .18),
@@ -244,10 +245,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: current == i ? BizColors.black : pal.surface,
+                  color: current == i ? BizColors.blackGlass : pal.surface,
                   borderRadius: BorderRadius.circular(99),
                   border: Border.all(
-                    color: current == i ? BizColors.black : pal.border,
+                    color: current == i ? BizColors.blackGlass : pal.border,
                   ),
                 ),
                 child: Text(
@@ -387,8 +388,9 @@ class _SettingsPageState extends State<SettingsPage> {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: BizColors.black,
+            color: BizColors.blackGlass,
             borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: Colors.white.withValues(alpha: .14)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -750,8 +752,9 @@ class _SettingsPageState extends State<SettingsPage> {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
-        color: BizColors.black,
+        color: BizColors.blackGlass,
         borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: .14)),
         boxShadow: [
           BoxShadow(
             color: BizColors.black.withValues(alpha: .2),
@@ -843,11 +846,13 @@ class _SettingsPageState extends State<SettingsPage> {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: value == current ? BizColors.black : pal.surface,
+                        color: value == current
+                            ? BizColors.blackGlass
+                            : pal.surface,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: value == current
-                              ? BizColors.black
+                              ? BizColors.blackGlass
                               : pal.border,
                         ),
                       ),
@@ -1425,7 +1430,7 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: BizColors.black,
+          color: BizColors.blackGlass,
           borderRadius: BorderRadius.circular(22),
         ),
         child: Column(
@@ -1562,8 +1567,11 @@ class _SettingsPageState extends State<SettingsPage> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: BizColors.black,
+                  color: BizColors.blackGlass,
                   borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: .14),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1656,9 +1664,11 @@ class _SettingsPageState extends State<SettingsPage> {
         padding: const EdgeInsets.symmetric(vertical: 13),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? BizColors.black : pal.surface,
+          color: selected ? BizColors.blackGlass : pal.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: selected ? BizColors.black : pal.border),
+          border: Border.all(
+            color: selected ? BizColors.blackGlass : pal.border,
+          ),
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -1700,12 +1710,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: inv.printTemplate == template
-                      ? BizColors.black
+                      ? BizColors.blackGlass
                       : pal.surface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: inv.printTemplate == template
-                        ? BizColors.black
+                        ? BizColors.blackGlass
                         : pal.border,
                   ),
                 ),
@@ -2023,7 +2033,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: 'درصد فعلی ذخیره‌شده',
                 value: '${FaNum.convert(amountText(inv.defaultTaxPercent))}٪',
                 subtitle: 'ارزش افزوده',
-                onTap: () => setState(() => _taxPercent.text = amountText(inv.defaultTaxPercent)),
+                onTap: () => setState(
+                  () => _taxPercent.text = amountText(inv.defaultTaxPercent),
+                ),
               ),
             ),
           ],
@@ -2151,8 +2163,9 @@ class _SettingsPageState extends State<SettingsPage> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: BizColors.black,
+            color: BizColors.blackGlass,
             borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.white.withValues(alpha: .14)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

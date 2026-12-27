@@ -339,7 +339,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    color: BizColors.black,
+                    color: BizColors.blackGlass,
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: Row(

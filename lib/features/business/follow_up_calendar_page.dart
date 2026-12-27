@@ -493,7 +493,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
           width: 38,
           height: 38,
           decoration: const BoxDecoration(
-            color: BizColors.black,
+            color: BizColors.blackGlass,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
@@ -524,7 +524,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
             height: 38,
             decoration: BoxDecoration(
               color: selected
-                  ? BizColors.black
+                  ? BizColors.blackGlass
                   : hasOverdue
                   ? pal.danger.withValues(alpha: .1)
                   : isToday
@@ -533,7 +533,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selected
-                    ? BizColors.black
+                    ? BizColors.blackGlass
                     : isToday
                     ? BizColors.limeDeep
                     : pal.border.withValues(alpha: .6),
@@ -620,7 +620,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: BizColors.black,
+                color: BizColors.blackGlass,
                 borderRadius: BorderRadius.circular(14),
               ),
               alignment: Alignment.center,

@@ -10,7 +10,8 @@ import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/jalali.dart';
 import '../../../business/business_models.dart';
-import '../../../business/widgets.dart' show GlassPanel;
+import '../../../business/widgets.dart'
+    show BlackGlassContainer, ClearGlassCircle, GlassPanel;
 import '../providers/dashboard_provider.dart';
 
 const _black = Color(0xFF141416);
@@ -277,23 +278,9 @@ class _Hero extends StatelessWidget {
     final salesLabel = dashboard.period == DashboardPeriod.today
         ? 'فروش امروز'
         : 'فروش ${dashboard.period.label}';
-    return Container(
+    return BlackGlassContainer(
+      radius: 28,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_black, Color(0xFF232329), Color(0xFF33451A)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -321,10 +308,13 @@ class _Hero extends StatelessWidget {
                   ],
                 ),
               ),
-              Image.asset(
-                'assets/icons3d/dashboard.png',
-                width: 62,
-                height: 62,
+              ClearGlassCircle(
+                size: 84,
+                child: Image.asset(
+                  'assets/icons3d/dashboard.png',
+                  width: 64,
+                  height: 64,
+                ),
               ),
             ],
           ),
@@ -415,7 +405,7 @@ class _PeriodChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
+    return BlackGlassContainer(
       radius: 99,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
       child: SingleChildScrollView(
@@ -451,7 +441,7 @@ class _PeriodChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? _black : Colors.white,
+      color: selected ? _lime.withValues(alpha: .16) : Colors.transparent,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
@@ -461,14 +451,19 @@ class _PeriodChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? _black : _border),
+            border: Border.all(
+              color: selected
+                  ? _lime.withValues(alpha: .30)
+                  : Colors.white.withValues(alpha: .14),
+              width: .8,
+            ),
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 12,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              color: selected ? _lime : _muted,
+              color: selected ? _lime : const Color(0xFFB9B9C0),
             ),
           ),
         ),
@@ -958,19 +953,9 @@ class _ChecksCard extends StatelessWidget {
     final checks = dashboard.upcomingChecks;
     return PressScale(
       onTap: () => context.push('/checks'),
-      child: Container(
+      child: BlackGlassContainer(
+        radius: 24,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          color: _black,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

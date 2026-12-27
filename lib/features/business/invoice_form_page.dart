@@ -457,7 +457,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: BizColors.black,
+        color: BizColors.blackGlass,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: Colors.white.withValues(alpha: .18)),
       ),
@@ -1455,7 +1455,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: BizColors.black,
+                                color: BizColors.blackGlass,
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Column(
@@ -1864,7 +1864,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: BizColors.black,
+                      color: BizColors.blackGlass,
                       borderRadius: BorderRadius.circular(11),
                     ),
                     alignment: Alignment.center,
@@ -1928,9 +1928,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? BizColors.black : pal.surface,
+          color: selected ? BizColors.blackGlass : pal.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? BizColors.black : pal.border),
+          border: Border.all(color: selected ? BizColors.blackGlass : pal.border),
         ),
         alignment: Alignment.center,
         child: Text(

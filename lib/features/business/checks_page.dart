@@ -678,7 +678,7 @@ class _ChecksPageState extends State<ChecksPage> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: BizColors.black,
+                  color: BizColors.blackGlass,
                   borderRadius: BorderRadius.circular(15),
                 ),
                 alignment: Alignment.center,

@@ -17,6 +17,9 @@ import '../../core/utils/formatters.dart';
 class BizColors {
   const BizColors._();
   static const black = Color(0xFF141416);
+
+  /// مشکی نیمه‌شفاف هم‌خانوادهٔ کانتینر مرخصی برای سطوح مشکی کوچک.
+  static const blackGlass = Color(0xD1141416);
   static const lime = Color(0xFFBFE35C);
   static const limeDeep = Color(0xFF8FB83A);
   static const onLime = Color(0xFF1A2405);
@@ -58,7 +61,7 @@ void showBizSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(message, style: vazir(13, Colors.white)),
-      backgroundColor: error ? pal.danger : BizColors.black,
+      backgroundColor: error ? pal.danger : BizColors.blackGlass,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
@@ -112,11 +115,106 @@ class GlassPanel extends StatelessWidget {
             backerColor: dark
                 ? BizColors.black.withValues(alpha: .78)
                 : (pal.isDark
-                      ? BizColors.black.withValues(alpha: .55)
+                      ? BizColors.black.withValues(alpha: .82)
                       : Colors.white.withValues(alpha: .58)),
           ),
           shape: LiquidRoundedSuperellipse(borderRadius: radius),
           child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// کانتینر مشکی هم‌سبک کانتینر بخش مرخصی: گرادیان تیرهٔ سبز‌مشکی
+/// (#232B12 تا مشکی) با لایهٔ شیشه‌ای تیرهٔ لیکوئید گلس روی آن؛
+/// مبنای همهٔ کانتینرهای مشکی اپ (هیروها، پیشخوان، خلاصه‌ها).
+class BlackGlassContainer extends StatelessWidget {
+  const BlackGlassContainer({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.radius = 26,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF232B12), BizColors.black, BizColors.black],
+        ),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: GlassPanel(
+        dark: true,
+        radius: radius,
+        padding: padding,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// دایرهٔ شیشه‌ای شفاف کنار کانتینر مشکی؛ از حباب ناوبری هم شفاف‌تر
+/// (ته‌رنگ سفید بسیار کم) با بوردر و برق لبهٔ ظریف.
+class ClearGlassCircle extends StatelessWidget {
+  const ClearGlassCircle({super.key, required this.child, this.size = 96});
+
+  final Widget child;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        shape: LiquidRoundedSuperellipse(borderRadius: size / 2),
+        color: Colors.white.withValues(alpha: .05),
+        settings: LiquidGlassSettings.ios27Clear,
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: .03),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: .30),
+              width: .8,
+            ),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                top: 5,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 7,
+                    width: size * .42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: 0),
+                          Colors.white.withValues(alpha: .45),
+                          Colors.white.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child,
+            ],
+          ),
         ),
       ),
     );
@@ -172,7 +270,7 @@ class BizCard extends StatelessWidget {
   }
 }
 
-/// هدر مشکی با تأکید لایم برای بالای صفحات.
+/// هدر مشکی لیکوئید گلس هم‌سبک قرص ناوبری، با تأکید لایم.
 class BizHero extends StatelessWidget {
   const BizHero({
     super.key,
@@ -189,55 +287,41 @@ class BizHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [Color(0xFF232B12), BizColors.black, BizColors.black],
-        ),
-        borderRadius: BorderRadius.circular(26),
-      ),
-      child: GlassPanel(
-        dark: true,
-        radius: 26,
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 5,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: BizColors.lime,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
+    return BlackGlassContainer(
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: BizColors.lime,
+                  borderRadius: BorderRadius.circular(99),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: lalezar(24, Colors.white)),
-                      if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          style: vazir(
-                            12.5,
-                            Colors.white.withValues(alpha: .65),
-                          ),
-                        ),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: lalezar(24, Colors.white)),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: vazir(12.5, Colors.white.withValues(alpha: .65)),
+                      ),
+                  ],
                 ),
-                ?trailing,
-              ],
-            ),
-            if (child != null) ...[const SizedBox(height: 16), child!],
-          ],
-        ),
+              ),
+              ?trailing,
+            ],
+          ),
+          if (child != null) ...[const SizedBox(height: 16), child!],
+        ],
       ),
     );
   }
@@ -465,7 +549,7 @@ class BizButton extends StatelessWidget {
     final button = FilledButton.icon(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: dark ? BizColors.black : BizColors.lime,
+        backgroundColor: dark ? BizColors.blackGlass : BizColors.lime,
         foregroundColor: fg,
         disabledBackgroundColor: context.pal.border,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
@@ -1005,10 +1089,12 @@ class TagChip extends StatelessWidget {
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: selected ? BizColors.black : color.withValues(alpha: .13),
+        color: selected ? BizColors.blackGlass : color.withValues(alpha: .13),
         borderRadius: BorderRadius.circular(99),
         border: Border.all(
-          color: selected ? BizColors.black : color.withValues(alpha: .45),
+          color: selected
+              ? Colors.white.withValues(alpha: .14)
+              : color.withValues(alpha: .45),
         ),
       ),
       child: Row(

@@ -264,7 +264,7 @@ class _BizGlobalSearchPageState extends State<BizGlobalSearchPage> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: BizColors.black,
+                          color: BizColors.blackGlass,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         alignment: Alignment.center,

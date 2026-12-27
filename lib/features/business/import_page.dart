@@ -304,7 +304,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: i <= _step ? BizColors.black : pal.surface,
+                    color: i <= _step ? BizColors.blackGlass : pal.surface,
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: i <= _step ? BizColors.lime : pal.border,
