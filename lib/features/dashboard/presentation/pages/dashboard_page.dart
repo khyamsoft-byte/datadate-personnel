@@ -1165,7 +1165,9 @@ class _OverdueCard extends StatelessWidget {
       onTap: () => context.push('/invoices'),
       child: _WhiteCard(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        borderColor: hasOverdue ? context.pal.dangerSoft : context.pal.border,
+        // ته‌رنگ لیمویی ملایم روی کل باکس سررسیدهای گذشته، در هر دو تم.
+        tint: _lime.withValues(alpha: context.pal.isDark ? 0.16 : 0.22),
+        borderColor: _lime.withValues(alpha: context.pal.isDark ? 0.55 : 0.7),
         child: Row(
           children: [
             Container(
@@ -1498,23 +1500,33 @@ class _FollowUpChip extends StatelessWidget {
 
 // ------------------------------------------------------------ اجزای مشترک
 class _WhiteCard extends StatelessWidget {
-  const _WhiteCard({required this.child, this.padding, this.borderColor});
+  const _WhiteCard({required this.child, this.padding, this.borderColor, this.tint});
 
   final Widget child;
   final EdgeInsets? padding;
   final Color? borderColor;
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
     // کارت‌های پیشخوان (KPI، اقدام سریع، بنتو، لیست‌ها) لیکوئید گلس‌اند؛
     // رنگ شیری نیمه‌شفاف خوانایی متن تیره را حفظ می‌کند.
-    return GlassPanel(
+    final panel = GlassPanel(
       radius: 24,
       padding: padding ?? const EdgeInsets.all(16),
-      tint: borderColor == null
-          ? (context.pal.isDark ? context.pal.surface.withValues(alpha: 0.88) : Colors.white.withValues(alpha: 0.66))
-          : borderColor!.withValues(alpha: 0.35),
+      tint: tint ??
+          (borderColor == null
+              ? (context.pal.isDark ? context.pal.surface.withValues(alpha: 0.88) : Colors.white.withValues(alpha: 0.66))
+              : borderColor!.withValues(alpha: 0.35)),
       child: child,
+    );
+    if (tint == null || borderColor == null) return panel;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: borderColor!, width: 1.2),
+      ),
+      child: panel,
     );
   }
 }
