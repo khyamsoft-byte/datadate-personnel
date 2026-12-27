@@ -877,72 +877,10 @@ class _WeekChecksSemicircle extends StatelessWidget {
                       ),
                     ),
                   ),
-                  for (final day in days)
-                    _WeekDayLabel(
-                      day: day,
-                      width: width,
-                      height: height,
-                      progress: progress,
-                    ),
                 ],
               ),
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-class _WeekDayLabel extends StatelessWidget {
-  const _WeekDayLabel({
-    required this.day,
-    required this.width,
-    required this.height,
-    required this.progress,
-  });
-
-  final WeekDayCheckPressure day;
-  final double width;
-  final double height;
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final center = Offset(width / 2, height - 8);
-    final radius = math.min(width / 2 - 10, height - 10) - 12;
-    // شنبه راستِ پایین، جمعه چپِ پایین (خوانش راست‌به‌چپ).
-    final angle = math.pi * (1 - (day.weekday + .5) / 7) + math.pi;
-    final pos = Offset(
-      center.dx + radius * math.cos(angle),
-      center.dy + radius * math.sin(angle),
-    );
-    final strong = day.intensity > .55;
-    final dark = context.pal.isDark;
-    return Positioned(
-      left: pos.dx - 27,
-      top: pos.dy - 9,
-      width: 54,
-      child: Opacity(
-        opacity: progress.clamp(0, 1),
-        child: Transform.rotate(
-          // مماس بر قوس، محدودشده تا برچسب خوانا بماند.
-          angle: ((angle - 2 * math.pi) + math.pi / 2).clamp(-.95, .95),
-          child: Text(
-            day.weekdayName,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 8.5,
-              fontWeight: day.isToday || strong
-                  ? FontWeight.w900
-                  : FontWeight.w700,
-              color: strong ? _black : (dark ? Colors.white : _limeDeep),
-              shadows: strong || !dark
-                  ? null
-                  : const [Shadow(color: Colors.black54, blurRadius: 4)],
-            ),
-          ),
         ),
       ),
     );
