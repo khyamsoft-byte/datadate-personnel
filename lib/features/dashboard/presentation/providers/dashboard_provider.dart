@@ -137,6 +137,11 @@ class DashboardProvider extends ChangeNotifier {
       .where((i) => DashboardPeriod.today.contains(i.issuedAt))
       .fold<num>(0, (sum, i) => sum + i.grandTotal);
 
+  /// تعداد فاکتورهای صادرشدهٔ امروز (برای زبانهٔ خلاصهٔ هیرو).
+  int get todayInvoiceCount => _business.invoices
+      .where((i) => DashboardPeriod.today.contains(i.issuedAt))
+      .length;
+
   /// فاکتورهای باز (پرداخت‌نشده یا نیمه‌پرداخت)، جدیدترین اول.
   List<Invoice> get openInvoices {
     final list =

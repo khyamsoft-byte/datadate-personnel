@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -308,9 +310,9 @@ class _DatadateGlassSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DatadateGlassSearchBar(
-        key: const ValueKey('dashboard-glass-search'),
-        onTap: () => context.push('/search'),
-      );
+    key: const ValueKey('dashboard-glass-search'),
+    onTap: () => context.push('/search'),
+  );
 }
 
 // ------------------------------------------------------------------ هیرو
@@ -328,72 +330,198 @@ class _Hero extends StatelessWidget {
     final salesLabel = dashboard.period == DashboardPeriod.today
         ? 'فروش امروز'
         : 'فروش ${dashboard.period.label}';
-    return BlackGlassContainer(
-      radius: 28,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
+    // زبانهٔ لیمویی زیر کانتینر اول: تاریخ جلالی و خلاصهٔ امروز کسب‌وکار
+    // با دادهٔ واقعی (فاکتور و فروش امروز و پرسنل حاضر).
+    final summary =
+        '${FaNum.ofInt(dashboard.todayInvoiceCount)} فاکتور · '
+        'فروش ${_moneyShort(dashboard.todaySales.toDouble())} · '
+        '${FaNum.ofInt(dashboard.presentCount)} از '
+        '${FaNum.ofInt(dashboard.totalEmployees)} حاضر';
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 14,
+          right: 14,
+          bottom: 0,
+          child: Container(
+            key: const ValueKey('dashboard-lime-tab'),
+            height: 76,
+            alignment: Alignment.bottomCenter,
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            decoration: BoxDecoration(
+              color: _lime,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(24),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _lime.withValues(alpha: .45),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: _LimeTabText(
+              dateLabel: '${jalali.weekdayName} ${jalali.long}',
+              summary: summary,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 46),
+          child: BlackGlassContainer(
+            radius: 28,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      greeting,
-                      style: const TextStyle(
-                        fontFamily: 'Lalezar',
-                        fontSize: 29,
-                        height: 1.15,
-                        color: Colors.white,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            greeting,
+                            style: const TextStyle(
+                              fontFamily: 'Lalezar',
+                              fontSize: 29,
+                              height: 1.15,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${jalali.weekdayName} ${jalali.long} · خلاصه امروز کسب‌وکارت',
+                            style: const TextStyle(fontSize: 12, color: _lime),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${jalali.weekdayName} ${jalali.long} · خلاصه امروز کسب‌وکارت',
-                      style: const TextStyle(fontSize: 12, color: _lime),
+                    ClearGlassCircle(
+                      size: 84,
+                      child: Image.asset(
+                        'assets/icons3d/dashboard.png',
+                        width: 64,
+                        height: 64,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              ClearGlassCircle(
-                size: 84,
-                child: Image.asset(
-                  'assets/icons3d/dashboard.png',
-                  width: 64,
-                  height: 64,
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    _HeroStat(
+                      label: salesLabel,
+                      value: dashboard.periodSales.toDouble(),
+                      format: _moneyShort,
+                      limeValue: true,
+                    ),
+                    const SizedBox(width: 10),
+                    _HeroStat(
+                      label: 'پرسنل حاضر',
+                      value: dashboard.presentCount.toDouble(),
+                      format: (v) =>
+                          '${FaNum.ofInt(v.round())} از ${FaNum.ofInt(dashboard.totalEmployees)} نفر',
+                    ),
+                    const SizedBox(width: 10),
+                    _HeroStat(
+                      label: 'فاکتور باز',
+                      value: dashboard.openInvoiceCount.toDouble(),
+                      format: (v) => '${FaNum.ofInt(v.round())} فاکتور',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// متن زبانهٔ لیمویی: تاریخ جلالی و ساعت زنده (هر ثانیه به‌روز می‌شود)
+/// در خط اول و خلاصهٔ امروز کسب‌وکار در خط دوم.
+class _LimeTabText extends StatefulWidget {
+  const _LimeTabText({required this.dateLabel, required this.summary});
+  final String dateLabel;
+  final String summary;
+
+  @override
+  State<_LimeTabText> createState() => _LimeTabTextState();
+}
+
+class _LimeTabTextState extends State<_LimeTabText> {
+  Timer? _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String get _clock {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return FaNum.convert(
+      '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedSparkles,
+              size: 15,
+              color: _black,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '${widget.dateLabel} · ساعت $_clock',
+                key: const ValueKey('dashboard-lime-tab-clock'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: _black,
                 ),
               ),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          widget.summary,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF2E3A12),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _HeroStat(
-                label: salesLabel,
-                value: dashboard.periodSales.toDouble(),
-                format: _moneyShort,
-                limeValue: true,
-              ),
-              const SizedBox(width: 10),
-              _HeroStat(
-                label: 'پرسنل حاضر',
-                value: dashboard.presentCount.toDouble(),
-                format: (v) =>
-                    '${FaNum.ofInt(v.round())} از ${FaNum.ofInt(dashboard.totalEmployees)} نفر',
-              ),
-              const SizedBox(width: 10),
-              _HeroStat(
-                label: 'فاکتور باز',
-                value: dashboard.openInvoiceCount.toDouble(),
-                format: (v) => '${FaNum.ofInt(v.round())} فاکتور',
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -631,7 +759,9 @@ class _KpiCard extends StatelessWidget {
         'مانده',
         dashboard.periodRemaining.toDouble(),
         _moneyShort,
-        dashboard.periodRemaining > 0 ? const Color(0xFFC25E2E) : context.pal.textPrimary,
+        dashboard.periodRemaining > 0
+            ? const Color(0xFFC25E2E)
+            : context.pal.textPrimary,
       ),
     ];
     return _WhiteCard(
@@ -651,7 +781,8 @@ class _KpiCard extends StatelessWidget {
           Row(
             children: [
               for (var i = 0; i < cells.length; i++) ...[
-                if (i > 0) Container(width: 1, height: 38, color: context.pal.border),
+                if (i > 0)
+                  Container(width: 1, height: 38, color: context.pal.border),
                 Expanded(
                   child: Column(
                     children: [
@@ -673,7 +804,10 @@ class _KpiCard extends StatelessWidget {
                         child: Text(
                           cells[i].$1,
                           maxLines: 1,
-                          style: TextStyle(fontSize: 10, color: context.pal.textMuted),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: context.pal.textMuted,
+                          ),
                         ),
                       ),
                     ],
@@ -887,7 +1021,9 @@ class _WeekChart extends StatelessWidget {
                             fontWeight: days[i].isToday
                                 ? FontWeight.w800
                                 : FontWeight.w500,
-                            color: days[i].isToday ? (context.pal.isDark ? _lime : _limeDeep) : context.pal.textMuted,
+                            color: days[i].isToday
+                                ? (context.pal.isDark ? _lime : _limeDeep)
+                                : context.pal.textMuted,
                           ),
                         ),
                       ],
@@ -1207,7 +1343,10 @@ class _OverdueCard extends StatelessWidget {
                     hasOverdue
                         ? '${FaNum.ofInt(overdue.length)} فاکتور · مانده ${Fmt.compactMoney(dashboard.overdueRemaining)}'
                         : 'فاکتور سررسیدگذشته‌ای ندارید.',
-                    style: TextStyle(fontSize: 11.5, color: context.pal.textMuted),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.pal.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -1303,7 +1442,10 @@ class _InvoiceRow extends StatelessWidget {
                     'فاکتور ${FaNum.convert(invoice.number)} · مانده ${Fmt.compactMoney(invoice.remaining)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: context.pal.textMuted),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.pal.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -1450,7 +1592,10 @@ class _FollowUpRow extends StatelessWidget {
                   Text(
                     '${jalali.relativeLabel()} ${jalali.short} · ${Fmt.clock(item.scheduledAt)}',
                     maxLines: 1,
-                    style: TextStyle(fontSize: 10.5, color: context.pal.textMuted),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: context.pal.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -1500,7 +1645,12 @@ class _FollowUpChip extends StatelessWidget {
 
 // ------------------------------------------------------------ اجزای مشترک
 class _WhiteCard extends StatelessWidget {
-  const _WhiteCard({required this.child, this.padding, this.borderColor, this.tint});
+  const _WhiteCard({
+    required this.child,
+    this.padding,
+    this.borderColor,
+    this.tint,
+  });
 
   final Widget child;
   final EdgeInsets? padding;
@@ -1514,9 +1664,12 @@ class _WhiteCard extends StatelessWidget {
     final panel = GlassPanel(
       radius: 24,
       padding: padding ?? const EdgeInsets.all(16),
-      tint: tint ??
+      tint:
+          tint ??
           (borderColor == null
-              ? (context.pal.isDark ? context.pal.surface.withValues(alpha: 0.88) : Colors.white.withValues(alpha: 0.66))
+              ? (context.pal.isDark
+                    ? context.pal.surface.withValues(alpha: 0.88)
+                    : Colors.white.withValues(alpha: 0.66))
               : borderColor!.withValues(alpha: 0.35)),
       child: child,
     );
