@@ -14,6 +14,11 @@ enum SyncCollection {
   shifts('shifts', 'شیفت‌ها'),
   invoices('invoices', 'فاکتورها'),
   payroll('payrolls', 'حقوق و دستمزد'),
+  customers('customers', 'مشتری‌ها'),
+  checks('checks', 'چک‌ها'),
+  projects('projects', 'پروژه‌ها'),
+  inventory('inventory_items', 'کالا و انبارداری'),
+  quotations('quotations', 'پیش‌فاکتورها'),
   businessProfile('businesses', 'پروفایل کسب‌وکار');
 
   const SyncCollection(this.table, this.labelFa);
@@ -42,14 +47,14 @@ class SyncQueueItem {
   int attempts;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'collection': collection.name,
-        'localId': localId,
-        'payload': payload,
-        'isDelete': isDelete,
-        'queuedAt': queuedAt.toIso8601String(),
-        'attempts': attempts,
-      };
+    'id': id,
+    'collection': collection.name,
+    'localId': localId,
+    'payload': payload,
+    'isDelete': isDelete,
+    'queuedAt': queuedAt.toIso8601String(),
+    'attempts': attempts,
+  };
 
   static SyncQueueItem? fromJson(Map<String, dynamic> json) {
     final collection = SyncCollection.values
@@ -63,7 +68,8 @@ class SyncQueueItem {
       payload: (json['payload'] as Map?)?.cast<String, dynamic>() ?? {},
       isDelete: json['isDelete'] == true,
       queuedAt:
-          DateTime.tryParse(json['queuedAt']?.toString() ?? '') ?? DateTime.now(),
+          DateTime.tryParse(json['queuedAt']?.toString() ?? '') ??
+          DateTime.now(),
       attempts: (json['attempts'] as num?)?.toInt() ?? 0,
     );
   }
@@ -137,8 +143,7 @@ class SyncService extends ChangeNotifier {
         final list = jsonDecode(rawQueue) as List;
         for (final item in list) {
           if (item is Map) {
-            final parsed =
-                SyncQueueItem.fromJson(item.cast<String, dynamic>());
+            final parsed = SyncQueueItem.fromJson(item.cast<String, dynamic>());
             if (parsed != null) _queue.add(parsed);
           }
         }
@@ -177,7 +182,9 @@ class SyncService extends ChangeNotifier {
   Future<void> _persistQueue() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        _queueKey, jsonEncode(_queue.map((e) => e.toJson()).toList()));
+      _queueKey,
+      jsonEncode(_queue.map((e) => e.toJson()).toList()),
+    );
   }
 
   Future<void> _persistCache(SyncCollection c) async {
@@ -187,7 +194,9 @@ class SyncService extends ChangeNotifier {
 
   /// ثبت تغییر برای ارسال؛ اگر آنلاین باشیم بلافاصله تلاش می‌شود.
   Future<void> enqueueUpsert(
-      SyncCollection collection, Map<String, dynamic> record) async {
+    SyncCollection collection,
+    Map<String, dynamic> record,
+  ) async {
     await load();
     final localId = record['id']?.toString() ?? '';
     if (localId.isEmpty) {
@@ -198,15 +207,18 @@ class SyncService extends ChangeNotifier {
     _upsertCache(collection, record);
     await _persistCache(collection);
     _queue.removeWhere(
-        (q) => q.collection == collection && q.localId == localId);
-    _queue.add(SyncQueueItem(
-      id: '${collection.name}-$localId-${DateTime.now().microsecondsSinceEpoch}',
-      collection: collection,
-      localId: localId,
-      payload: Map<String, dynamic>.from(record),
-      isDelete: false,
-      queuedAt: DateTime.now(),
-    ));
+      (q) => q.collection == collection && q.localId == localId,
+    );
+    _queue.add(
+      SyncQueueItem(
+        id: '${collection.name}-$localId-${DateTime.now().microsecondsSinceEpoch}',
+        collection: collection,
+        localId: localId,
+        payload: Map<String, dynamic>.from(record),
+        isDelete: false,
+        queuedAt: DateTime.now(),
+      ),
+    );
     await _persistQueue();
     notifyListeners();
     unawaited(flushQueue());
@@ -218,15 +230,18 @@ class SyncService extends ChangeNotifier {
     _cache[collection]?.removeWhere((r) => r['id']?.toString() == localId);
     await _persistCache(collection);
     _queue.removeWhere(
-        (q) => q.collection == collection && q.localId == localId);
-    _queue.add(SyncQueueItem(
-      id: '${collection.name}-$localId-${DateTime.now().microsecondsSinceEpoch}',
-      collection: collection,
-      localId: localId,
-      payload: {'id': localId},
-      isDelete: true,
-      queuedAt: DateTime.now(),
-    ));
+      (q) => q.collection == collection && q.localId == localId,
+    );
+    _queue.add(
+      SyncQueueItem(
+        id: '${collection.name}-$localId-${DateTime.now().microsecondsSinceEpoch}',
+        collection: collection,
+        localId: localId,
+        payload: {'id': localId},
+        isDelete: true,
+        queuedAt: DateTime.now(),
+      ),
+    );
     await _persistQueue();
     notifyListeners();
     unawaited(flushQueue());
@@ -234,8 +249,9 @@ class SyncService extends ChangeNotifier {
 
   void _upsertCache(SyncCollection c, Map<String, dynamic> record) {
     final list = _cache.putIfAbsent(c, () => []);
-    final idx =
-        list.indexWhere((r) => r['id']?.toString() == record['id']?.toString());
+    final idx = list.indexWhere(
+      (r) => r['id']?.toString() == record['id']?.toString(),
+    );
     if (idx >= 0) {
       list[idx] = Map<String, dynamic>.from(record);
     } else {
@@ -244,62 +260,110 @@ class SyncService extends ChangeNotifier {
   }
 
   /// ستون‌های تایپ‌دار جدول را از روی رکورد پر می‌کند (best-effort).
-  Map<String, dynamic> _typedColumns(
-      SyncCollection c, Map<String, dynamic> r) {
+  Map<String, dynamic> _typedColumns(SyncCollection c, Map<String, dynamic> r) {
     String? s(String key) => r[key]?.toString();
     String? iso(String key) {
       final v = s(key);
       return (v != null && DateTime.tryParse(v) != null) ? v : null;
     }
+
     num? n(String key) =>
         r[key] is num ? r[key] as num : num.tryParse('${r[key]}');
     return switch (c) {
       SyncCollection.personnel => {
-          'full_name': s('fullName') ?? s('name'),
-          'phone': s('phone'),
-          'role_title': s('roleTitle') ?? s('role'),
-        },
+        'full_name': s('fullName') ?? s('name'),
+        'phone': s('phone'),
+        'role_title': s('roleTitle') ?? s('role'),
+      },
       SyncCollection.attendance => {
-          'personnel_local_id': s('personnelId') ?? s('employeeId'),
-          'work_date': iso('workDate') ?? iso('date'),
-          'check_in_at': iso('checkInAt'),
-          'check_out_at': iso('checkOutAt'),
-        },
+        'personnel_local_id': s('personnelId') ?? s('employeeId'),
+        'work_date': iso('workDate') ?? iso('date'),
+        'check_in_at': iso('checkInAt'),
+        'check_out_at': iso('checkOutAt'),
+      },
       SyncCollection.shifts => {
-          'personnel_local_id': s('personnelId') ?? s('employeeId'),
-          'title': s('title'),
-          'starts_at': iso('startsAt') ?? iso('startAt'),
-          'ends_at': iso('endsAt') ?? iso('endAt'),
-        },
+        'personnel_local_id': s('personnelId') ?? s('employeeId'),
+        'title': s('title'),
+        'starts_at': iso('startsAt') ?? iso('startAt'),
+        'ends_at': iso('endsAt') ?? iso('endAt'),
+      },
       SyncCollection.invoices => {
-          if (_isUuid(s('customerId'))) 'customer_id': s('customerId'),
-          if (_isUuid(s('projectId'))) 'project_id': s('projectId'),
-          'number': s('number'),
-          'customer_name': s('customerName'),
-          'customer_phone': s('customerPhone'),
-          'total': n('total') ?? 0,
-          'paid_amount': n('paidAmount') ?? 0,
-          'issued_at': iso('issuedAt'),
-        },
+        if (_isUuid(s('customerId'))) 'customer_id': s('customerId'),
+        if (_isUuid(s('projectId'))) 'project_id': s('projectId'),
+        'number': s('number'),
+        'customer_name': s('customerName'),
+        'customer_phone': s('customerPhone'),
+        'total': n('total') ?? 0,
+        'paid_amount': n('paidAmount') ?? 0,
+        'issued_at': iso('issuedAt'),
+      },
       SyncCollection.payroll => {
-          'personnel_local_id': s('personnelId') ?? s('employeeId'),
-          'period': s('period'),
-          'gross_amount': n('grossAmount') ?? 0,
-          'deductions': n('deductions') ?? 0,
-          'net_amount': n('netAmount') ?? 0,
+        'personnel_local_id': s('personnelId') ?? s('employeeId'),
+        'period': s('period'),
+        'gross_amount': n('grossAmount') ?? 0,
+        'deductions': n('deductions') ?? 0,
+        'net_amount': n('netAmount') ?? 0,
+      },
+      SyncCollection.customers => {
+        'name': s('name') ?? 'مشتری',
+        'phone': s('phone'),
+        'address': s('address'),
+        'national_id': s('nationalId'),
+        'notes': s('notes'),
+      },
+      SyncCollection.checks => {
+        'kind': s('direction') == 'issued' ? 'issued' : 'received',
+        'amount': n('amount') ?? 0,
+        'bank': s('bank'),
+        'check_number': s('checkNumber'),
+        'due_date': iso('dueAt')?.substring(0, 10),
+        'status': switch (s('status')) {
+          'collected' => 'cleared',
+          'bounced' => 'bounced',
+          _ => 'pending',
         },
+        'note': s('note'),
+      },
+      SyncCollection.projects => {
+        'title': s('name') ?? 'پروژه',
+        'status': switch (s('status')) {
+          'done' => 'done',
+          'paused' => 'on_hold',
+          'cancelled' => 'cancelled',
+          _ => 'active',
+        },
+      },
+      SyncCollection.inventory => {
+        'name': s('name') ?? 'کالا',
+        'sku': s('barcode'),
+        'unit': s('unit'),
+        'stock_qty': n('stockQty') ?? 0,
+        'min_stock': n('minStock') ?? 0,
+        'purchase_price': n('purchasePrice') ?? 0,
+        'sale_price': n('salePrice') ?? 0,
+      },
+      SyncCollection.quotations => {
+        'number': s('number'),
+        'status': switch (s('status')) {
+          'sent' || 'accepted' || 'rejected' || 'expired' => s('status'),
+          _ => 'draft',
+        },
+        'total': n('total') ?? n('grandTotal') ?? 0,
+        'notes': s('notes'),
+      },
       SyncCollection.businessProfile => {
-          'name': s('name'),
-          'phone': s('phone'),
-          'address': s('address'),
-        },
+        'name': s('name'),
+        'phone': s('phone'),
+        'address': s('address'),
+      },
     };
   }
 
   static bool _isUuid(String? v) =>
       v != null &&
-      RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-          .hasMatch(v);
+      RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+      ).hasMatch(v);
 
   String? _preconditionError() {
     if (!_store.hasConfig) {
@@ -333,23 +397,24 @@ class SyncService extends ChangeNotifier {
       while (!done && item.attempts < maxAttemptsPerItem) {
         try {
           if (item.collection == SyncCollection.businessProfile) {
-            await client.from('businesses').update({
-              ..._typedColumns(item.collection, item.payload)
-                ..removeWhere((_, v) => v == null),
-              'payload': item.payload,
-            }).eq('id', _businessId!);
+            await client
+                .from('businesses')
+                .update({
+                  ..._typedColumns(item.collection, item.payload)
+                    ..removeWhere((_, v) => v == null),
+                  'payload': item.payload,
+                })
+                .eq('id', _businessId!);
           } else {
-            await client.from(item.collection.table).upsert(
-              {
-                'business_id': _businessId,
-                'local_id': item.localId,
-                ..._typedColumns(item.collection, item.payload),
-                'payload': item.payload,
-                'deleted_at':
-                    item.isDelete ? DateTime.now().toUtc().toIso8601String() : null,
-              },
-              onConflict: 'business_id,local_id',
-            );
+            await client.from(item.collection.table).upsert({
+              'business_id': _businessId,
+              'local_id': item.localId,
+              ..._typedColumns(item.collection, item.payload),
+              'payload': item.payload,
+              'deleted_at': item.isDelete
+                  ? DateTime.now().toUtc().toIso8601String()
+                  : null,
+            }, onConflict: 'business_id,local_id');
           }
           done = true;
         } catch (e) {
@@ -357,7 +422,8 @@ class SyncService extends ChangeNotifier {
           _lastErrorFa = cloudErrorFa(e);
           if (item.attempts < maxAttemptsPerItem) {
             await Future<void>.delayed(
-                Duration(milliseconds: 600 * item.attempts));
+              Duration(milliseconds: 600 * item.attempts),
+            );
           }
         }
       }
@@ -392,8 +458,7 @@ class SyncService extends ChangeNotifier {
             .eq('id', _businessId!)
             .maybeSingle();
         if (row == null) return cached(collection);
-        final payload =
-            (row['payload'] as Map?)?.cast<String, dynamic>() ?? {};
+        final payload = (row['payload'] as Map?)?.cast<String, dynamic>() ?? {};
         final record = <String, dynamic>{
           ...payload,
           'id': row['id'],
@@ -414,8 +479,7 @@ class SyncService extends ChangeNotifier {
       final records = <Map<String, dynamic>>[];
       for (final row in rows) {
         if (row['deleted_at'] != null) continue;
-        final payload =
-            (row['payload'] as Map?)?.cast<String, dynamic>() ?? {};
+        final payload = (row['payload'] as Map?)?.cast<String, dynamic>() ?? {};
         records.add({...payload, 'id': payload['id'] ?? row['local_id']});
       }
       _cache[collection] = records;
@@ -435,7 +499,11 @@ class SyncService extends ChangeNotifier {
     await load();
     if (_syncing) {
       return const SyncResult(
-          pushed: 0, pulled: 0, failed: 0, messageFa: 'همگام‌سازی در حال انجام است…');
+        pushed: 0,
+        pulled: 0,
+        failed: 0,
+        messageFa: 'همگام‌سازی در حال انجام است…',
+      );
     }
     _syncing = true;
     notifyListeners();
@@ -450,12 +518,17 @@ class SyncService extends ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_lastSyncKey, _lastSyncAt!.toIso8601String());
       }
-      final message = _lastErrorFa ??
+      final message =
+          _lastErrorFa ??
           (failed > 0
               ? '$pushed تغییر ارسال شد؛ $failed تغییر هنوز در صف است.'
               : 'همگام‌سازی کامل شد.');
       return SyncResult(
-          pushed: pushed, pulled: pulled, failed: failed, messageFa: message);
+        pushed: pushed,
+        pulled: pulled,
+        failed: failed,
+        messageFa: message,
+      );
     } finally {
       _syncing = false;
       notifyListeners();
@@ -465,8 +538,7 @@ class SyncService extends ChangeNotifier {
   /// اشتراک زنده روی فاکتورها و حضور و غیاب همان کسب‌وکار.
   /// [onChange] با نام جدول و رکورد جدید (یا null هنگام حذف) صدا زده می‌شود.
   Future<bool> subscribeRealtime({
-    required void Function(String table, Map<String, dynamic>? record)
-        onChange,
+    required void Function(String table, Map<String, dynamic>? record) onChange,
   }) async {
     await load();
     if (_preconditionError() != null) return false;
@@ -488,7 +560,10 @@ class SyncService extends ChangeNotifier {
       }
       final payloadMap =
           (row['payload'] as Map?)?.cast<String, dynamic>() ?? {};
-      onChange(table, {...payloadMap, 'id': payloadMap['id'] ?? row['local_id']});
+      onChange(table, {
+        ...payloadMap,
+        'id': payloadMap['id'] ?? row['local_id'],
+      });
     }
 
     _channel = client
@@ -518,7 +593,9 @@ class SyncService extends ChangeNotifier {
     if (channel != null) {
       try {
         await _store.client?.removeChannel(channel);
-      } catch (_) {/* کانال قبلاً بسته شده است */}
+      } catch (_) {
+        /* کانال قبلاً بسته شده است */
+      }
     }
     notifyListeners();
   }

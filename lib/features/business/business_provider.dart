@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -5,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../cloud/supabase_config_store.dart';
+import '../cloud/sync_service.dart';
 import 'business_models.dart';
 import 'excel_import.dart';
 import 'settings_models.dart';
@@ -226,11 +229,29 @@ class BusinessSuiteProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _persistInvoices() =>
-      _save(_kInvoices, jsonEncode(invoices.map((e) => e.toJson()).toList()));
-  Future<void> _persistAttendance() => _save(
+  /// ذخیرهٔ محلی اول؛ اگر اتصال ابری تنظیم شده باشد رکوردها در صف
+  /// آفلاین همگام‌سازی هم ثبت می‌شوند. در حالت محلی هیچ کاری نمی‌کند.
+  Future<void> _persistAndSync(
+    String key,
+    List<Map<String, dynamic>> records,
+    SyncCollection collection,
+  ) async {
+    await _save(key, jsonEncode(records));
+    if (!SupabaseConfigStore.instance.hasConfig) return;
+    for (final record in records) {
+      unawaited(SyncService.instance.enqueueUpsert(collection, record));
+    }
+  }
+
+  Future<void> _persistInvoices() => _persistAndSync(
+    _kInvoices,
+    invoices.map((e) => e.toJson()).toList(),
+    SyncCollection.invoices,
+  );
+  Future<void> _persistAttendance() => _persistAndSync(
     _kAttendance,
-    jsonEncode(attendance.map((e) => e.toJson()).toList()),
+    attendance.map((e) => e.toJson()).toList(),
+    SyncCollection.attendance,
   );
   Future<void> _persistRequests() =>
       _save(_kRequests, jsonEncode(requests.map((e) => e.toJson()).toList()));
@@ -238,18 +259,31 @@ class BusinessSuiteProvider extends ChangeNotifier {
     _kPayroll,
     jsonEncode(payrollAdjustments.values.map((e) => e.toJson()).toList()),
   );
-  Future<void> _persistCustomers() =>
-      _save(_kCustomers, jsonEncode(customers.map((e) => e.toJson()).toList()));
-  Future<void> _persistProjects() =>
-      _save(_kProjects, jsonEncode(projects.map((e) => e.toJson()).toList()));
-  Future<void> _persistChecks() =>
-      _save(_kChecks, jsonEncode(checks.map((e) => e.toJson()).toList()));
-  Future<void> _persistQuotations() => _save(
-    _kQuotations,
-    jsonEncode(quotations.map((e) => e.toJson()).toList()),
+  Future<void> _persistCustomers() => _persistAndSync(
+    _kCustomers,
+    customers.map((e) => e.toJson()).toList(),
+    SyncCollection.customers,
   );
-  Future<void> _persistInventory() =>
-      _save(_kInventory, jsonEncode(inventory.map((e) => e.toJson()).toList()));
+  Future<void> _persistProjects() => _persistAndSync(
+    _kProjects,
+    projects.map((e) => e.toJson()).toList(),
+    SyncCollection.projects,
+  );
+  Future<void> _persistChecks() => _persistAndSync(
+    _kChecks,
+    checks.map((e) => e.toJson()).toList(),
+    SyncCollection.checks,
+  );
+  Future<void> _persistQuotations() => _persistAndSync(
+    _kQuotations,
+    quotations.map((e) => e.toJson()).toList(),
+    SyncCollection.quotations,
+  );
+  Future<void> _persistInventory() => _persistAndSync(
+    _kInventory,
+    inventory.map((e) => e.toJson()).toList(),
+    SyncCollection.inventory,
+  );
   Future<void> _persistFollowUps() =>
       _save(_kFollowUps, jsonEncode(followUps.map((e) => e.toJson()).toList()));
   Future<void> _persistMovements() => _save(

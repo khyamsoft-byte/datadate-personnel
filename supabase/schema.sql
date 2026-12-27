@@ -648,14 +648,13 @@ create table if not exists public.customers (
   unique (business_id, local_id)
 );
 
--- اتصال فاکتور به مشتری (اجباری؛ مشتری دارای فاکتور حذف نمی‌شود)
--- نکته: اگر روی دیتابیس موجود فاکتور بدون مشتری باشد، set not null خطا
--- می‌دهد؛ ابتدا customer_id آن‌ها را پر کنید.
+-- اتصال فاکتور به مشتری (مشتری دارای فاکتور حذف نمی‌شود)
 alter table public.invoices
   add column if not exists customer_id uuid
   references public.customers (id) on delete restrict;
+-- فروش نقدی مشتری ثبت‌شده ندارد؛ پس customer_id می‌تواند خالی باشد.
 alter table public.invoices
-  alter column customer_id set not null;
+  alter column customer_id drop not null;
 
 -- پرداخت‌های هر فاکتور
 create table if not exists public.payments (
@@ -1000,7 +999,7 @@ on conflict (code) do update set
 create table if not exists public.quotations (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
-  customer_id uuid not null references public.customers(id) on delete restrict,
+  customer_id uuid references public.customers(id) on delete restrict,
   converted_invoice_id uuid references public.invoices(id) on delete set null,
   local_id text, number text, status text not null default 'draft'
     check (status in ('draft','sent','accepted','rejected','expired')),

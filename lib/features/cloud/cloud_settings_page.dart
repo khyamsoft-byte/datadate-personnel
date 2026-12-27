@@ -76,7 +76,18 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
     _url.text = _store.url;
     _updateEndpoint.text = _store.updateEndpointUrl;
     _businessId.text = _sync.businessId ?? '';
-    if (_store.hasConfig) await _store.initializeIfConfigured();
+    if (_store.hasConfig) {
+      await _store.initializeIfConfigured();
+      await _sync.subscribeRealtime(
+        onChange: (table, record) {
+          // تغییر زنده از دستگاه دیگر: کش همان مجموعه تازه می‌شود.
+          final collection = SyncCollection.values
+              .where((c) => c.table == table)
+              .firstOrNull;
+          if (collection != null) _sync.pull(collection);
+        },
+      );
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -168,7 +179,9 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
                 CloudEntrance(
                   index: 0,
                   child: CloudOfflineBanner(
-                      store: _store, queueCount: _sync.queueCount),
+                    store: _store,
+                    queueCount: _sync.queueCount,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 CloudEntrance(index: 1, child: _headerCard(pal)),
@@ -277,7 +290,10 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
               'از داشبورد Supabase پروژه‌تان، آدرس (Project URL) و کلید عمومی '
               '(anon / publishable) را کپی کنید. هرگز کلید service_role را وارد نکنید.',
               style: TextStyle(
-                  fontSize: 11.5, color: pal.textMuted, height: 1.8),
+                fontSize: 11.5,
+                color: pal.textMuted,
+                height: 1.8,
+              ),
             ),
             const SizedBox(height: 16),
             Directionality(
@@ -313,8 +329,7 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
                 },
                 suffix: IconButton(
                   tooltip: _obscureKey ? 'نمایش کلید' : 'پنهان‌کردن کلید',
-                  onPressed: () =>
-                      setState(() => _obscureKey = !_obscureKey),
+                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
                   icon: HugeIcon(
                     icon: _obscureKey
                         ? HugeIcons.strokeRoundedView
@@ -345,7 +360,8 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
                 hint: 'https://example.com/version.json',
                 icon: HugeIcons.strokeRoundedDownload01,
                 keyboardType: TextInputType.url,
-                helper: 'اگر جدول app_versions نباشد، از این JSON خوانده می‌شود.',
+                helper:
+                    'اگر جدول app_versions نباشد، از این JSON خوانده می‌شود.',
               ),
             ),
             if (_store.needsRestart) ...[
@@ -363,8 +379,9 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
                   color: _testOk ? pal.successSoft : pal.dangerSoft,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
-                    color: (_testOk ? pal.success : pal.danger)
-                        .withValues(alpha: 0.4),
+                    color: (_testOk ? pal.success : pal.danger).withValues(
+                      alpha: 0.4,
+                    ),
                   ),
                 ),
                 child: Row(
@@ -463,8 +480,10 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
               const Spacer(),
               if (_sync.queueCount > 0)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: pal.warning.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -485,7 +504,11 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
             _sync.queueCount == 0
                 ? 'صف ارسال خالی است؛ همه تغییرات فرستاده شده‌اند.'
                 : 'تغییرات آفلاین در صف‌اند و با اتصال اینترنت خودکار ارسال می‌شوند.',
-            style: TextStyle(fontSize: 12, color: pal.textSecondary, height: 1.8),
+            style: TextStyle(
+              fontSize: 12,
+              color: pal.textSecondary,
+              height: 1.8,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -493,6 +516,34 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
                 ? 'هنوز همگام‌سازی کاملی انجام نشده است.'
                 : 'آخرین همگام‌سازی: ${_jalaliLabel(last)}',
             style: TextStyle(fontSize: 11.5, color: pal.textMuted),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _sync.realtimeActive
+                      ? const Color(0xFF8FB83A)
+                      : pal.textMuted,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  _sync.realtimeActive
+                      ? 'Realtime فعال است؛ تغییرات فاکتور و حضور دستگاه‌های دیگر زنده می‌رسد.'
+                      : 'Realtime فعال نیست؛ با اتصال ابری و شناسهٔ کسب‌وکار فعال می‌شود. حالت محلی بدون آن هم کامل کار می‌کند.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: pal.textMuted,
+                    height: 1.7,
+                  ),
+                ),
+              ),
+            ],
           ),
           if (_sync.lastErrorFa != null) ...[
             const SizedBox(height: 12),
@@ -502,7 +553,9 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
           CloudPressable(
             onTap: _sync.isSyncing ? null : _syncNow,
             child: SolidButton(
-              label: _sync.isSyncing ? 'در حال همگام‌سازی…' : 'همگام‌سازی اکنون',
+              label: _sync.isSyncing
+                  ? 'در حال همگام‌سازی…'
+                  : 'همگام‌سازی اکنون',
               icon: HugeIcons.strokeRoundedRefresh,
               loading: _sync.isSyncing,
               onPressed: _sync.isSyncing ? null : _syncNow,
@@ -536,7 +589,7 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
             subtitle: licenseState == null
                 ? 'لایسنسی فعال نیست.'
                 : 'پلن ${licenseState.planNameFa}'
-                    '${licenseState.daysRemaining == null ? '' : ' — ${FaNum.ofInt(licenseState.daysRemaining!)} روز مانده'}',
+                      '${licenseState.daysRemaining == null ? '' : ' — ${FaNum.ofInt(licenseState.daysRemaining!)} روز مانده'}',
             onTap: () => context.push('/license'),
           ),
         ],
@@ -590,7 +643,10 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
                 Text(
                   subtitle,
                   style: TextStyle(
-                      fontSize: 11.5, color: pal.textMuted, height: 1.6),
+                    fontSize: 11.5,
+                    color: pal.textMuted,
+                    height: 1.6,
+                  ),
                 ),
               ],
             ),
