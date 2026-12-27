@@ -413,7 +413,8 @@ class ProjectDetailPage extends StatelessWidget {
     final supplier = TextEditingController();
     final waste = TextEditingController(text: '0');
     String? inventoryItemId;
-    final inventory = context.read<BusinessSuiteProvider>().inventory;
+    final provider = context.read<BusinessSuiteProvider>();
+    final inventory = provider.activeInventory;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -453,7 +454,17 @@ class ProjectDetailPage extends StatelessWidget {
                             child: Text(stock.name),
                           ),
                       ],
-                      onChanged: (v) => setLocal(() => inventoryItemId = v),
+                      onChanged: (v) => setLocal(() {
+                        inventoryItemId = v;
+                        final stock = provider.inventoryById(v);
+                        if (stock != null) {
+                          if (name.text.trim().isEmpty) name.text = stock.name;
+                          unit.text = stock.unit;
+                          if (parseAmount(cost.text) == 0) {
+                            cost.text = amountText(stock.purchasePrice);
+                          }
+                        }
+                      }),
                     ),
                   ),
                 Row(
@@ -523,6 +534,7 @@ class ProjectDetailPage extends StatelessWidget {
             unitCost: parseAmount(cost.text),
             supplier: supplier.text.trim(),
             wastePercent: wasteValue,
+            inventoryItemId: inventoryItemId,
           ),
         ],
       ),

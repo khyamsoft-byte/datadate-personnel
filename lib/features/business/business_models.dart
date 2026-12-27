@@ -1096,6 +1096,7 @@ class ProjectMaterial {
     'unitCost': unitCost,
     'supplier': supplier,
     'wastePercent': wastePercent,
+    'inventoryItemId': inventoryItemId,
   };
 
   factory ProjectMaterial.fromJson(Map<String, dynamic> j) => ProjectMaterial(
@@ -1106,6 +1107,7 @@ class ProjectMaterial {
     unitCost: j['unitCost'] as num? ?? 0,
     supplier: j['supplier'] as String? ?? '',
     wastePercent: j['wastePercent'] as num? ?? 0,
+    inventoryItemId: j['inventoryItemId'] as String?,
   );
 }
 
@@ -1711,10 +1713,24 @@ class InventoryItem {
 enum StockMovementType {
   inStock('ورود'),
   outStock('خروج'),
+  purchase('خرید'),
+  sale('فروش'),
+  projectUse('مصرف پروژه'),
   adjustment('تعدیل');
 
   const StockMovementType(this.label);
   final String label;
+
+  /// خروج از انبار است؟ (خروج، فروش، مصرف پروژه)
+  bool get isOut =>
+      this == StockMovementType.outStock ||
+      this == StockMovementType.sale ||
+      this == StockMovementType.projectUse;
+
+  static StockMovementType fromKey(String? key) => values.firstWhere(
+    (t) => t.name == key,
+    orElse: () => StockMovementType.adjustment,
+  );
 }
 
 class StockMovement {
@@ -1726,13 +1742,21 @@ class StockMovement {
     required this.qty,
     this.note = '',
     this.reference = '',
+    this.unit = '',
+    this.balanceAfter,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
-  final String id, itemId, itemName, note, reference;
+  final String id, itemId, itemName, note, reference, unit;
   final StockMovementType type;
   final double qty;
+
+  /// ماندهٔ موجودی کالا بلافاصله بعد از این گردش (برای داده‌های قدیمی null).
+  final double? balanceAfter;
   final DateTime createdAt;
+
+  /// مقدار با علامت: ورود مثبت، خروج منفی (تعدیل بر اساس جهت ثبت‌شده).
+  double get signedQty => type.isOut ? -qty : qty;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -1742,6 +1766,8 @@ class StockMovement {
     'qty': qty,
     'note': note,
     'reference': reference,
+    'unit': unit,
+    'balanceAfter': balanceAfter,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -1749,13 +1775,12 @@ class StockMovement {
     id: j['id'] as String? ?? '',
     itemId: j['itemId'] as String? ?? '',
     itemName: j['itemName'] as String? ?? '',
-    type: StockMovementType.values.firstWhere(
-      (t) => t.name == j['type'],
-      orElse: () => StockMovementType.adjustment,
-    ),
+    type: StockMovementType.fromKey(j['type'] as String?),
     qty: (j['qty'] as num?)?.toDouble() ?? 0,
     note: j['note'] as String? ?? '',
     reference: j['reference'] as String? ?? '',
+    unit: j['unit'] as String? ?? '',
+    balanceAfter: (j['balanceAfter'] as num?)?.toDouble(),
     createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
   );
 }

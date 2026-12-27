@@ -41,6 +41,7 @@ class _InventoryPageState extends State<InventoryPage> {
   bool _archivedTab = false;
   bool _onlyLow = false;
   _ProductSort _sort = _ProductSort.stock;
+  StockMovementType? _movementFilter;
 
   // ---------------------------------------------------------- فرم کالا
   Future<void> _productForm([InventoryItem? existing]) async {
@@ -455,6 +456,7 @@ class _InventoryPageState extends State<InventoryPage> {
                   for (final t in [
                     StockMovementType.inStock,
                     StockMovementType.outStock,
+                    StockMovementType.purchase,
                   ])
                     BizChip(
                       label: t.label,
@@ -471,7 +473,11 @@ class _InventoryPageState extends State<InventoryPage> {
                 suffix: item.unit,
                 keyboardType: TextInputType.number,
               ),
-              BizTextField(controller: note, label: 'توضیح'),
+              BizTextField(
+                controller: note,
+                label: 'دلیل گردش',
+                hint: 'مثلاً خرید از تأمین‌کننده، برگشت از مشتری…',
+              ),
               if (error != null)
                 Text(
                   error!,
@@ -494,8 +500,7 @@ class _InventoryPageState extends State<InventoryPage> {
                   );
                   return;
                 }
-                if (type == StockMovementType.outStock &&
-                    value > item.stockQty) {
+                if (type.isOut && value > item.stockQty) {
                   setLocal(
                     () => error = 'مقدار خروج از موجودی فعلی بیشتر است.',
                   );
@@ -1245,6 +1250,9 @@ class _InventoryPageState extends State<InventoryPage> {
     List<InventoryItem> low,
   ) {
     final pal = context.pal;
+    final movements = provider.stockMovements
+        .where((m) => _movementFilter == null || m.type == _movementFilter)
+        .toList();
     return [
       Container(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -1264,16 +1272,10 @@ class _InventoryPageState extends State<InventoryPage> {
               style: vazir(12.5, Colors.white.withValues(alpha: .65)),
             ),
             const SizedBox(height: 2),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                CounterText(
-                  value: provider.inventoryPurchaseValue,
-                  money: true,
-                  style: lalezar(30, BizColors.lime),
-                ),
-              ],
+            CounterText(
+              value: provider.inventoryPurchaseValue,
+              money: true,
+              style: lalezar(30, BizColors.lime),
             ),
             const SizedBox(height: 14),
             Row(
@@ -1298,6 +1300,28 @@ class _InventoryPageState extends State<InventoryPage> {
           ],
         ),
       ),
+      const SizedBox(height: 14),
+      ChipFilterRow(
+        children: [
+          _folderChip(
+            label: 'همه گردش‌ها',
+            selected: _movementFilter == null,
+            onTap: () => setState(() => _movementFilter = null),
+          ),
+          for (final t in [
+            StockMovementType.inStock,
+            StockMovementType.outStock,
+            StockMovementType.purchase,
+            StockMovementType.sale,
+            StockMovementType.projectUse,
+          ])
+            _folderChip(
+              label: t.label,
+              selected: _movementFilter == t,
+              onTap: () => setState(() => _movementFilter = t),
+            ),
+        ],
+      ),
       Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 10),
         child: Row(
@@ -1309,13 +1333,9 @@ class _InventoryPageState extends State<InventoryPage> {
               ),
             ),
             InkWell(
-              onTap: provider.inventory.isEmpty
+              onTap: provider.activeInventory.isEmpty
                   ? null
-                  : () => shareTextFile(
-                      'inventory.csv',
-                      provider.csvInventory(),
-                      subject: 'گزارش ارزش انبار',
-                    ),
+                  : () => _valueReportSheet(provider),
               borderRadius: BorderRadius.circular(99),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1328,11 +1348,21 @@ class _InventoryPageState extends State<InventoryPage> {
           ],
         ),
       ),
-      if (provider.stockMovements.isEmpty)
-        const BizEmptyState(
+      if (movements.isEmpty)
+        BizEmptyState(
           icon3d: 'reports',
-          title: 'گردشی ثبت نشده',
-          message: 'ورود، خروج و کسر خودکار فاکتور/پروژه اینجا ثبت می‌شود.',
+          title: provider.stockMovements.isEmpty
+              ? 'گردشی ثبت نشده'
+              : 'گردشی با این فیلتر نیست',
+          message: provider.stockMovements.isEmpty
+              ? 'ورود، خروج، خرید، فروش و مصرف پروژه اینجا ثبت می‌شود.'
+              : 'فیلتر دیگری انتخاب کنید یا همه گردش‌ها را ببینید.',
+          actionLabel: provider.stockMovements.isEmpty
+              ? null
+              : 'همه گردش‌ها',
+          onAction: provider.stockMovements.isEmpty
+              ? null
+              : () => setState(() => _movementFilter = null),
         )
       else
         BizCard(
@@ -1340,15 +1370,198 @@ class _InventoryPageState extends State<InventoryPage> {
           radius: 24,
           child: Column(
             children: [
-              for (var i = 0; i < provider.stockMovements.take(50).length; i++) ...[
+              for (var i = 0; i < movements.take(50).length; i++) ...[
                 if (i > 0)
                   Divider(height: 1, indent: 16, endIndent: 16, color: pal.border),
-                _movementRow(provider.stockMovements[i], provider),
+                _movementRow(movements[i], provider),
               ],
             ],
           ),
         ),
+      const SizedBox(height: 14),
+      BizCard(
+        radius: 22,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'کسر خودکار موجودی',
+                    style: vazir(14.5, pal.textPrimary, weight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'با ثبت فاکتور و مصرف مواد پروژه، از انبار کم می‌شود.',
+                    style: vazir(12, pal.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Switch(
+              value: provider.autoStockDeduction,
+              activeThumbColor: BizColors.onLime,
+              activeTrackColor: BizColors.lime,
+              onChanged: (v) async {
+                await provider.setAutoStockDeduction(v);
+                if (mounted) {
+                  showBizSnack(
+                    context,
+                    v
+                        ? 'کسر خودکار موجودی روشن شد.'
+                        : 'کسر خودکار موجودی خاموش شد؛ موجودی فقط دستی تغییر می‌کند.',
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+      ),
     ];
+  }
+
+  /// گزارش ارزش انبار: به تفکیک پوشه و کالا + خروجی CSV.
+  Future<void> _valueReportSheet(BusinessSuiteProvider provider) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final pal = ctx.pal;
+        final products = [...provider.activeInventory]
+          ..sort((a, b) => b.purchaseValue.compareTo(a.purchaseValue));
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * .9,
+          ),
+          decoration: BoxDecoration(
+            color: pal.background,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'گزارش ارزش انبار',
+                        style: lalezar(20, pal.textPrimary),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'بستن',
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedCancel01,
+                        color: pal.textMuted,
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  'ارزش خرید کل: ${Fmt.money(provider.inventoryPurchaseValue)} · '
+                  'ارزش فروش کل: ${Fmt.money(provider.inventorySaleValue)}',
+                  style: vazir(12.5, pal.textSecondary),
+                ),
+                const SectionTitle('ارزش به تفکیک پوشه'),
+                BizCard(
+                  padding: EdgeInsets.zero,
+                  radius: 22,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < provider.folderValueRows.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                            color: pal.border,
+                          ),
+                        _valueRow(
+                          provider.folderValueRows[i].folder,
+                          '${FaNum.ofInt(provider.folderValueRows[i].count)} کالا · '
+                              '${FaNum.convert(amountText(provider.folderValueRows[i].qty))} واحد',
+                          provider.folderValueRows[i].purchase,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SectionTitle('ارزش هر کالا'),
+                BizCard(
+                  padding: EdgeInsets.zero,
+                  radius: 22,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < products.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                            color: pal.border,
+                          ),
+                        _valueRow(
+                          products[i].name,
+                          '${FaNum.convert(amountText(products[i].stockQty))} ${products[i].unit} · '
+                              '${provider.folderName(products[i].folderId)}',
+                          products[i].purchaseValue,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                BizButton(
+                  label: 'خروجی CSV گزارش ارزش',
+                  icon: HugeIcons.strokeRoundedDownload04,
+                  expand: true,
+                  onPressed: () => shareTextFile(
+                    'inventory-value-report.csv',
+                    provider.csvInventoryValueReport(),
+                    subject: 'گزارش ارزش انبار',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _valueRow(String title, String subtitle, num value) {
+    final pal = context.pal;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: vazir(13.5, pal.textPrimary, weight: FontWeight.w800),
+                ),
+                Text(subtitle, style: vazir(11.5, pal.textSecondary)),
+              ],
+            ),
+          ),
+          Text(
+            Fmt.money(value),
+            style: vazir(13, BizColors.limeDeep, weight: FontWeight.w900),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _glassStat(String label, String value, {Color? accent}) {
@@ -1379,9 +1592,9 @@ class _InventoryPageState extends State<InventoryPage> {
 
   Widget _movementRow(StockMovement movement, BusinessSuiteProvider provider) {
     final pal = context.pal;
-    final isOut = movement.type == StockMovementType.outStock;
+    final isOut = movement.type.isOut;
     final item = provider.inventoryById(movement.itemId);
-    final unit = item?.unit ?? '';
+    final unit = movement.unit.isNotEmpty ? movement.unit : (item?.unit ?? '');
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Row(
@@ -1435,11 +1648,10 @@ class _InventoryPageState extends State<InventoryPage> {
                   weight: FontWeight.w900,
                 ),
               ),
-              if (item != null)
-                Text(
-                  'مانده: ${FaNum.convert(amountText(item.stockQty))}',
-                  style: vazir(11, pal.textMuted),
-                ),
+              Text(
+                'مانده: ${FaNum.convert(amountText(movement.balanceAfter ?? item?.stockQty ?? 0))}',
+                style: vazir(11, pal.textMuted),
+              ),
             ],
           ),
         ],

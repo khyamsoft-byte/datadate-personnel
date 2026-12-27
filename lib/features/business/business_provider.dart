@@ -45,6 +45,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kApiKey = 'biz_ai_api_key';
   static const _kFollowUps = 'biz_follow_ups';
   static const _kProductFolders = 'biz_product_folders';
+  static const _kAutoStockDeduction = 'biz_auto_stock_deduction';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
@@ -70,6 +71,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
   bool hasApiKey = false;
   List<CustomerFollowUp> followUps = [];
   List<ProductFolder> productFolders = [];
+
+  /// کسر خودکار موجودی با ثبت فاکتور و مصرف مواد پروژه (پیش‌فرض روشن).
+  bool autoStockDeduction = true;
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
@@ -141,6 +145,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
       p.getString(_kProductFolders),
       ProductFolder.fromJson,
     )..sort((a, b) => a.name.compareTo(b.name));
+    autoStockDeduction = p.getBool(_kAutoStockDeduction) ?? true;
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
     try {
@@ -278,6 +283,12 @@ class BusinessSuiteProvider extends ChangeNotifier {
   Future<void> addInvoice(Invoice invoice) async {
     invoices = [invoice, ...invoices];
     await _persistInvoices();
+    await _applyStockDelta(
+      oldQty: const {},
+      newQty: _invoiceStockQty(invoice),
+      reference: 'فاکتور ${invoice.number}',
+      outType: StockMovementType.sale,
+    );
     notifyListeners();
   }
 
@@ -294,13 +305,15 @@ class BusinessSuiteProvider extends ChangeNotifier {
       oldQty: _invoiceStockQty(old),
       newQty: _invoiceStockQty(invoice),
       reference: 'فاکتور ${invoice.number}',
+      outType: StockMovementType.sale,
     );
     notifyListeners();
   }
 
   Map<String, double> _invoiceStockQty(Invoice? invoice) {
     final map = <String, double>{};
-    if (invoice == null) return map;
+    // پیش‌نویس از انبار کسر نمی‌شود؛ با قطعی‌شدن فاکتور کسر اعمال می‌شود.
+    if (invoice == null || invoice.status == InvoiceStatus.draft) return map;
     for (final item in invoice.items) {
       final id = item.inventoryItemId;
       if (id != null) map[id] = (map[id] ?? 0) + item.qty;
@@ -321,11 +334,14 @@ class BusinessSuiteProvider extends ChangeNotifier {
   }
 
   /// کسر/برگشت موجودی بر اساس اختلاف مقدار قبلی و جدید.
+  /// با خاموش بودن «کسر خودکار موجودی» هیچ تغییری اعمال نمی‌شود.
   Future<void> _applyStockDelta({
     required Map<String, double> oldQty,
     required Map<String, double> newQty,
     required String reference,
+    required StockMovementType outType,
   }) async {
+    if (!autoStockDeduction) return;
     final ids = {...oldQty.keys, ...newQty.keys};
     var changed = false;
     for (final id in ids) {
@@ -334,19 +350,19 @@ class BusinessSuiteProvider extends ChangeNotifier {
       final index = inventory.indexWhere((e) => e.id == id);
       if (index < 0) continue;
       final item = inventory[index];
-      inventory = [...inventory]
-        ..[index] = item.copyWith(stockQty: item.stockQty - delta);
+      final balance = item.stockQty - delta;
+      inventory = [...inventory]..[index] = item.copyWith(stockQty: balance);
       stockMovements = [
         StockMovement(
           id: newId(),
           itemId: id,
           itemName: item.name,
-          type: delta > 0
-              ? StockMovementType.outStock
-              : StockMovementType.inStock,
+          type: delta > 0 ? outType : StockMovementType.inStock,
           qty: delta.abs(),
           reference: reference,
           note: delta > 0 ? 'کسر خودکار موجودی' : 'برگشت موجودی',
+          unit: item.unit,
+          balanceAfter: balance,
         ),
         ...stockMovements,
       ];
@@ -359,8 +375,17 @@ class BusinessSuiteProvider extends ChangeNotifier {
   }
 
   Future<void> deleteInvoice(String id) async {
+    final old = invoiceById(id);
     invoices = invoices.where((e) => e.id != id).toList();
     await _persistInvoices();
+    if (old != null) {
+      await _applyStockDelta(
+        oldQty: _invoiceStockQty(old),
+        newQty: const {},
+        reference: 'حذف فاکتور ${old.number}',
+        outType: StockMovementType.sale,
+      );
+    }
     notifyListeners();
   }
 
@@ -754,6 +779,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
       'ai': aiSettings.toJson(),
       'backupSchedule': backupSchedule.name,
       'checkReminderDays': checkReminderDays,
+      'autoStockDeduction': autoStockDeduction,
       'lastBackupAt': lastBackupAt?.toIso8601String(),
     },
   };
@@ -820,6 +846,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
       settings['backupSchedule'] as String?,
     );
     checkReminderDays = (settings['checkReminderDays'] as num?)?.toInt() ?? 3;
+    autoStockDeduction = settings['autoStockDeduction'] as bool? ?? true;
     lastBackupAt = DateTime.tryParse(settings['lastBackupAt'] as String? ?? '');
 
     await _persistInvoices();
@@ -836,6 +863,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     await _persistProductFolders();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kCheckReminderDays, checkReminderDays);
+    await prefs.setBool(_kAutoStockDeduction, autoStockDeduction);
     await _save(_kPlan, plan.name);
     await _save(_kTrial, trialStartedAt?.toIso8601String());
     await _save(_kAi, jsonEncode(aiSettings.toJson()));
@@ -857,6 +885,12 @@ class BusinessSuiteProvider extends ChangeNotifier {
   Future<void> addProject(BizProject project) async {
     projects = [project, ...projects];
     await _persistProjects();
+    await _applyStockDelta(
+      oldQty: const {},
+      newQty: _projectStockQty(project),
+      reference: 'پروژه ${project.name}',
+      outType: StockMovementType.projectUse,
+    );
     notifyListeners();
   }
 
@@ -873,11 +907,13 @@ class BusinessSuiteProvider extends ChangeNotifier {
       oldQty: _projectStockQty(old),
       newQty: _projectStockQty(project),
       reference: 'پروژه ${project.name}',
+      outType: StockMovementType.projectUse,
     );
     notifyListeners();
   }
 
   Future<void> deleteProject(String id) async {
+    final oldProject = projectById(id);
     projects = projects.where((e) => e.id != id).toList();
     invoices = invoices
         .map(
@@ -886,6 +922,14 @@ class BusinessSuiteProvider extends ChangeNotifier {
         .toList();
     await _persistProjects();
     await _persistInvoices();
+    if (oldProject != null) {
+      await _applyStockDelta(
+        oldQty: _projectStockQty(oldProject),
+        newQty: const {},
+        reference: 'حذف پروژه ${oldProject.name}',
+        outType: StockMovementType.projectUse,
+      );
+    }
     notifyListeners();
   }
 
@@ -1247,6 +1291,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
           type: StockMovementType.inStock,
           qty: item.stockQty,
           note: 'موجودی اولیه',
+          unit: item.unit,
+          balanceAfter: item.stockQty,
         ),
         ...stockMovements,
       ];
@@ -1262,8 +1308,34 @@ class BusinessSuiteProvider extends ChangeNotifier {
       await addInventoryItem(item);
       return;
     }
+    final old = inventory[i];
     inventory = [...inventory]..[i] = item;
+    if (old.stockQty != item.stockQty) {
+      stockMovements = [
+        StockMovement(
+          id: newId(),
+          itemId: item.id,
+          itemName: item.name,
+          type: StockMovementType.adjustment,
+          qty: (item.stockQty - old.stockQty).abs(),
+          note: item.stockQty > old.stockQty
+              ? 'تعدیل موجودی (افزایش دستی)'
+              : 'تعدیل موجودی (کاهش دستی)',
+          unit: item.unit,
+          balanceAfter: item.stockQty,
+        ),
+        ...stockMovements,
+      ];
+      await _persistMovements();
+    }
     await _persistInventory();
+    notifyListeners();
+  }
+
+  Future<void> setAutoStockDeduction(bool value) async {
+    autoStockDeduction = value;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_kAutoStockDeduction, value);
     notifyListeners();
   }
 
@@ -1273,19 +1345,23 @@ class BusinessSuiteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// ورود/خروج دستی موجودی با ثبت گردش.
-  Future<void> adjustStock(
+  /// ورود/خروج/خرید دستی موجودی با ثبت گردش و ماندهٔ بعد از آن.
+  /// خروجی false یعنی کالا پیدا نشد یا مقدار نامعتبر/بیش از موجودی است.
+  Future<bool> adjustStock(
     String itemId, {
     required StockMovementType type,
     required double qty,
     String note = '',
+    String reference = '',
   }) async {
     final index = inventory.indexWhere((e) => e.id == itemId);
-    if (index < 0 || qty <= 0) return;
+    if (index < 0 || qty <= 0) return false;
     final item = inventory[index];
-    final delta = type == StockMovementType.outStock ? -qty : qty;
+    if (type.isOut && qty > item.stockQty) return false;
+    final delta = type.isOut ? -qty : qty;
+    final balance = item.stockQty + delta;
     inventory = [...inventory]
-      ..[index] = item.copyWith(stockQty: item.stockQty + delta);
+      ..[index] = item.copyWith(stockQty: balance);
     stockMovements = [
       StockMovement(
         id: newId(),
@@ -1294,12 +1370,16 @@ class BusinessSuiteProvider extends ChangeNotifier {
         type: type,
         qty: qty,
         note: note,
+        reference: reference,
+        unit: item.unit,
+        balanceAfter: balance,
       ),
       ...stockMovements,
     ];
     await _persistInventory();
     await _persistMovements();
     notifyListeners();
+    return true;
   }
 
   List<InventoryItem> get lowStockItems =>
@@ -1311,14 +1391,42 @@ class BusinessSuiteProvider extends ChangeNotifier {
   double get totalStockQty =>
       activeInventory.fold<double>(0, (s, e) => s + e.stockQty);
 
+  /// ارزش انبار به تفکیک پوشه (فقط کالاهای فعال).
+  List<({String folder, int count, double qty, num purchase, num sale})>
+  get folderValueRows {
+    final rows =
+        <({String folder, int count, double qty, num purchase, num sale})>[];
+    final folderIds = <String?>[
+      for (final f in productFolders) f.id,
+      if (activeInventory.any((e) => e.folderId == null)) null,
+    ];
+    for (final folderId in folderIds) {
+      final items = activeInventory
+          .where((e) => e.folderId == folderId)
+          .toList();
+      if (items.isEmpty) continue;
+      rows.add((
+        folder: folderName(folderId),
+        count: items.length,
+        qty: items.fold<double>(0, (sum, e) => sum + e.stockQty),
+        purchase: items.fold<num>(0, (sum, e) => sum + e.purchaseValue),
+        sale: items.fold<num>(0, (sum, e) => sum + e.saleValue),
+      ));
+    }
+    rows.sort((a, b) => b.purchase.compareTo(a.purchase));
+    return rows;
+  }
+
   String csvInventory() => _csv([
     [
       'نام',
-      'کد کالا (SKU)',
+      'بارکد',
+      'پوشه',
+      'وضعیت',
       'موجودی',
       'واحد',
       'قیمت خرید',
-      'قیمت فروش',
+      'قیمت پیش‌فرض فروش',
       'حداقل موجودی',
       'ارزش خرید',
       'ارزش فروش',
@@ -1326,7 +1434,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
     for (final e in inventory)
       [
         e.name,
-        e.sku,
+        e.displayBarcode,
+        folderName(e.folderId),
+        e.archived ? 'بایگانی' : 'فعال',
         e.stockQty,
         e.unit,
         e.purchasePrice.round(),
@@ -1337,7 +1447,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
       ],
     [],
     [
-      'جمع ارزش خرید',
+      'جمع ارزش خرید (فعال)',
+      '',
+      '',
       '',
       '',
       '',
@@ -1347,7 +1459,47 @@ class BusinessSuiteProvider extends ChangeNotifier {
       inventoryPurchaseValue.round(),
       '',
     ],
-    ['جمع ارزش فروش', '', '', '', '', '', '', '', inventorySaleValue.round()],
+    [
+      'جمع ارزش فروش (فعال)',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      inventorySaleValue.round(),
+    ],
+  ]);
+
+  /// گزارش ارزش انبار: جمع به تفکیک پوشه + ارزش هر کالا.
+  String csvInventoryValueReport() => _csv([
+    ['گزارش ارزش انبار'],
+    [],
+    ['پوشه', 'تعداد کالا', 'مجموع موجودی', 'ارزش خرید', 'ارزش فروش'],
+    for (final r in folderValueRows)
+      [r.folder, r.count, r.qty, r.purchase.round(), r.sale.round()],
+    [
+      'جمع کل',
+      activeInventory.length,
+      totalStockQty,
+      inventoryPurchaseValue.round(),
+      inventorySaleValue.round(),
+    ],
+    [],
+    ['کالا', 'پوشه', 'موجودی', 'واحد', 'ارزش خرید', 'ارزش فروش'],
+    for (final e in [...activeInventory]
+      ..sort((a, b) => b.purchaseValue.compareTo(a.purchaseValue)))
+      [
+        e.name,
+        folderName(e.folderId),
+        e.stockQty,
+        e.unit,
+        e.purchaseValue.round(),
+        e.saleValue.round(),
+      ],
   ]);
 
   // ---------------------------------------------------------- خروجی CSV
