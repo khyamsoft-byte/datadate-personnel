@@ -446,5 +446,13 @@ void main() {
     await capture('17b-attendance-calendar-mobile');
     router.go('/payroll');
     await capture('18-payroll-mobile');
+
+    // تنظیمات: سوییچ QR حضور اینجاست؛ پیشخوان/حضور با گلس لیکوئید
+    router.go('/settings');
+    await capture('19-settings-mobile');
+    router.go('/attendance');
+    await capture('17-attendance-mobile');
+    router.go('/dashboard');
+    await capture('08-dashboard-new-mobile');
   });
 }

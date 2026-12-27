@@ -34,7 +34,7 @@ enum _DayStatus {
 }
 
 /// مرکز حضور و حقوق (مرحلهٔ ۴): تب‌های حضور و غیاب / شیفت‌ها / مرخصی / حقوق.
-/// ثبت حضور با QR قابل فعال/غیرفعال‌کردن است؛ وقتی خاموش باشد فقط دکمهٔ
+/// فعال/غیرفعال‌کردن QR از تنظیمات > حضور و غیاب است؛ وقتی خاموش باشد فقط دکمهٔ
 /// دستی ورود/خروج دیده می‌شود و هیچ QR یا کدی نمایش داده نمی‌شود.
 class AttendanceHubPage extends StatefulWidget {
   const AttendanceHubPage({super.key});
@@ -349,8 +349,6 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _qrSettingCard(provider),
-        const SizedBox(height: 14),
         if (employees.isEmpty || selected == null)
           const BizEmptyState(
             icon3d: 'personnel',
@@ -412,82 +410,6 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
               ),
             ),
       ],
-    );
-  }
-
-  // ---------------------------------------------------------- تنظیم QR
-
-  Widget _qrSettingCard(BusinessSuiteProvider provider) {
-    final pal = context.pal;
-    final enabled = provider.qrAttendanceEnabled;
-    return GlassPanel(
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: enabled ? BizColors.lime : BizColors.black,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            alignment: Alignment.center,
-            child: HugeIcon(
-              icon: HugeIcons.strokeRoundedQrCode,
-              color: enabled ? BizColors.onLime : BizColors.lime,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'ثبت حضور با QR',
-                  style: vazir(15, pal.textPrimary, weight: FontWeight.w900),
-                ),
-                Text(
-                  enabled
-                      ? 'فعال است؛ ورود و خروج با اسکن QR یا کد دستی امروز ثبت می‌شود.'
-                      : 'غیرفعال است؛ ورود و خروج فقط با دکمهٔ دستی ثبت می‌شود.',
-                  style: vazir(12.5, pal.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            children: [
-              Switch(
-                value: enabled,
-                activeThumbColor: BizColors.onLime,
-                activeTrackColor: BizColors.lime,
-                inactiveThumbColor: pal.textMuted,
-                inactiveTrackColor: pal.surfaceAlt,
-                onChanged: (value) async {
-                  await provider.setQrAttendanceEnabled(value);
-                  if (mounted) {
-                    showBizSnack(
-                      context,
-                      value
-                          ? 'ثبت حضور با QR فعال شد.'
-                          : 'ثبت حضور با QR غیرفعال شد؛ از این پس فقط دکمهٔ دستی نمایش داده می‌شود.',
-                    );
-                  }
-                },
-              ),
-              Text(
-                enabled ? 'فعال' : 'غیرفعال',
-                style: vazir(
-                  11.5,
-                  enabled ? BizColors.limeDeep : pal.textMuted,
-                  weight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 
