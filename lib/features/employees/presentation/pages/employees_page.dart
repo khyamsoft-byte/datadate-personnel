@@ -1,33 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_palette.dart';
-import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../core/widgets/app_buttons.dart';
-import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/app_page.dart';
-import '../../../../core/widgets/badges.dart';
-import '../../../../core/widgets/feedback.dart';
-import '../../../../core/widgets/sensitive_operation_dialog.dart';
+import '../../../../core/utils/jalali.dart';
+import '../../../../data/mock/app_database.dart';
 import '../../../../data/models/employee.dart';
-import '../../../../data/models/enums.dart';
-import '../providers/employees_provider.dart';
+import '../../../business/business_provider.dart';
+import '../../../business/widgets.dart';
 
+/// بخش پرسنل (مرحله ۴): فروش تیم این ماه، حضور امروز و عملکرد ماهانه هر نفر.
 class EmployeesPage extends StatefulWidget {
   const EmployeesPage({super.key});
+
   @override
   State<EmployeesPage> createState() => _EmployeesPageState();
 }
 
 class _EmployeesPageState extends State<EmployeesPage> {
   final _search = TextEditingController();
-  EmployeeStatus? _status;
-  String? _specialty;
-  String _sort = 'name';
+  String _query = '';
+
+  /// 'all' | 'present' | 'leave' | 'title:<سمت/بخش>'
+  String _filter = 'all';
 
   @override
   void dispose() {
@@ -35,203 +33,348 @@ class _EmployeesPageState extends State<EmployeesPage> {
     super.dispose();
   }
 
+  static String _digits(String value) =>
+      FaNum.toLatin(value).replaceAll(RegExp(r'\D'), '');
+
+  static List<List<dynamic>> _titleIcon(String title) {
+    if (title.contains('فروش')) return HugeIcons.strokeRoundedStore01;
+    if (title.contains('فنی') || title.contains('تکنسین')) {
+      return HugeIcons.strokeRoundedSettings01;
+    }
+    if (title.contains('پشتیبانی')) {
+      return HugeIcons.strokeRoundedCustomerSupport;
+    }
+    if (title.contains('مدیر')) return HugeIcons.strokeRoundedBriefcaseBusiness;
+    if (title.contains('مالی') || title.contains('حساب')) {
+      return HugeIcons.strokeRoundedCoins01;
+    }
+    if (title.contains('انبار')) return HugeIcons.strokeRoundedDeliveryTruck01;
+    return HugeIcons.strokeRoundedBriefcase01;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<EmployeesProvider>();
     final pal = context.pal;
-    final isDesktop = MediaQuery.sizeOf(context).width >= 900;
-    final specialties = provider.items.expand((employee) => employee.specialties).toSet().toList()..sort();
-    final query = _search.text.trim().toLowerCase();
-    final filtered = provider.items.where((employee) {
-      final matchesQuery = query.isEmpty || employee.fullName.toLowerCase().contains(query) ||
-          employee.phone.replaceAll(' ', '').contains(query.replaceAll(' ', ''));
-      final matchesStatus = _status == null || employee.employmentStatus == _status;
-      final matchesSpecialty = _specialty == null || employee.specialties.contains(_specialty);
-      return matchesQuery && matchesStatus && matchesSpecialty;
-    }).toList();
-    switch (_sort) {
-      case 'start':
-        filtered.sort((a, b) => (b.startedAt ?? DateTime(1900)).compareTo(a.startedAt ?? DateTime(1900)));
-        break;
-      default:
-        filtered.sort((a, b) => a.fullName.compareTo(b.fullName));
-    }
+    final db = context.watch<AppDatabase>();
+    final provider = context.watch<BusinessSuiteProvider>();
+    final now = DateTime.now();
+    final employees = db.employees;
 
-    return PageScaffold(
-      title: 'مدیریت پرسنل',
-      subtitle: '${FaNum.ofInt(provider.activeCount)} پرسنل فعال از ${FaNum.ofInt(provider.totalCount)} نفر',
-      icon: HugeIcons.strokeRoundedIdentification,
+    final salesById = {
+      for (final e in employees) e.id: provider.monthSalesForStaff(e.id),
+    };
+    final teamSales = salesById.values.fold<num>(0, (s, v) => s + v);
+    final monthCommission = employees.fold<num>(
+      0,
+      (s, e) =>
+          s +
+          salesById[e.id]! *
+              provider.payrollFor(e.id).commissionRatePercent /
+              100,
+    );
+    final activeCount = employees.where((e) => e.isActive).length;
+    final presentIds = provider.todayEntries.map((e) => e.employeeId).toSet();
+    final presentCount = employees
+        .where((e) => presentIds.contains(e.id))
+        .length;
+    bool onLeave(Employee e) =>
+        e.employmentStatus == EmployeeStatus.onLeave ||
+        provider.isOnApprovedLeave(e.id, now);
+
+    final titles =
+        employees
+            .map((e) => e.title.trim())
+            .where((t) => t.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final filter =
+        (_filter.startsWith('title:') && !titles.contains(_filter.substring(6)))
+        ? 'all'
+        : _filter;
+
+    final q = _query.trim();
+    final qDigits = _digits(q);
+    final visible =
+        employees.where((e) {
+          final matchesFilter = switch (filter) {
+            'present' => presentIds.contains(e.id),
+            'leave' => onLeave(e),
+            _ when filter.startsWith('title:') =>
+              e.title.trim() == filter.substring(6),
+            _ => true,
+          };
+          if (!matchesFilter) return false;
+          if (q.isEmpty) return true;
+          return e.fullName.contains(q) ||
+              e.title.contains(q) ||
+              (qDigits.isNotEmpty && _digits(e.phone).contains(qDigits));
+        }).toList()..sort((a, b) {
+          final bySales = salesById[b.id]!.compareTo(salesById[a.id]!);
+          return bySales != 0 ? bySales : a.fullName.compareTo(b.fullName);
+        });
+    final topSales = visible.isEmpty ? 0 : salesById[visible.first.id]!;
+
+    return BizScaffold(
+      title: 'پرسنل',
       actions: [
-        SoftButton(label: 'ساعات کاری', icon: HugeIcons.strokeRoundedClock01, onTap: () => context.push('/settings/hours')),
-        SolidButton(label: 'پرسنل جدید', icon: HugeIcons.strokeRoundedUserAdd01, height: 42,
-            onPressed: () => context.push('/employees/new')),
+        FilledButton.icon(
+          onPressed: () => context.push('/employees/new'),
+          style: FilledButton.styleFrom(
+            backgroundColor: BizColors.lime,
+            foregroundColor: BizColors.onLime,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(99),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          ),
+          icon: const HugeIcon(
+            icon: HugeIcons.strokeRoundedAdd01,
+            color: BizColors.onLime,
+            size: 18,
+          ),
+          label: Text(
+            'افزودن پرسنل',
+            style: vazir(13.5, BizColors.onLime, weight: FontWeight.w800),
+          ),
+        ),
       ],
-      mobileActions: [
-        CircleIconButton(icon: HugeIcons.strokeRoundedUserAdd01, size: 38, onTap: () => context.push('/employees/new')),
-      ],
-      child: provider.loading
-          ? const LoadingState(kind: SkeletonKind.personnel)
-          : provider.error != null
-              ? ErrorStateView(
-                  description: provider.error!,
-                  onRetry: provider.load,
-                )
-              : Column(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        children: [
+          StaggeredEntrance(
+            index: 0,
+            child: _TeamHero(
+              monthName: JalaliDate.fromDateTime(now).monthName,
+              teamSales: teamSales,
+              activeCount: activeCount,
+              presentCount: presentCount,
+              monthCommission: monthCommission,
+            ),
+          ),
+          const SizedBox(height: 14),
+          StaggeredEntrance(
+            index: 1,
+            child: TextField(
+              controller: _search,
+              onChanged: (v) => setState(() => _query = v),
+              style: vazir(14, pal.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'جستجو در نام، سمت یا شماره تماس…',
+                hintStyle: vazir(13, pal.textMuted),
+                prefixIcon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedSearch01,
+                  color: pal.textMuted,
+                  size: 20,
+                ),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _query = '');
+                        },
+                        icon: HugeIcon(
+                          icon: HugeIcons.strokeRoundedCancel01,
+                          color: pal.textMuted,
+                          size: 18,
+                        ),
+                      ),
+                filled: true,
+                fillColor: pal.surface,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(99),
+                  borderSide: BorderSide(color: pal.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(99),
+                  borderSide: BorderSide(color: pal.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(99),
+                  borderSide: const BorderSide(
+                    color: BizColors.limeDeep,
+                    width: 1.6,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          StaggeredEntrance(
+            index: 2,
+            child: ChipFilterRow(
+              children: [
+                BizChip(
+                  label: 'همه',
+                  icon: HugeIcons.strokeRoundedUserGroup,
+                  color: BizColors.limeDeep,
+                  selected: filter == 'all',
+                  onTap: () => setState(() => _filter = 'all'),
+                ),
+                for (final title in titles)
+                  BizChip(
+                    label: title,
+                    icon: _titleIcon(title),
+                    color: BizColors.limeDeep,
+                    selected: filter == 'title:$title',
+                    onTap: () => setState(() => _filter = 'title:$title'),
+                  ),
+                BizChip(
+                  label: 'حاضر امروز',
+                  icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                  color: pal.success,
+                  selected: filter == 'present',
+                  onTap: () => setState(() => _filter = 'present'),
+                ),
+                BizChip(
+                  label: 'مرخصی',
+                  icon: HugeIcons.strokeRoundedBeach02,
+                  color: pal.info,
+                  selected: filter == 'leave',
+                  onTap: () => setState(() => _filter = 'leave'),
+                ),
+              ],
+            ),
+          ),
+          SectionTitle(
+            'عملکرد این ماه',
+            action: Text(
+              'مرتب‌سازی: فروش',
+              style: vazir(12, BizColors.limeDeep, weight: FontWeight.w700),
+            ),
+          ),
+          if (employees.isEmpty)
+            BizEmptyState(
+              icon3d: 'personnel',
+              title: 'هنوز پرسنلی ثبت نشده',
+              message:
+                  'اولین عضو تیم را اضافه کنید تا فروش، حضور و پورسانت او اینجا دیده شود.',
+              actionLabel: 'افزودن پرسنل',
+              onAction: () => context.push('/employees/new'),
+            )
+          else if (visible.isEmpty)
+            BizEmptyState(
+              icon3d: 'personnel',
+              title: 'نتیجه‌ای پیدا نشد',
+              message: 'فیلتر یا عبارت جستجو را تغییر دهید.',
+              actionLabel: 'نمایش همه',
+              onAction: () {
+                _search.clear();
+                setState(() {
+                  _query = '';
+                  _filter = 'all';
+                });
+              },
+            )
+          else
+            StaggeredEntrance(
+              index: 3,
+              child: BizCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                radius: 24,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < visible.length; i++) ...[
+                      if (i > 0) Divider(height: 1, color: pal.border),
+                      _EmployeeRow(
+                        employee: visible[i],
+                        sales: salesById[visible[i].id]!,
+                        topSales: topSales,
+                        provider: provider,
+                        now: now,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// هیروی مشکی فروش تیم با سه باکس شیشه‌ای.
+class _TeamHero extends StatelessWidget {
+  const _TeamHero({
+    required this.monthName,
+    required this.teamSales,
+    required this.activeCount,
+    required this.presentCount,
+    required this.monthCommission,
+  });
+
+  final String monthName;
+  final num teamSales, monthCommission;
+  final int activeCount, presentCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      decoration: BoxDecoration(
+        gradient: pal.heroFill,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GridView.count(
-            crossAxisCount: isDesktop ? 4 : 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: isDesktop ? 2.5 : 1.28,
+          Row(
             children: [
-              _CountCard(title: 'کل پرسنل', value: provider.totalCount, icon: HugeIcons.strokeRoundedHome01, color: pal.primaryBright),
-              _CountCard(title: 'فعال', value: provider.activeCount, icon: HugeIcons.strokeRoundedCheckmarkCircle01, color: pal.success),
-              _CountCard(title: 'در مرخصی', value: provider.onLeaveCount, icon: HugeIcons.strokeRoundedCalendarCheckIn01, color: pal.warning),
-              _CountCard(title: 'غیرفعال / تعلیق', value: provider.inactiveCount + provider.suspendedCount, icon: HugeIcons.strokeRoundedPauseCircle, color: pal.textMuted),
+              const Biz3dIcon('personnel', size: 44),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'فروش تیم در $monthName‌ماه',
+                      style: vazir(
+                        12.5,
+                        Colors.white.withValues(alpha: .7),
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    CounterText(
+                      value: teamSales,
+                      money: true,
+                      style: lalezar(30, BizColors.lime),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
-          AppCard(
-            child: Column(
-              children: [
-                TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'جستجوی نام یا شماره موبایل...',
-                    prefixIcon: const HugeIcon(icon: HugeIcons.strokeRoundedSearch01),
-                    suffixIcon: _search.text.isEmpty ? null : IconButton(
-                      onPressed: () { _search.clear(); setState(() {}); },
-                      icon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01),
-                    ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-                    isDense: true,
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: _GlassStat(
+                  label: 'پرسنل فعال',
+                  value: '${FaNum.ofInt(activeCount)} نفر',
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _FilterChip(label: 'همه وضعیت‌ها', selected: _status == null, onTap: () => setState(() => _status = null)),
-                    for (final status in EmployeeStatus.values)
-                      _FilterChip(label: status.label, selected: _status == status, onTap: () => setState(() => _status = status)),
-                  ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _GlassStat(
+                  label: 'حاضر امروز',
+                  value: '${FaNum.ofInt(presentCount)} نفر',
                 ),
-                const SizedBox(height: 10),
-                LayoutBuilder(builder: (context, constraints) {
-                  final fieldWidth = constraints.maxWidth < 430
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - 10) / 2;
-                  return Wrap(spacing: 10, runSpacing: 8, children: [
-                    SizedBox(width: fieldWidth, child: DropdownButtonFormField<String>(
-                      value: _specialty,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'فیلتر تخصص', isDense: true),
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('همه تخصص‌ها')),
-                        for (final item in specialties) DropdownMenuItem(value: item, child: Text(item, overflow: TextOverflow.ellipsis)),
-                      ],
-                      onChanged: (value) => setState(() => _specialty = value),
-                    )),
-                    SizedBox(width: fieldWidth, child: DropdownButtonFormField<String>(
-                      value: _sort,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'مرتب‌سازی', isDense: true),
-                      items: const [
-                        DropdownMenuItem(value: 'name', child: Text('نام')),
-                        DropdownMenuItem(value: 'start', child: Text('تاریخ همکاری')),
-                      ],
-                      onChanged: (value) => setState(() => _sort = value ?? 'name'),
-                    )),
-                  ]);
-                }),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (provider.loadNotice != null)
-            OfflineDataNotice(message: provider.loadNotice!),
-          if (provider.items.isEmpty && provider.loadNotice != null)
-            ErrorStateView(description: provider.loadNotice, onRetry: provider.load)
-          else if (provider.items.isEmpty)
-            const EmptyState(title: 'پرسنلی ثبت نشده', description: 'اولین عضو تیم را اضافه کنید.')
-          else if (filtered.isEmpty)
-            const EmptyState(title: 'نتیجه‌ای پیدا نشد', description: 'فیلترها یا عبارت جستجو را تغییر دهید.')
-          else
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final employee in filtered)
-                  SizedBox(
-                    width: isDesktop ? 420 : double.infinity,
-                    child: EmployeeCard(
-                      employee: employee,
-                      onTap: () => context.push('/employees/${employee.id}'),
-                      onEdit: () => context.push('/employees/${employee.id}/edit'),
-                      onReactivate: employee.employmentStatus == EmployeeStatus.active
-                          ? null
-                          : () async {
-                              try {
-                                await provider.reactivate(employee.id);
-                                if (context.mounted) {
-                                  AppToast.show(context, 'وضعیت پرسنل در Supabase فعال شد.');
-                                }
-                              } catch (error) {
-                                if (context.mounted) {
-                                  AppToast.show(context, error.toString(), success: false);
-                                }
-                              }
-                            },
-                      onDelete: () async {
-                        final confirmed = await showSensitiveOperationDialog(
-                          context,
-                          title: 'غیرفعال‌سازی پرسنل',
-                          description: 'پرسنل غیرفعال می‌شود؛ اطلاعات، عضویت مجموعه، خدمات اختصاص‌یافته و سوابق مرتبط حذف نخواهند شد.',
-                          recordDetails: {
-                            'نام پرسنل': employee.fullName,
-                            'شماره تماس': employee.phone,
-                            'خدمات': employee.serviceIds.length.toString(),
-                            'وضعیت': employee.employmentStatus.label,
-                          },
-                          isReversible: false,
-                          confirmLabel: 'ادامه عملیات',
-                        );
-                        if (confirmed && context.mounted) {
-                          try {
-                            await provider.remove(employee.id);
-                            if (context.mounted) {
-                              AppToast.show(
-                                context,
-                                'پرسنل در Supabase غیرفعال شد؛ سوابق و ارتباط‌های او حفظ شدند.',
-                              );
-                            }
-                          } catch (error) {
-                            if (context.mounted) AppToast.show(context, '$error', success: false);
-                          }
-                        }
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          const SizedBox(height: 12),
-          AppCard(
-            color: pal.surfaceAlt.withValues(alpha: 0.4),
-            child: Row(
-              children: [
-                HugeIcon(icon: HugeIcons.strokeRoundedShield01, size: 15, color: pal.primaryBright),
-                const SizedBox(width: 8),
-                Expanded(child: Text(
-                  'اطلاعات و ارتباط‌های پرسنل در مجموعه حفظ می‌شوند؛ غیرفعال‌سازی به معنی حذف سوابق نیست.',
-                  style: TextStyle(fontSize: 10.5, color: pal.textMuted, height: 1.7),
-                )),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _GlassStat(
+                  label: 'پورسانت ماه',
+                  value: Fmt.compactMoneyShort(monthCommission),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -239,174 +382,222 @@ class _EmployeesPageState extends State<EmployeesPage> {
   }
 }
 
-class _CountCard extends StatelessWidget {
-  const _CountCard({required this.title, required this.value, required this.icon, required this.color});
-  final String title;
-  final int value;
-  final List<List<dynamic>> icon;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => AppCard(
-    child: Row(children: [
-      HugeIcon(icon: icon, color: color, size: 22),
-      const SizedBox(width: 8),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 10, color: context.pal.textMuted)),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(FaNum.ofInt(value), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: context.pal.textPrimary)),
-        ),
-      ])),
-    ]),
-  );
-}
+class _GlassStat extends StatelessWidget {
+  const _GlassStat({required this.label, required this.value});
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onTap());
-}
-
-class EmployeeCard extends StatelessWidget {
-  const EmployeeCard({super.key, required this.employee, this.onTap, this.onEdit, this.onDelete, this.onReactivate});
-  final Employee employee;
-  final VoidCallback? onTap;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-  final VoidCallback? onReactivate;
+  final String label, value;
 
   @override
   Widget build(BuildContext context) {
-    final pal = context.pal;
-    final color = Color(employee.colorValue);
-    final workDays = [for (var i = 0; i < 7; i++) if (employee.worksOn(i)) i];
-    final statusColor = switch (employee.employmentStatus) {
-      EmployeeStatus.active => pal.success,
-      EmployeeStatus.onLeave => pal.warning,
-      EmployeeStatus.suspended => pal.danger,
-      EmployeeStatus.inactive => pal.textMuted,
-    };
-    return AppCard(
-      onTap: onTap,
-      radius: AppRadius.xl,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final avatar = Container(
-              width: 48,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.6)]),
-              ),
-              child: employee.avatarAsset.isEmpty
-                  ? Text(employee.initials, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white))
-                  : ClipOval(
-                      child: Image.asset(
-                        employee.avatarAsset,
-                        width: 48,
-                        height: 48,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stack) => Center(
-                          child: Text(employee.initials, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
-                        ),
-                      ),
-                    ),
-            );
-            final identity = Row(
-              children: [
-                avatar,
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(employee.fullName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.textPrimary)),
-                      Text('${employee.title} • ${employee.role.label}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10.5, color: pal.textMuted)),
-                    ],
-                  ),
-                ),
-              ],
-            );
-            final status = StatusBadge(label: employee.employmentStatus.label, color: statusColor, dense: true);
-            if (constraints.maxWidth < 360) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  identity,
-                  const SizedBox(height: 8),
-                  Align(alignment: AlignmentDirectional.centerEnd, child: status),
-                ],
-              );
-            }
-            return Row(children: [
-              avatar,
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(employee.fullName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.textPrimary)),
-                Text('${employee.title} • ${employee.role.label}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, color: pal.textMuted)),
-              ])),
-              status,
-            ]);
-          },
-        ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 10, runSpacing: 6, children: [
-          _Meta(icon: HugeIcons.strokeRoundedCall02, text: Fmt.phone(employee.phone)),
-          _Meta(icon: HugeIcons.strokeRoundedPaintBrush01, text: '${FaNum.ofInt(employee.serviceIds.length)} خدمت اختصاص‌یافته'),
-        ]),
-        if (employee.specialties.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 4, children: [for (final skill in employee.specialties.take(3)) StatusBadge(label: skill, color: pal.primaryBright, dense: true)]),
+    return FrostedBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: vazir(11.5, Colors.white.withValues(alpha: .65)),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(value, style: lalezar(19, Colors.white)),
+          ),
         ],
-        const SizedBox(height: 10),
-        Wrap(spacing: 6, children: [for (final day in workDays) Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(color: pal.surfaceAlt, borderRadius: BorderRadius.circular(6), border: Border.all(color: pal.border)),
-          child: Text(WeekDay.shortNames[day], style: TextStyle(fontSize: 9.5, color: pal.textSecondary, fontWeight: FontWeight.w600)),
-        )]),
-        const SizedBox(height: 12),
-        Divider(color: pal.border.withValues(alpha: 0.8), height: 1),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SoftButton(label: 'ویرایش', icon: HugeIcons.strokeRoundedEdit02, dense: true, onTap: onEdit),
-            if (onReactivate != null)
-              SoftButton(label: 'فعال‌سازی مجدد', icon: HugeIcons.strokeRoundedCheckmarkCircle01, dense: true, onTap: onReactivate),
-            SoftButton(label: 'غیرفعال‌سازی', icon: HugeIcons.strokeRoundedPauseCircle, dense: true, color: pal.danger, onTap: onDelete),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('مشاهده پروفایل', style: TextStyle(fontSize: 10, color: pal.primaryBright, fontWeight: FontWeight.w600)),
-              HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, size: 14, color: pal.primaryBright),
-            ]),
-          ],
-        ),
-      ]),
+      ),
     );
   }
 }
 
-class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.text});
-  final List<List<dynamic>> icon;
-  final String text;
+class _EmployeeRow extends StatelessWidget {
+  const _EmployeeRow({
+    required this.employee,
+    required this.sales,
+    required this.topSales,
+    required this.provider,
+    required this.now,
+  });
+
+  final Employee employee;
+  final num sales, topSales;
+  final BusinessSuiteProvider provider;
+  final DateTime now;
+
+  String get _initials {
+    final parts = employee.fullName.trim().split(RegExp(r'\s+'))
+      ..removeWhere((p) => p.isEmpty);
+    if (parts.isEmpty) return '؟';
+    String firstChar(String s) => String.fromCharCode(s.runes.first);
+    if (parts.length == 1) return firstChar(parts.first);
+    return '${firstChar(parts.first)}${firstChar(parts.last)}';
+  }
+
+  String get _subtitle {
+    final payroll = provider.payrollFor(employee.id);
+    final parts = <String>[
+      employee.title.trim().isEmpty ? 'بدون سمت' : employee.title.trim(),
+    ];
+    if (payroll.baseSalary > 0) {
+      parts.add('ثابت ${Fmt.compactMoneyShort(payroll.baseSalary)}');
+    }
+    if (payroll.commissionRatePercent > 0) {
+      parts.add('پورسانت ${Fmt.percent(payroll.commissionRatePercent)}');
+    } else if (payroll.serviceCommissionRates.length == 1) {
+      parts.add(
+        'خدمت ${Fmt.percent(payroll.serviceCommissionRates.values.first)}',
+      );
+    } else if (payroll.serviceCommissionRates.length > 1) {
+      parts.add(
+        'پورسانت ${FaNum.ofInt(payroll.serviceCommissionRates.length)} خدمت',
+      );
+    } else {
+      parts.add('بدون پورسانت');
+    }
+    return parts.join(' · ');
+  }
+
+  Widget _statusChip(BuildContext context) {
+    final pal = context.pal;
+    final status = employee.employmentStatus;
+    if (status == EmployeeStatus.inactive ||
+        status == EmployeeStatus.suspended) {
+      return BizChip(
+        label: status.label,
+        icon: HugeIcons.strokeRoundedUserRemove01,
+        color: pal.danger,
+      );
+    }
+    if (status == EmployeeStatus.onLeave ||
+        provider.isOnApprovedLeave(employee.id, now)) {
+      return BizChip(
+        label: 'مرخصی',
+        icon: HugeIcons.strokeRoundedBeach02,
+        color: pal.info,
+      );
+    }
+    final today =
+        provider.todayEntries.where((e) => e.employeeId == employee.id).toList()
+          ..sort((a, b) => a.checkIn.compareTo(b.checkIn));
+    if (today.isEmpty) {
+      return BizChip(
+        label: 'غایب',
+        icon: HugeIcons.strokeRoundedClock01,
+        color: pal.textMuted,
+      );
+    }
+    final late = today.first.lateMinutes;
+    if (late > 0) {
+      return BizChip(
+        label: 'تأخیر ${FaNum.ofInt(late)} دقیقه',
+        icon: HugeIcons.strokeRoundedAlarmClock,
+        color: pal.warning,
+      );
+    }
+    return BizChip(
+      label: 'حاضر',
+      icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+      color: BizColors.limeDeep,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    HugeIcon(icon: icon, size: 13, color: context.pal.textMuted),
-    const SizedBox(width: 3),
-    Text(text, style: TextStyle(fontSize: 10.5, color: context.pal.textMuted)),
-  ]);
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final ratio = topSales > 0 ? (sales / topSales).clamp(0.0, 1.0) : 0.0;
+    return InkWell(
+      onTap: () => context.push('/employees/${employee.id}'),
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: BizColors.lime.withValues(alpha: .22),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    _initials,
+                    style: lalezar(17, BizColors.limeDeep),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        employee.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: vazir(
+                          15,
+                          pal.textPrimary,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: vazir(12, pal.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      Fmt.compactMoneyShort(sales),
+                      style: vazir(
+                        15,
+                        pal.textPrimary,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                    Text('فروش ماه', style: vazir(11, pal.textMuted)),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: ratio.toDouble()),
+                    duration: const Duration(milliseconds: 700),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: v,
+                        minHeight: 7,
+                        backgroundColor: pal.surfaceAlt,
+                        valueColor: const AlwaysStoppedAnimation(
+                          BizColors.limeDeep,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _statusChip(context),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

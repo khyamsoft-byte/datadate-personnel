@@ -613,6 +613,18 @@ enum RequestKind {
   final String label;
 }
 
+enum LeaveType {
+  annual('استحقاقی'),
+  sick('استعلاجی'),
+  unpaid('بدون حقوق'),
+  hourly('ساعتی');
+
+  const LeaveType(this.label);
+  final String label;
+  static LeaveType fromKey(String? k) =>
+      values.firstWhere((t) => t.name == k, orElse: () => LeaveType.annual);
+}
+
 enum RequestStatus {
   pending('در انتظار'),
   approved('تأیید شده'),
@@ -631,14 +643,41 @@ class ShiftRequest {
     required this.date,
     this.note = '',
     this.swapWithName = '',
+    this.swapWithId = '',
+    this.leaveType = LeaveType.annual,
+    this.endDate,
+    this.hours = 0,
     this.status = RequestStatus.pending,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
-  final String id, employeeId, employeeName, note, swapWithName;
+  final String id, employeeId, employeeName, note, swapWithName, swapWithId;
+  final LeaveType leaveType;
+  final DateTime? endDate;
+  final num hours;
   final RequestKind kind;
   final RequestStatus status;
   final DateTime date, createdAt;
+
+  /// روزهای مرخصی (ساعتی: هر ۸ ساعت = یک روز).
+  num get leaveDays {
+    if (kind != RequestKind.leave) return 0;
+    if (leaveType == LeaveType.hourly) return hours / 8;
+    final end = endDate ?? date;
+    final d = DateTime(end.year, end.month, end.day)
+            .difference(DateTime(date.year, date.month, date.day))
+            .inDays +
+        1;
+    return d < 1 ? 1 : d;
+  }
+
+  bool coversDay(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    final start = DateTime(date.year, date.month, date.day);
+    final endD = endDate ?? date;
+    final end = DateTime(endD.year, endD.month, endD.day);
+    return !d.isBefore(start) && !d.isAfter(end);
+  }
 
   ShiftRequest copyWith({RequestStatus? status}) => ShiftRequest(
     id: id,
@@ -648,6 +687,10 @@ class ShiftRequest {
     date: date,
     note: note,
     swapWithName: swapWithName,
+    swapWithId: swapWithId,
+    leaveType: leaveType,
+    endDate: endDate,
+    hours: hours,
     status: status ?? this.status,
     createdAt: createdAt,
   );
@@ -660,6 +703,10 @@ class ShiftRequest {
     'date': date.toIso8601String(),
     'note': note,
     'swapWithName': swapWithName,
+    'swapWithId': swapWithId,
+    'leaveType': leaveType.name,
+    'endDate': endDate?.toIso8601String(),
+    'hours': hours,
     'status': status.name,
     'createdAt': createdAt.toIso8601String(),
   };
@@ -675,6 +722,10 @@ class ShiftRequest {
     date: DateTime.tryParse(j['date'] as String? ?? '') ?? DateTime.now(),
     note: j['note'] as String? ?? '',
     swapWithName: j['swapWithName'] as String? ?? '',
+    swapWithId: j['swapWithId'] as String? ?? '',
+    leaveType: LeaveType.fromKey(j['leaveType'] as String?),
+    endDate: DateTime.tryParse(j['endDate'] as String? ?? ''),
+    hours: j['hours'] as num? ?? 0,
     status: RequestStatus.values.firstWhere(
       (s) => s.name == j['status'],
       orElse: () => RequestStatus.pending,
@@ -694,22 +745,34 @@ class PayrollAdjustment {
     this.commissionRatePercent = 0,
     this.bonus = 0,
     this.deductions = 0,
+    this.overtimeHourlyRate = 0,
+    this.annualLeaveQuotaDays = 26,
+    this.serviceCommissionRates = const {},
   });
 
   final String employeeId;
   final num baseSalary, commissionRatePercent, bonus, deductions;
+  final num overtimeHourlyRate, annualLeaveQuotaDays;
+  final Map<String, num> serviceCommissionRates;
 
   PayrollAdjustment copyWith({
     num? baseSalary,
     num? commissionRatePercent,
     num? bonus,
     num? deductions,
+    num? overtimeHourlyRate,
+    num? annualLeaveQuotaDays,
+    Map<String, num>? serviceCommissionRates,
   }) => PayrollAdjustment(
     employeeId: employeeId,
     baseSalary: baseSalary ?? this.baseSalary,
     commissionRatePercent: commissionRatePercent ?? this.commissionRatePercent,
     bonus: bonus ?? this.bonus,
     deductions: deductions ?? this.deductions,
+    overtimeHourlyRate: overtimeHourlyRate ?? this.overtimeHourlyRate,
+    annualLeaveQuotaDays: annualLeaveQuotaDays ?? this.annualLeaveQuotaDays,
+    serviceCommissionRates:
+        serviceCommissionRates ?? this.serviceCommissionRates,
   );
 
   Map<String, dynamic> toJson() => {
@@ -718,6 +781,9 @@ class PayrollAdjustment {
     'commissionRatePercent': commissionRatePercent,
     'bonus': bonus,
     'deductions': deductions,
+    'overtimeHourlyRate': overtimeHourlyRate,
+    'annualLeaveQuotaDays': annualLeaveQuotaDays,
+    'serviceCommissionRates': serviceCommissionRates,
   };
 
   factory PayrollAdjustment.fromJson(Map<String, dynamic> j) =>
@@ -727,6 +793,13 @@ class PayrollAdjustment {
         commissionRatePercent: j['commissionRatePercent'] as num? ?? 0,
         bonus: j['bonus'] as num? ?? 0,
         deductions: j['deductions'] as num? ?? 0,
+        overtimeHourlyRate: j['overtimeHourlyRate'] as num? ?? 0,
+        annualLeaveQuotaDays: j['annualLeaveQuotaDays'] as num? ?? 26,
+        serviceCommissionRates:
+            (j['serviceCommissionRates'] as Map?)?.map(
+              (k, v) => MapEntry('$k', (v as num?) ?? 0),
+            ) ??
+            const {},
       );
 }
 
@@ -738,9 +811,14 @@ class PayrollResult {
     required this.bonus,
     required this.deductions,
     required this.net,
+    this.overtimePay = 0,
+    this.overtimeMinutes = 0,
+    this.unpaidLeaveDeduction = 0,
   });
 
   final num baseSalary, sales, commission, bonus, deductions, net;
+  final num overtimePay, unpaidLeaveDeduction;
+  final int overtimeMinutes;
 }
 
 // ---------------------------------------------------------------- هوش مصنوعی

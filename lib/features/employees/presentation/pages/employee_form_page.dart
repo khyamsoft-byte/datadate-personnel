@@ -269,7 +269,7 @@ class _EmployeeFormPageState extends State<EmployeeFormPage> {
                     final fieldWidth = constraints.maxWidth < 620 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
                     return Wrap(spacing: 10, runSpacing: 12, children: [
                       SizedBox(width: fieldWidth, child: AppTextField(
-                        controller: _title, label: 'عنوان شغلی', hint: 'متخصص ناخن', icon: HugeIcons.strokeRoundedHome01,
+                        controller: _title, label: 'سمت / بخش', hint: 'مثلاً کارشناس فروش یا فنی', icon: HugeIcons.strokeRoundedBriefcase01,
                       )),
                       SizedBox(width: fieldWidth, child: AppDropdown<StaffRole>(
                         label: 'نقش', items: StaffRole.values, value: _role,

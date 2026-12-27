@@ -48,6 +48,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kAutoStockDeduction = 'biz_auto_stock_deduction';
   static const _kCustomUnits = 'biz_custom_units';
   static const _kDefaultUnit = 'biz_default_unit';
+  static const _kQrAttendance = 'biz_qr_attendance_enabled';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
@@ -78,6 +79,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
   bool autoStockDeduction = true;
   List<String> customUnits = [];
   String defaultUnit = 'عدد';
+
+  /// ثبت حضور با QR؛ مدیر می‌تواند خاموشش کند (پیش‌فرض روشن).
+  bool qrAttendanceEnabled = true;
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
@@ -159,6 +163,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
       customUnits = [];
     }
     defaultUnit = p.getString(_kDefaultUnit) ?? 'عدد';
+    qrAttendanceEnabled = p.getBool(_kQrAttendance) ?? true;
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
     try {
@@ -496,6 +501,79 @@ class BusinessSuiteProvider extends ChangeNotifier {
       .where((i) => i.staffId == staffId)
       .fold<num>(0, (s, i) => s + i.grandTotal);
 
+  /// فروش منتسب به پرسنل در ماه شمسی جاری (مبنای عملکرد ماه).
+  num monthSalesForStaff(String staffId, {DateTime? inMonth}) {
+    final ref = inMonth ?? DateTime.now();
+    return invoices
+        .where((i) =>
+            i.staffId == staffId &&
+            i.issuedAt.year == ref.year &&
+            i.issuedAt.month == ref.month)
+        .fold<num>(0, (s, i) => s + i.grandTotal);
+  }
+
+  Future<void> setQrAttendanceEnabled(bool value) async {
+    qrAttendanceEnabled = value;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_kQrAttendance, value);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- مرخصی
+  List<ShiftRequest> leaveRequestsFor(String employeeId) => requests
+      .where((r) => r.employeeId == employeeId && r.kind == RequestKind.leave)
+      .toList();
+
+  /// روزهای مرخصی تأییدشده سال جاری میلادی (استحقاقی + ساعتی).
+  num leaveUsedDays(String employeeId) {
+    final year = DateTime.now().year;
+    return leaveRequestsFor(employeeId)
+        .where((r) =>
+            r.status == RequestStatus.approved &&
+            r.date.year == year &&
+            (r.leaveType == LeaveType.annual ||
+                r.leaveType == LeaveType.hourly))
+        .fold<num>(0, (s, r) => s + r.leaveDays);
+  }
+
+  num leaveBalanceDays(String employeeId) =>
+      payrollFor(employeeId).annualLeaveQuotaDays - leaveUsedDays(employeeId);
+
+  bool isOnApprovedLeave(String employeeId, DateTime day) =>
+      leaveRequestsFor(employeeId).any((r) =>
+          r.status == RequestStatus.approved && r.coversDay(day));
+
+  num unpaidLeaveDaysInMonth(String employeeId, {DateTime? inMonth}) {
+    final ref = inMonth ?? DateTime.now();
+    return leaveRequestsFor(employeeId)
+        .where((r) =>
+            r.status == RequestStatus.approved &&
+            r.leaveType == LeaveType.unpaid &&
+            r.date.year == ref.year &&
+            r.date.month == ref.month)
+        .fold<num>(0, (s, r) => s + r.leaveDays);
+  }
+
+  int overtimeMinutesInMonth(String employeeId, {DateTime? inMonth}) {
+    final ref = inMonth ?? DateTime.now();
+    return attendance
+        .where((e) =>
+            e.employeeId == employeeId &&
+            e.checkIn.year == ref.year &&
+            e.checkIn.month == ref.month)
+        .fold<int>(0, (s, e) => s + e.overtimeMinutes);
+  }
+
+  int lateMinutesInMonth(String employeeId, {DateTime? inMonth}) {
+    final ref = inMonth ?? DateTime.now();
+    return attendance
+        .where((e) =>
+            e.employeeId == employeeId &&
+            e.checkIn.year == ref.year &&
+            e.checkIn.month == ref.month)
+        .fold<int>(0, (s, e) => s + e.lateMinutes);
+  }
+
   // ---------------------------------------------------------- مشتریان
   BizCustomer? customerById(String? id) {
     if (id == null) return null;
@@ -712,12 +790,28 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   PayrollResult payrollResultFor(String employeeId, {num extraSales = 0}) {
     final adj = payrollFor(employeeId);
-    return calcPayroll(
+    final sales = paidSalesForStaff(employeeId) + extraSales;
+    final commission = sales * adj.commissionRatePercent / 100;
+    final otMinutes = overtimeMinutesInMonth(employeeId);
+    final overtimePay = otMinutes / 60 * adj.overtimeHourlyRate;
+    final unpaidDays = unpaidLeaveDaysInMonth(employeeId);
+    final unpaidDeduction =
+        adj.baseSalary > 0 ? adj.baseSalary / 30 * unpaidDays : 0;
+    return PayrollResult(
       baseSalary: adj.baseSalary,
-      commissionRatePercent: adj.commissionRatePercent,
-      sales: paidSalesForStaff(employeeId) + extraSales,
+      sales: sales,
+      commission: commission,
       bonus: adj.bonus,
       deductions: adj.deductions,
+      overtimePay: overtimePay,
+      overtimeMinutes: otMinutes,
+      unpaidLeaveDeduction: unpaidDeduction,
+      net: adj.baseSalary +
+          commission +
+          overtimePay +
+          adj.bonus -
+          adj.deductions -
+          unpaidDeduction,
     );
   }
 
