@@ -19,8 +19,8 @@ import 'business_provider.dart';
 import 'invoice_pdf.dart' show sharePdfBytes, shareTextFile;
 import 'widgets.dart';
 
-/// مرکز حقوق و دستمزد (مرحلهٔ ۴): جمع خالص پرداختی تیم، فیش حقوقی هر پرسنل
-/// با ریز حقوق ثابت/پورسانت/اضافه‌کاری/پاداش/کسورات/کسر مرخصی بدون حقوق،
+/// مرکز حقوق و دستمزد: جمع خالص پرداختی تیم، فیش حقوقی هر پرسنل با ریز
+/// شفاف اثر حضور/غیبت/مرخصی با حقوق و بدون حقوق و ساعتی/تأخیر/اضافه‌کاری،
 /// تنظیمات حقوق (نرخ اضافه‌کاری، سهمیه مرخصی، پورسانت اختصاصی هر خدمت)،
 /// دانلود و اشتراک‌گذاری PDF فیش و خروجی CSV تیم.
 ///
@@ -49,6 +49,12 @@ class PayrollHubPage extends StatelessWidget {
     final today = JalaliDate.today();
     return '${today.monthName}‌ماه ${FaNum.ofInt(today.year)}';
   }
+
+  /// روزهای کاری هفته طبق شیفت پرسنل (۰=شنبه تا ۶=جمعه) برای تشخیص غیبت.
+  static Set<int> workWeekdaysOf(Employee employee) => {
+    for (final entry in employee.schedule.entries)
+      if (entry.value.isNotEmpty) entry.key,
+  };
 
   // ---------------------------------------------------------- تنظیمات حقوق
   Future<void> _editSettings(
@@ -87,7 +93,6 @@ class PayrollHubPage extends StatelessWidget {
     PayrollAdjustment adj,
     PayrollResult result,
     String businessName,
-    num unpaidDays,
   ) {
     var busy = false;
     showModalBottomSheet<void>(
@@ -107,7 +112,6 @@ class PayrollHubPage extends StatelessWidget {
                 adj: adj,
                 result: result,
                 businessName: businessName,
-                unpaidDays: unpaidDays,
               );
               if (download) {
                 await FileSaver.instance.saveFile(
@@ -204,12 +208,7 @@ class PayrollHubPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ..._breakdownRows(
-                            ctx,
-                            adj: adj,
-                            result: result,
-                            unpaidDays: unpaidDays,
-                          ),
+                          ..._breakdownRows(ctx, adj: adj, result: result),
                           Divider(height: 24, color: pal.border),
                           _netRow(ctx, result.net, grand: true),
                           const SizedBox(height: 6),
@@ -281,7 +280,6 @@ class PayrollHubPage extends StatelessWidget {
     required PayrollAdjustment adj,
     required PayrollResult result,
     required String businessName,
-    required num unpaidDays,
   }) async {
     Future<pw.Font> font(String asset) async =>
         pw.Font.ttf(await rootBundle.load(asset));
@@ -380,22 +378,50 @@ class PayrollHubPage extends StatelessWidget {
                 ),
               ),
               pw.SizedBox(height: 16),
-              row('حقوق ثابت', Fmt.money(result.baseSalary, withUnit: false)),
+              row(
+                'حقوق ثابت (نرخ روزانه ${Fmt.money(result.dailyRate, withUnit: false)} تومان)',
+                Fmt.money(result.baseSalary, withUnit: false),
+              ),
               row(
                 'پورسانت ${Fmt.percent(adj.commissionRatePercent)} از فروش '
                 '${Fmt.compactMoney(result.sales)}',
                 _signed(result.commission, '+'),
               ),
               row(
-                'اضافه‌کاری (${_hoursFa(result.overtimeMinutes)} ساعت)',
+                'حضور (${_numFa(result.presentDays)} روز) و اضافه‌کاری '
+                '(${_hoursFa(result.overtimeMinutes)} ساعت)',
                 _signed(result.overtimePay, '+'),
               ),
-              row('پاداش', _signed(result.bonus, '+')),
-              row('کسورات', _signed(result.deductions, '-')),
               row(
-                'کسر مرخصی بدون حقوق (${_numFa(unpaidDays)} روز)',
+                'کسر غیبت (${_numFa(result.absentDays)} روز)',
+                _signed(result.absenceDeduction, '-'),
+              ),
+              row(
+                'مرخصی با حقوق (${_numFa(result.paidLeaveDays)} روز؛ '
+                '${_numFa(result.paidLeaveWithinQuotaDays)} روز داخل سهمیه)',
+                _signed(0, '+'),
+              ),
+              row(
+                'کسر مرخصی مازاد بر سهمیه '
+                '(${_numFa(result.paidLeaveExcessDays)} روز)',
+                _signed(result.paidLeaveExcessDeduction, '-'),
+              ),
+              row(
+                'کسر مرخصی بدون حقوق (${_numFa(result.unpaidLeaveDays)} روز)',
                 _signed(result.unpaidLeaveDeduction, '-'),
               ),
+              row(
+                'کسر مرخصی ساعتی (${_numFa(result.hourlyLeaveHours)} ساعت)',
+                _signed(result.hourlyLeaveDeduction, '-'),
+              ),
+              row(
+                adj.lateDeductionHourlyRate > 0
+                    ? 'کسر تأخیر (${_numFa(result.lateMinutes)} دقیقه)'
+                    : 'تأخیر (${_numFa(result.lateMinutes)} دقیقه؛ نرخ کسر تنظیم نشده)',
+                _signed(result.lateDeduction, '-'),
+              ),
+              row('پاداش', _signed(result.bonus, '+')),
+              row('کسورات دستی', _signed(result.deductions, '-')),
               pw.Divider(height: 20),
               row('خالص پرداختی', Fmt.money(result.net), grand: true),
               pw.SizedBox(height: 8),
@@ -413,8 +439,9 @@ class PayrollHubPage extends StatelessWidget {
               ],
               pw.SizedBox(height: 14),
               pw.Text(
-                'مبنای پورسانت: فروش پرداخت‌شدهٔ فاکتورهای منتسب به پرسنل. '
-                'اضافه‌کاری و مرخصی بدون حقوق مربوط به ماه جاری است.',
+                'نرخ روزانه = حقوق ثابت ÷ ۳۰. غیبت، مرخصی بدون حقوق و مازاد '
+                'بر سهمیه با نرخ روزانه و مرخصی ساعتی متناسب با ساعت کسر '
+                'می‌شود؛ مرخصی با حقوق داخل سهمیه کسری ندارد.',
                 style: st(9.5, color: grey),
               ),
             ],
@@ -441,18 +468,33 @@ class PayrollHubPage extends StatelessWidget {
         'فروش این ماه',
         'درصد پورسانت',
         'پورسانت',
+        'نرخ روزانه',
+        'روز حضور',
+        'روز غیبت',
+        'کسر غیبت',
+        'مرخصی با حقوق (روز)',
+        'داخل سهمیه (روز)',
+        'مازاد بر سهمیه (روز)',
+        'کسر مازاد مرخصی',
+        'مرخصی بدون حقوق این ماه (روز)',
+        'کسر مرخصی بدون حقوق',
+        'مرخصی ساعتی (ساعت)',
+        'کسر مرخصی ساعتی',
+        'تأخیر (دقیقه)',
+        'کسر تأخیر',
         'اضافه‌کاری (دقیقه)',
         'مبلغ اضافه‌کاری',
         'پاداش',
-        'کسورات',
-        'مرخصی بدون حقوق این ماه (روز)',
-        'کسر مرخصی بدون حقوق',
+        'کسورات دستی',
         'خالص پرداختی',
       ],
       for (final e in employees)
         () {
           final adj = provider.payrollFor(e.id);
-          final r = provider.payrollResultFor(e.id);
+          final r = provider.payrollResultFor(
+            e.id,
+            workWeekdays: workWeekdaysOf(e),
+          );
           return <Object?>[
             e.fullName,
             e.title.isEmpty ? e.role.label : e.title,
@@ -461,12 +503,24 @@ class PayrollHubPage extends StatelessWidget {
             provider.monthSalesForStaff(e.id).round(),
             adj.commissionRatePercent,
             r.commission.round(),
+            r.dailyRate.round(),
+            r.presentDays,
+            r.absentDays,
+            r.absenceDeduction.round(),
+            r.paidLeaveDays,
+            r.paidLeaveWithinQuotaDays,
+            r.paidLeaveExcessDays,
+            r.paidLeaveExcessDeduction.round(),
+            r.unpaidLeaveDays,
+            r.unpaidLeaveDeduction.round(),
+            r.hourlyLeaveHours,
+            r.hourlyLeaveDeduction.round(),
+            r.lateMinutes,
+            r.lateDeduction.round(),
             r.overtimeMinutes,
             r.overtimePay.round(),
             r.bonus.round(),
             r.deductions.round(),
-            provider.unpaidLeaveDaysInMonth(e.id),
-            r.unpaidLeaveDeduction.round(),
             r.net.round(),
           ];
         }(),
@@ -499,13 +553,18 @@ class PayrollHubPage extends StatelessWidget {
     final employees = db.employees.where((e) => e.isActive).toList()
       ..sort(
         (a, b) => provider
-            .payrollResultFor(b.id)
+            .payrollResultFor(b.id, workWeekdays: workWeekdaysOf(b))
             .net
-            .compareTo(provider.payrollResultFor(a.id).net),
+            .compareTo(
+              provider
+                  .payrollResultFor(a.id, workWeekdays: workWeekdaysOf(a))
+                  .net,
+            ),
       );
 
     final results = {
-      for (final e in employees) e.id: provider.payrollResultFor(e.id),
+      for (final e in employees)
+        e.id: provider.payrollResultFor(e.id, workWeekdays: workWeekdaysOf(e)),
     };
     num sum(num Function(PayrollResult r) pick) =>
         results.values.fold<num>(0, (s, r) => s + pick(r));
@@ -516,10 +575,8 @@ class PayrollHubPage extends StatelessWidget {
       0,
       (s, e) => s + provider.monthSalesForStaff(e.id),
     );
-    final unpaidDaysTotal = employees.fold<num>(
-      0,
-      (s, e) => s + provider.unpaidLeaveDaysInMonth(e.id),
-    );
+    final unpaidDaysTotal = sum((r) => r.unpaidLeaveDays);
+    final absentDaysTotal = sum((r) => r.absentDays);
     final unconfigured = employees.where((e) {
       final adj = provider.payrollFor(e.id);
       return adj.baseSalary <= 0 &&
@@ -600,6 +657,11 @@ class PayrollHubPage extends StatelessWidget {
                       color: pal.warning,
                       icon: HugeIcons.strokeRoundedBeach02,
                     ),
+                    BizChip(
+                      label: 'غیبت این ماه: ${_numFa(absentDaysTotal)} روز',
+                      color: pal.danger,
+                      icon: HugeIcons.strokeRoundedCancelCircle,
+                    ),
                     if (unconfigured > 0)
                       BizChip(
                         label:
@@ -654,9 +716,10 @@ class PayrollHubPage extends StatelessWidget {
                   ],
                 if (employees.isNotEmpty)
                   Text(
-                    'مبنای پورسانت فقط فروش پرداخت‌شدهٔ فاکتورهای منتسب به '
-                    'هر پرسنل است؛ اضافه‌کاری و کسر مرخصی بدون حقوق بر اساس '
-                    'ثبت‌های ماه جاری محاسبه می‌شود.',
+                    'نرخ روزانه = حقوق ثابت ÷ ۳۰. غیبت و مرخصی بدون حقوق و '
+                    'مازاد بر سهمیه با نرخ روزانه، مرخصی ساعتی متناسب با ساعت '
+                    'و تأخیر با نرخ تنظیم‌شده از حقوق ماه شمسی کم می‌شود؛ '
+                    'مرخصی با حقوق داخل سهمیه کسری ندارد.',
                     style: vazir(11.5, pal.textMuted),
                   ),
               ],
@@ -710,7 +773,7 @@ class PayrollHubPage extends StatelessWidget {
   ) {
     final pal = context.pal;
     final adj = provider.payrollFor(employee.id);
-    final unpaidDays = provider.unpaidLeaveDaysInMonth(employee.id);
+    final unpaidDays = result.unpaidLeaveDays;
     final monthSales = provider.monthSalesForStaff(employee.id);
     final configured =
         adj.baseSalary > 0 ||
@@ -772,12 +835,7 @@ class PayrollHubPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          ..._breakdownRows(
-            context,
-            adj: adj,
-            result: result,
-            unpaidDays: unpaidDays,
-          ),
+          ..._breakdownRows(context, adj: adj, result: result),
           Divider(height: 22, color: pal.border),
           _netRow(context, result.net),
           const SizedBox(height: 12),
@@ -795,6 +853,26 @@ class PayrollHubPage extends StatelessWidget {
                   label: 'مرخصی بدون حقوق: ${_numFa(unpaidDays)} روز',
                   color: pal.warning,
                   icon: HugeIcons.strokeRoundedBeach02,
+                ),
+              if (result.absentDays > 0)
+                BizChip(
+                  label: 'غیبت: ${_numFa(result.absentDays)} روز',
+                  color: pal.danger,
+                  icon: HugeIcons.strokeRoundedCancelCircle,
+                ),
+              if (result.paidLeaveDays > 0)
+                BizChip(
+                  label:
+                      'مرخصی با حقوق: ${_numFa(result.paidLeaveDays)} روز '
+                      '(${_numFa(result.paidLeaveWithinQuotaDays)} داخل سهمیه)',
+                  color: pal.success,
+                  icon: HugeIcons.strokeRoundedBeach02,
+                ),
+              if (result.hourlyLeaveHours > 0)
+                BizChip(
+                  label: 'مرخصی ساعتی: ${_numFa(result.hourlyLeaveHours)} ساعت',
+                  color: pal.warning,
+                  icon: HugeIcons.strokeRoundedClock01,
                 ),
               BizChip(
                 label:
@@ -838,7 +916,6 @@ class PayrollHubPage extends StatelessWidget {
                     adj,
                     result,
                     provider.profile.name,
-                    unpaidDays,
                   ),
                 ),
               ),
@@ -862,10 +939,13 @@ class PayrollHubPage extends StatelessWidget {
     BuildContext context, {
     required PayrollAdjustment adj,
     required PayrollResult result,
-    required num unpaidDays,
   }) {
     return [
-      _row(context, 'حقوق ثابت', Fmt.money(result.baseSalary, withUnit: false)),
+      _row(
+        context,
+        'حقوق ثابت (نرخ روزانه ${Fmt.money(result.dailyRate, withUnit: false)} تومان)',
+        Fmt.money(result.baseSalary, withUnit: false),
+      ),
       _row(
         context,
         'پورسانت ${Fmt.percent(adj.commissionRatePercent)} از فروش '
@@ -874,16 +954,45 @@ class PayrollHubPage extends StatelessWidget {
       ),
       _row(
         context,
-        'اضافه‌کاری (${_hoursFa(result.overtimeMinutes)} ساعت)',
+        'حضور (${_numFa(result.presentDays)} روز) و اضافه‌کاری '
+        '(${_hoursFa(result.overtimeMinutes)} ساعت)',
         _signed(result.overtimePay, '+'),
       ),
-      _row(context, 'پاداش', _signed(result.bonus, '+')),
-      _row(context, 'کسورات', _signed(result.deductions, '-')),
       _row(
         context,
-        'کسر مرخصی بدون حقوق (${_numFa(unpaidDays)} روز)',
+        'کسر غیبت (${_numFa(result.absentDays)} روز)',
+        _signed(result.absenceDeduction, '-'),
+      ),
+      _row(
+        context,
+        'مرخصی با حقوق (${_numFa(result.paidLeaveDays)} روز؛ '
+        '${_numFa(result.paidLeaveWithinQuotaDays)} روز داخل سهمیه)',
+        _signed(0, '+'),
+      ),
+      _row(
+        context,
+        'کسر مرخصی مازاد بر سهمیه (${_numFa(result.paidLeaveExcessDays)} روز)',
+        _signed(result.paidLeaveExcessDeduction, '-'),
+      ),
+      _row(
+        context,
+        'کسر مرخصی بدون حقوق (${_numFa(result.unpaidLeaveDays)} روز)',
         _signed(result.unpaidLeaveDeduction, '-'),
       ),
+      _row(
+        context,
+        'کسر مرخصی ساعتی (${_numFa(result.hourlyLeaveHours)} ساعت)',
+        _signed(result.hourlyLeaveDeduction, '-'),
+      ),
+      _row(
+        context,
+        adj.lateDeductionHourlyRate > 0
+            ? 'کسر تأخیر (${_numFa(result.lateMinutes)} دقیقه)'
+            : 'تأخیر (${_numFa(result.lateMinutes)} دقیقه؛ نرخ کسر تنظیم نشده)',
+        _signed(result.lateDeduction, '-'),
+      ),
+      _row(context, 'پاداش', _signed(result.bonus, '+')),
+      _row(context, 'کسورات دستی', _signed(result.deductions, '-')),
     ];
   }
 
@@ -960,6 +1069,12 @@ class _PayrollSettingsSheetState extends State<_PayrollSettingsSheet> {
   late final _deductions = TextEditingController(
     text: amountText(widget.current.deductions),
   );
+  late final _lateRate = TextEditingController(
+    text: amountText(widget.current.lateDeductionHourlyRate),
+  );
+  late final _standardHours = TextEditingController(
+    text: amountText(widget.current.standardWorkHoursPerDay),
+  );
   late final _leaveQuota = TextEditingController(
     text: amountText(widget.current.annualLeaveQuotaDays),
   );
@@ -981,6 +1096,8 @@ class _PayrollSettingsSheetState extends State<_PayrollSettingsSheet> {
       _overtimeRate,
       _bonus,
       _deductions,
+      _lateRate,
+      _standardHours,
       _leaveQuota,
     ]) {
       controller.dispose();
@@ -1012,6 +1129,8 @@ class _PayrollSettingsSheetState extends State<_PayrollSettingsSheet> {
     final overtimeRate = _parse(_overtimeRate.text);
     final bonus = _parse(_bonus.text);
     final deductions = _parse(_deductions.text);
+    final lateRate = _parse(_lateRate.text);
+    final standardHours = _parse(_standardHours.text);
     final leaveQuota = _parse(_leaveQuota.text);
 
     if ([
@@ -1020,17 +1139,27 @@ class _PayrollSettingsSheetState extends State<_PayrollSettingsSheet> {
       overtimeRate,
       bonus,
       deductions,
+      lateRate,
+      standardHours,
       leaveQuota,
     ].any((v) => v == null)) {
       fail('یکی از عددها درست وارد نشده است؛ فقط عدد وارد کنید.');
       return;
     }
-    if (salary! < 0 || overtimeRate! < 0 || bonus! < 0 || deductions! < 0) {
+    if (salary! < 0 ||
+        overtimeRate! < 0 ||
+        bonus! < 0 ||
+        deductions! < 0 ||
+        lateRate! < 0) {
       fail('مبلغ‌ها نمی‌توانند منفی باشند.');
       return;
     }
     if (rate! < 0 || rate > 100) {
       fail('درصد پورسانت کلی باید بین صفر تا صد باشد.');
+      return;
+    }
+    if (standardHours! <= 0 || standardHours > 24) {
+      fail('ساعت کاری استاندارد روزانه باید بین ۱ تا ۲۴ ساعت باشد.');
       return;
     }
     if (_leaveQuota.text.trim().isEmpty || leaveQuota! < 0) {
@@ -1071,6 +1200,8 @@ class _PayrollSettingsSheetState extends State<_PayrollSettingsSheet> {
         bonus: bonus,
         deductions: deductions,
         overtimeHourlyRate: overtimeRate,
+        lateDeductionHourlyRate: lateRate,
+        standardWorkHoursPerDay: standardHours,
         annualLeaveQuotaDays: leaveQuota,
         serviceCommissionRates: serviceRates,
       ),
@@ -1171,6 +1302,28 @@ class _PayrollSettingsSheetState extends State<_PayrollSettingsSheet> {
                       controller: _deductions,
                       label: 'کسورات این ماه',
                       suffix: 'تومان',
+                      keyboardType: decimal,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: BizTextField(
+                      controller: _lateRate,
+                      label: 'نرخ کسر تأخیر ساعتی (صفر = بدون کسر)',
+                      suffix: 'تومان',
+                      keyboardType: decimal,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: BizTextField(
+                      controller: _standardHours,
+                      label: 'ساعت کاری استاندارد روزانه',
+                      suffix: 'ساعت',
                       keyboardType: decimal,
                     ),
                   ),

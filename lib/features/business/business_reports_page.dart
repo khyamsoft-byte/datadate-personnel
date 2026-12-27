@@ -79,7 +79,17 @@ class BusinessReportsPage extends StatelessWidget {
     final employees = db.employees.where((e) => e.isActive).toList();
     final totalPayroll = employees.fold<num>(
       0,
-      (s, e) => s + provider.payrollResultFor(e.id).net,
+      (s, e) =>
+          s +
+          provider
+              .payrollResultFor(
+                e.id,
+                workWeekdays: {
+                  for (final en in e.schedule.entries)
+                    if (en.value.isNotEmpty) en.key,
+                },
+              )
+              .net,
     );
     final monthAttendance = provider.attendance
         .where((e) => e.checkIn.isAfter(now.subtract(const Duration(days: 30))))
@@ -288,11 +298,27 @@ class BusinessReportsPage extends StatelessWidget {
                   title: 'حقوق و پورسانت',
                   csvName: 'payroll.csv',
                   csv: () => provider.csvPayroll([
-                    for (final e in employees) (id: e.id, name: e.fullName),
+                    for (final e in employees)
+                      (
+                        id: e.id,
+                        name: e.fullName,
+                        workWeekdays: {
+                          for (final en in e.schedule.entries)
+                            if (en.value.isNotEmpty) en.key,
+                        },
+                      ),
                   ]),
                   xlsxName: 'payroll.xlsx',
                   xlsx: () => provider.xlsxPayroll([
-                    for (final e in employees) (id: e.id, name: e.fullName),
+                    for (final e in employees)
+                      (
+                        id: e.id,
+                        name: e.fullName,
+                        workWeekdays: {
+                          for (final en in e.schedule.entries)
+                            if (en.value.isNotEmpty) en.key,
+                        },
+                      ),
                   ]),
                 ),
                 _exportRow(

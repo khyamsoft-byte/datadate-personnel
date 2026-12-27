@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud/supabase_config_store.dart';
 import '../cloud/sync_service.dart';
+import '../../core/utils/jalali.dart';
 import 'business_models.dart';
 import 'excel_import.dart';
 import 'settings_models.dart';
@@ -711,18 +712,24 @@ class BusinessSuiteProvider extends ChangeNotifier {
       .where((r) => r.employeeId == employeeId && r.kind == RequestKind.leave)
       .toList();
 
-  /// روزهای مرخصی تأییدشده سال جاری میلادی (استحقاقی + ساعتی).
+  /// روزهای مرخصی با حقوق تأییدشده (استحقاقی + استعلاجی) در سال شمسی جاری؛
+  /// همین روزها سهمیه سالانه را مصرف می‌کنند.
   num leaveUsedDays(String employeeId) {
-    final year = DateTime.now().year;
-    return leaveRequestsFor(employeeId)
-        .where(
-          (r) =>
-              r.status == RequestStatus.approved &&
-              r.date.year == year &&
-              (r.leaveType == LeaveType.annual ||
-                  r.leaveType == LeaveType.hourly),
-        )
-        .fold<num>(0, (s, r) => s + r.leaveDays);
+    final year = JalaliDate.today().year;
+    var days = 0;
+    for (final r in leaveRequestsFor(employeeId)) {
+      if (r.status != RequestStatus.approved ||
+          (r.leaveType != LeaveType.annual && r.leaveType != LeaveType.sick)) {
+        continue;
+      }
+      var day = JalaliDate.fromDateTime(r.date);
+      final end = JalaliDate.fromDateTime(r.endDate ?? r.date);
+      while (!day.isAfter(end)) {
+        if (day.year == year) days++;
+        day = day.addDays(1);
+      }
+    }
+    return days;
   }
 
   num leaveBalanceDays(String employeeId) =>
@@ -732,42 +739,14 @@ class BusinessSuiteProvider extends ChangeNotifier {
     employeeId,
   ).any((r) => r.status == RequestStatus.approved && r.coversDay(day));
 
-  num unpaidLeaveDaysInMonth(String employeeId, {DateTime? inMonth}) {
-    final ref = inMonth ?? DateTime.now();
-    return leaveRequestsFor(employeeId)
-        .where(
-          (r) =>
-              r.status == RequestStatus.approved &&
-              r.leaveType == LeaveType.unpaid &&
-              r.date.year == ref.year &&
-              r.date.month == ref.month,
-        )
-        .fold<num>(0, (s, r) => s + r.leaveDays);
-  }
+  num unpaidLeaveDaysInMonth(String employeeId, {DateTime? inMonth}) =>
+      payrollResultFor(employeeId, inMonth: inMonth).unpaidLeaveDays;
 
-  int overtimeMinutesInMonth(String employeeId, {DateTime? inMonth}) {
-    final ref = inMonth ?? DateTime.now();
-    return attendance
-        .where(
-          (e) =>
-              e.employeeId == employeeId &&
-              e.checkIn.year == ref.year &&
-              e.checkIn.month == ref.month,
-        )
-        .fold<int>(0, (s, e) => s + e.overtimeMinutes);
-  }
+  int overtimeMinutesInMonth(String employeeId, {DateTime? inMonth}) =>
+      payrollResultFor(employeeId, inMonth: inMonth).overtimeMinutes;
 
-  int lateMinutesInMonth(String employeeId, {DateTime? inMonth}) {
-    final ref = inMonth ?? DateTime.now();
-    return attendance
-        .where(
-          (e) =>
-              e.employeeId == employeeId &&
-              e.checkIn.year == ref.year &&
-              e.checkIn.month == ref.month,
-        )
-        .fold<int>(0, (s, e) => s + e.lateMinutes);
-  }
+  int lateMinutesInMonth(String employeeId, {DateTime? inMonth}) =>
+      payrollResultFor(employeeId, inMonth: inMonth).lateMinutes;
 
   // ---------------------------------------------------------- مشتریان
   BizCustomer? customerById(String? id) {
@@ -1041,32 +1020,25 @@ class BusinessSuiteProvider extends ChangeNotifier {
     );
   }
 
-  PayrollResult payrollResultFor(String employeeId, {num extraSales = 0}) {
-    final adj = payrollFor(employeeId);
-    final sales = paidSalesForStaff(employeeId) + extraSales;
-    final commission = sales * adj.commissionRatePercent / 100;
-    final otMinutes = overtimeMinutesInMonth(employeeId);
-    final overtimePay = otMinutes / 60 * adj.overtimeHourlyRate;
-    final unpaidDays = unpaidLeaveDaysInMonth(employeeId);
-    final unpaidDeduction = adj.baseSalary > 0
-        ? adj.baseSalary / 30 * unpaidDays
-        : 0;
-    return PayrollResult(
-      baseSalary: adj.baseSalary,
-      sales: sales,
-      commission: commission,
-      bonus: adj.bonus,
-      deductions: adj.deductions,
-      overtimePay: overtimePay,
-      overtimeMinutes: otMinutes,
-      unpaidLeaveDeduction: unpaidDeduction,
-      net:
-          adj.baseSalary +
-          commission +
-          overtimePay +
-          adj.bonus -
-          adj.deductions -
-          unpaidDeduction,
+  /// حقوق ماه شمسی جاری با اثر کامل حضور و غیاب و مرخصی.
+  ///
+  /// [workWeekdays] روزهای کاری هفته طبق شیفت پرسنل است (۰=شنبه تا ۶=جمعه)؛
+  /// بدون آن غیبت قابل تشخیص نیست و فقط مرخصی/تأخیر/اضافه‌کاری اثر می‌گذارد.
+  PayrollResult payrollResultFor(
+    String employeeId, {
+    num extraSales = 0,
+    Set<int> workWeekdays = const {},
+    DateTime? inMonth,
+    DateTime? asOf,
+  }) {
+    return PayrollAttendanceCalculator.calculate(
+      adjustment: payrollFor(employeeId),
+      sales: paidSalesForStaff(employeeId) + extraSales,
+      attendance: attendance,
+      requests: requests,
+      workWeekdays: workWeekdays,
+      inMonth: inMonth,
+      asOf: asOf,
     );
   }
 
@@ -2149,31 +2121,62 @@ class BusinessSuiteProvider extends ChangeNotifier {
       ],
   ];
 
-  List<List<Object?>> rowsPayroll(List<({String id, String name})> employees) =>
-      [
-        [
-          'پرسنل',
-          'حقوق پایه',
-          'فروش پرداخت‌شده',
-          'پورسانت',
-          'پاداش',
-          'کسورات',
-          'خالص پرداختی',
-        ],
-        for (final emp in employees)
-          () {
-            final r = payrollResultFor(emp.id);
-            return [
-              emp.name,
-              r.baseSalary.round(),
-              r.sales.round(),
-              r.commission.round(),
-              r.bonus.round(),
-              r.deductions.round(),
-              r.net.round(),
-            ];
-          }(),
-      ];
+  List<List<Object?>> rowsPayroll(
+    List<({String id, String name, Set<int> workWeekdays})> employees,
+  ) => [
+    [
+      'پرسنل',
+      'حقوق پایه',
+      'نرخ روزانه',
+      'روز حضور',
+      'روز غیبت',
+      'کسر غیبت',
+      'مرخصی با حقوق (روز)',
+      'مرخصی مازاد بر سهمیه (روز)',
+      'کسر مازاد مرخصی',
+      'مرخصی بدون حقوق (روز)',
+      'کسر مرخصی بدون حقوق',
+      'مرخصی ساعتی (ساعت)',
+      'کسر مرخصی ساعتی',
+      'تأخیر (دقیقه)',
+      'کسر تأخیر',
+      'اضافه‌کاری (دقیقه)',
+      'مبلغ اضافه‌کاری',
+      'فروش پرداخت‌شده',
+      'پورسانت',
+      'پاداش',
+      'کسورات دستی',
+      'خالص پرداختی',
+    ],
+    for (final emp in employees)
+      () {
+        final r = payrollResultFor(emp.id, workWeekdays: emp.workWeekdays);
+        return <Object?>[
+          emp.name,
+          r.baseSalary.round(),
+          r.dailyRate.round(),
+          r.presentDays,
+          r.absentDays,
+          r.absenceDeduction.round(),
+          r.paidLeaveDays,
+          r.paidLeaveExcessDays,
+          r.paidLeaveExcessDeduction.round(),
+          r.unpaidLeaveDays,
+          r.unpaidLeaveDeduction.round(),
+          r.hourlyLeaveHours,
+          r.hourlyLeaveDeduction.round(),
+          r.lateMinutes,
+          r.lateDeduction.round(),
+          r.overtimeMinutes,
+          r.overtimePay.round(),
+          r.sales.round(),
+          r.commission.round(),
+          r.bonus.round(),
+          r.deductions.round(),
+          r.net.round(),
+        ];
+      }(),
+  ];
 
   String csvInventory() => _csv(rowsInventory());
   Uint8List xlsxInventory() => buildXlsx(rowsInventory(), sheetName: 'انبار');
@@ -2182,8 +2185,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
   String csvAttendance() => _csv(rowsAttendance());
   Uint8List xlsxAttendance() =>
       buildXlsx(rowsAttendance(), sheetName: 'حضور و غیاب');
-  String csvPayroll(List<({String id, String name})> employees) =>
-      _csv(rowsPayroll(employees));
-  Uint8List xlsxPayroll(List<({String id, String name})> employees) =>
-      buildXlsx(rowsPayroll(employees), sheetName: 'حقوق');
+  String csvPayroll(
+    List<({String id, String name, Set<int> workWeekdays})> employees,
+  ) => _csv(rowsPayroll(employees));
+  Uint8List xlsxPayroll(
+    List<({String id, String name, Set<int> workWeekdays})> employees,
+  ) => buildXlsx(rowsPayroll(employees), sheetName: 'حقوق');
 }

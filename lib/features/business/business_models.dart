@@ -2,6 +2,8 @@
 /// همه داده‌ها واقعی و واردشده توسط کاربرند؛ هیچ داده نمونه‌ای وجود ندارد.
 library;
 
+import '../../core/utils/jalali.dart';
+
 // ---------------------------------------------------------------- اشتراک
 enum SubscriptionPlan {
   basic('پایه', 0, [
@@ -863,6 +865,8 @@ class PayrollAdjustment {
     this.bonus = 0,
     this.deductions = 0,
     this.overtimeHourlyRate = 0,
+    this.lateDeductionHourlyRate = 0,
+    this.standardWorkHoursPerDay = 8,
     this.annualLeaveQuotaDays = 26,
     this.serviceCommissionRates = const {},
   });
@@ -870,6 +874,19 @@ class PayrollAdjustment {
   final String employeeId;
   final num baseSalary, commissionRatePercent, bonus, deductions;
   final num overtimeHourlyRate, annualLeaveQuotaDays;
+
+  /// نرخ کسر تأخیر به ازای هر ساعت؛ صفر یعنی کسر تأخیر تنظیم نشده است.
+  final num lateDeductionHourlyRate;
+
+  /// ساعت کاری استاندارد روزانه برای تبدیل مرخصی ساعتی به مبلغ.
+  final num standardWorkHoursPerDay;
+
+  /// نرخ یک روز حقوق (مبنای شفاف فیش: حقوق ماهانه تقسیم بر ۳۰).
+  num get dailyRate => baseSalary / 30;
+
+  /// نرخ یک ساعت از حقوق ثابت.
+  num get hourlyRate =>
+      standardWorkHoursPerDay > 0 ? dailyRate / standardWorkHoursPerDay : 0;
   final Map<String, num> serviceCommissionRates;
 
   PayrollAdjustment copyWith({
@@ -878,6 +895,8 @@ class PayrollAdjustment {
     num? bonus,
     num? deductions,
     num? overtimeHourlyRate,
+    num? lateDeductionHourlyRate,
+    num? standardWorkHoursPerDay,
     num? annualLeaveQuotaDays,
     Map<String, num>? serviceCommissionRates,
   }) => PayrollAdjustment(
@@ -887,6 +906,10 @@ class PayrollAdjustment {
     bonus: bonus ?? this.bonus,
     deductions: deductions ?? this.deductions,
     overtimeHourlyRate: overtimeHourlyRate ?? this.overtimeHourlyRate,
+    lateDeductionHourlyRate:
+        lateDeductionHourlyRate ?? this.lateDeductionHourlyRate,
+    standardWorkHoursPerDay:
+        standardWorkHoursPerDay ?? this.standardWorkHoursPerDay,
     annualLeaveQuotaDays: annualLeaveQuotaDays ?? this.annualLeaveQuotaDays,
     serviceCommissionRates:
         serviceCommissionRates ?? this.serviceCommissionRates,
@@ -899,6 +922,8 @@ class PayrollAdjustment {
     'bonus': bonus,
     'deductions': deductions,
     'overtimeHourlyRate': overtimeHourlyRate,
+    'lateDeductionHourlyRate': lateDeductionHourlyRate,
+    'standardWorkHoursPerDay': standardWorkHoursPerDay,
     'annualLeaveQuotaDays': annualLeaveQuotaDays,
     'serviceCommissionRates': serviceCommissionRates,
   };
@@ -911,6 +936,8 @@ class PayrollAdjustment {
         bonus: j['bonus'] as num? ?? 0,
         deductions: j['deductions'] as num? ?? 0,
         overtimeHourlyRate: j['overtimeHourlyRate'] as num? ?? 0,
+        lateDeductionHourlyRate: j['lateDeductionHourlyRate'] as num? ?? 0,
+        standardWorkHoursPerDay: j['standardWorkHoursPerDay'] as num? ?? 8,
         annualLeaveQuotaDays: j['annualLeaveQuotaDays'] as num? ?? 26,
         serviceCommissionRates:
             (j['serviceCommissionRates'] as Map?)?.map(
@@ -931,11 +958,210 @@ class PayrollResult {
     this.overtimePay = 0,
     this.overtimeMinutes = 0,
     this.unpaidLeaveDeduction = 0,
+    this.presentDays = 0,
+    this.absentDays = 0,
+    this.absenceDeduction = 0,
+    this.paidLeaveDays = 0,
+    this.paidLeaveWithinQuotaDays = 0,
+    this.paidLeaveExcessDays = 0,
+    this.paidLeaveExcessDeduction = 0,
+    this.unpaidLeaveDays = 0,
+    this.hourlyLeaveHours = 0,
+    this.hourlyLeaveDeduction = 0,
+    this.lateMinutes = 0,
+    this.lateDeduction = 0,
+    this.dailyRate = 0,
   });
 
   final num baseSalary, sales, commission, bonus, deductions, net;
   final num overtimePay, unpaidLeaveDeduction;
   final int overtimeMinutes;
+
+  /// ریز اثر حضور و غیاب و مرخصی ماه شمسی جاری روی حقوق.
+  final int presentDays, absentDays, lateMinutes;
+  final num absenceDeduction;
+  final num paidLeaveDays, paidLeaveWithinQuotaDays, paidLeaveExcessDays;
+  final num paidLeaveExcessDeduction;
+  final num unpaidLeaveDays, hourlyLeaveHours, hourlyLeaveDeduction;
+  final num lateDeduction, dailyRate;
+
+  /// مجموع همه کسرهای ناشی از حضور و مرخصی (بدون کسورات دستی).
+  num get attendanceDeductions =>
+      absenceDeduction +
+      unpaidLeaveDeduction +
+      paidLeaveExcessDeduction +
+      hourlyLeaveDeduction +
+      lateDeduction;
+}
+
+/// محاسبه شفاف اثر حضور، غیبت و مرخصی روی حقوق یک ماه شمسی.
+///
+/// قواعد:
+/// - نرخ روزانه = حقوق ثابت ÷ ۳۰ و نرخ ساعتی = نرخ روزانه ÷ ساعت استاندارد.
+/// - غیبت: روز کاری گذشته (طبق شیفت هفتگی، غیرجمعه) بدون ورود و بدون
+///   مرخصی تأییدشده؛ به ازای هر روز یک نرخ روزانه کسر می‌شود.
+/// - مرخصی با حقوق (استحقاقی/استعلاجی) تا سقف سهمیه سالانه بدون کسر است و
+///   روزهای مازاد بر سهمیه مثل مرخصی بدون حقوق کسر می‌شوند. سهمیه به ترتیب
+///   زمانی روزهای سال شمسی مصرف می‌شود.
+/// - مرخصی بدون حقوق: هر روز یک نرخ روزانه؛ مرخصی ساعتی متناسب با ساعت.
+/// - اضافه‌کاری با نرخ ساعتی تنظیم‌شده اضافه و تأخیر فقط وقتی نرخ کسر
+///   تأخیر تنظیم شده باشد کسر می‌شود.
+class PayrollAttendanceCalculator {
+  const PayrollAttendanceCalculator._();
+
+  static PayrollResult calculate({
+    required PayrollAdjustment adjustment,
+    required num sales,
+    required List<AttendanceEntry> attendance,
+    required List<ShiftRequest> requests,
+    Set<int> workWeekdays = const {},
+    DateTime? inMonth,
+    DateTime? asOf,
+  }) {
+    final now = asOf ?? DateTime.now();
+    final ref = JalaliDate.fromDateTime(inMonth ?? now);
+    final monthStart = JalaliDate(ref.year, ref.month, 1);
+    final monthEnd = monthStart.addMonths(1); // انحصاری
+    final yearStart = JalaliDate(ref.year, 1, 1);
+    final today = JalaliDate.fromDateTime(now);
+
+    bool inPayrollMonth(DateTime date) {
+      final d = JalaliDate.fromDateTime(date);
+      return !d.isBefore(monthStart) && d.isBefore(monthEnd);
+    }
+
+    final monthEntries = attendance
+        .where(
+          (e) =>
+              e.employeeId == adjustment.employeeId &&
+              inPayrollMonth(e.checkIn),
+        )
+        .toList();
+    final presentDayKeys = <String>{
+      for (final e in monthEntries) JalaliDate.fromDateTime(e.checkIn).iso,
+    };
+    final overtimeMinutes = monthEntries.fold<int>(
+      0,
+      (sum, e) => sum + e.overtimeMinutes,
+    );
+    final lateMinutes = monthEntries.fold<int>(
+      0,
+      (sum, e) => sum + e.lateMinutes,
+    );
+
+    final approvedLeaves = requests
+        .where(
+          (r) =>
+              r.employeeId == adjustment.employeeId &&
+              r.kind == RequestKind.leave &&
+              r.status == RequestStatus.approved,
+        )
+        .toList();
+
+    // روزهای مرخصی روزانه را روزبه‌روز باز می‌کنیم تا مرخصی‌های دو ماهه و
+    // مصرف سهمیه سالانه دقیق و شفاف محاسبه شود.
+    final paidDaysInYear = <JalaliDate>[];
+    var unpaidDays = 0;
+    num hourlyHours = 0;
+    final leaveDayKeys = <String>{};
+    for (final request in approvedLeaves) {
+      if (request.leaveType == LeaveType.hourly) {
+        if (inPayrollMonth(request.date)) {
+          hourlyHours += request.hours;
+          leaveDayKeys.add(JalaliDate.fromDateTime(request.date).iso);
+        }
+        continue;
+      }
+      var day = JalaliDate.fromDateTime(request.date);
+      final end = JalaliDate.fromDateTime(request.endDate ?? request.date);
+      while (!day.isAfter(end)) {
+        leaveDayKeys.add(day.iso);
+        if (request.leaveType == LeaveType.unpaid) {
+          if (!day.isBefore(monthStart) && day.isBefore(monthEnd)) {
+            unpaidDays++;
+          }
+        } else if (!day.isBefore(yearStart) && day.isBefore(monthEnd)) {
+          paidDaysInYear.add(day);
+        }
+        day = day.addDays(1);
+      }
+    }
+    paidDaysInYear.sort();
+    var quotaLeft = adjustment.annualLeaveQuotaDays;
+    var paidWithinQuota = 0;
+    var paidExcess = 0;
+    for (final day in paidDaysInYear) {
+      final withinQuota = quotaLeft >= 1;
+      if (withinQuota) quotaLeft -= 1;
+      if (!day.isBefore(monthStart) && day.isBefore(monthEnd)) {
+        if (withinQuota) {
+          paidWithinQuota++;
+        } else {
+          paidExcess++;
+        }
+      }
+    }
+
+    var absentDays = 0;
+    if (workWeekdays.isNotEmpty) {
+      var day = monthStart;
+      while (day.isBefore(monthEnd) && day.isBefore(today)) {
+        final isWorkDay =
+            day.weekday != 6 && workWeekdays.contains(day.weekday);
+        if (isWorkDay &&
+            !presentDayKeys.contains(day.iso) &&
+            !leaveDayKeys.contains(day.iso)) {
+          absentDays++;
+        }
+        day = day.addDays(1);
+      }
+    }
+
+    final dailyRate = adjustment.dailyRate;
+    final absenceDeduction = dailyRate * absentDays;
+    final unpaidDeduction = dailyRate * unpaidDays;
+    final paidExcessDeduction = dailyRate * paidExcess;
+    final hourlyDeduction = adjustment.hourlyRate * hourlyHours;
+    final overtimePay = overtimeMinutes / 60 * adjustment.overtimeHourlyRate;
+    final lateDeduction = lateMinutes / 60 * adjustment.lateDeductionHourlyRate;
+    final commission = sales * adjustment.commissionRatePercent / 100;
+    final net =
+        adjustment.baseSalary +
+        commission +
+        overtimePay +
+        adjustment.bonus -
+        adjustment.deductions -
+        absenceDeduction -
+        unpaidDeduction -
+        paidExcessDeduction -
+        hourlyDeduction -
+        lateDeduction;
+
+    return PayrollResult(
+      baseSalary: adjustment.baseSalary,
+      sales: sales,
+      commission: commission,
+      bonus: adjustment.bonus,
+      deductions: adjustment.deductions,
+      overtimePay: overtimePay,
+      overtimeMinutes: overtimeMinutes,
+      unpaidLeaveDeduction: unpaidDeduction,
+      presentDays: presentDayKeys.length,
+      absentDays: absentDays,
+      absenceDeduction: absenceDeduction,
+      paidLeaveDays: paidWithinQuota + paidExcess,
+      paidLeaveWithinQuotaDays: paidWithinQuota,
+      paidLeaveExcessDays: paidExcess,
+      paidLeaveExcessDeduction: paidExcessDeduction,
+      unpaidLeaveDays: unpaidDays,
+      hourlyLeaveHours: hourlyHours,
+      hourlyLeaveDeduction: hourlyDeduction,
+      lateMinutes: lateMinutes,
+      lateDeduction: lateDeduction,
+      dailyRate: dailyRate,
+      net: net,
+    );
+  }
 }
 
 // ---------------------------------------------------------------- هوش مصنوعی
