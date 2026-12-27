@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'business_models.dart';
+import 'settings_models.dart';
 
 enum BackupSchedule {
   off('خاموش'),
@@ -49,6 +50,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kCustomUnits = 'biz_custom_units';
   static const _kDefaultUnit = 'biz_default_unit';
   static const _kQrAttendance = 'biz_qr_attendance_enabled';
+  static const _kAppSettings = 'biz_app_settings';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
@@ -82,6 +84,12 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   /// ثبت حضور با QR؛ مدیر می‌تواند خاموشش کند (پیش‌فرض روشن).
   bool qrAttendanceEnabled = true;
+
+  /// تنظیمات مرحلهٔ ۶: عمومی، فاکتور و برچسب تگ‌های رنگی.
+  AppSettings appSettings = const AppSettings();
+
+  GeneralSettings get generalSettings => appSettings.general;
+  InvoiceSettings get invoiceSettings => appSettings.invoice;
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
@@ -164,6 +172,14 @@ class BusinessSuiteProvider extends ChangeNotifier {
     }
     defaultUnit = p.getString(_kDefaultUnit) ?? 'عدد';
     qrAttendanceEnabled = p.getBool(_kQrAttendance) ?? true;
+    final appSettingsRaw = p.getString(_kAppSettings);
+    if (appSettingsRaw != null) {
+      try {
+        appSettings = AppSettings.fromJson(
+          Map<String, dynamic>.from(jsonDecode(appSettingsRaw) as Map),
+        );
+      } catch (_) {}
+    }
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
     try {
@@ -519,6 +535,51 @@ class BusinessSuiteProvider extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_kQrAttendance, value);
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------- تنظیمات (مرحلهٔ ۶)
+  Future<void> updateAppSettings(AppSettings value) async {
+    appSettings = value;
+    await _save(_kAppSettings, jsonEncode(value.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> updateGeneralSettings(GeneralSettings value) =>
+      updateAppSettings(appSettings.copyWith(general: value));
+
+  Future<void> updateInvoiceSettings(InvoiceSettings value) =>
+      updateAppSettings(appSettings.copyWith(invoice: value));
+
+  Future<void> updateTagLabels(TagLabelSettings value) =>
+      updateAppSettings(appSettings.copyWith(tags: value));
+
+  /// برچسب نمایشی تگ‌ها با احترام به برچسب سفارشی تنظیمات.
+  String invoiceTagLabel(InvoiceTag tag) => appSettings.invoiceTagLabel(tag);
+  String customerTagLabel(CustomerTag tag) => appSettings.customerTagLabel(tag);
+  String followUpTagLabel(FollowUpTag tag) => appSettings.followUpTagLabel(tag);
+
+  /// ماندهٔ حساب مشتریِ یک فاکتور برای چاپ؛ اگر مشتری ثبت‌شده‌ای نیست
+  /// یا فاکتور هنوز در فهرست نیست، دست‌کم ماندهٔ خود فاکتور برگردانده می‌شود.
+  num customerBalanceForInvoice(Invoice invoice) {
+    if (invoice.customerId.isEmpty) return invoice.remaining;
+    final balance = customerBalance(invoice.customerId);
+    return balance > invoice.remaining ? balance : invoice.remaining;
+  }
+
+  /// بارکد کالاهای انبار برای ردیف‌های فاکتور (کلید: شناسهٔ کالای انبار).
+  Map<String, String> itemBarcodesFor(Invoice invoice) {
+    final result = <String, String>{};
+    for (final item in invoice.items) {
+      final inventoryId = item.inventoryItemId;
+      if (inventoryId == null || result.containsKey(inventoryId)) continue;
+      for (final stock in inventory) {
+        if (stock.id == inventoryId && stock.displayBarcode.isNotEmpty) {
+          result[inventoryId] = stock.displayBarcode;
+          break;
+        }
+      }
+    }
+    return result;
   }
 
   // ---------------------------------------------------------- مرخصی
@@ -901,6 +962,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
       'autoStockDeduction': autoStockDeduction,
       'customUnits': customUnits,
       'defaultUnit': defaultUnit,
+      'appSettings': appSettings.toJson(),
+      'qrAttendanceEnabled': qrAttendanceEnabled,
       'lastBackupAt': lastBackupAt?.toIso8601String(),
     },
   };
@@ -973,6 +1036,12 @@ class BusinessSuiteProvider extends ChangeNotifier {
         .where((e) => e.trim().isNotEmpty)
         .toList();
     defaultUnit = settings['defaultUnit'] as String? ?? 'عدد';
+    if (settings['appSettings'] is Map) {
+      appSettings = AppSettings.fromJson(
+        Map<String, dynamic>.from(settings['appSettings'] as Map),
+      );
+    }
+    qrAttendanceEnabled = settings['qrAttendanceEnabled'] as bool? ?? true;
     lastBackupAt = DateTime.tryParse(settings['lastBackupAt'] as String? ?? '');
 
     await _persistInvoices();
@@ -996,6 +1065,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
     await _save(_kTrial, trialStartedAt?.toIso8601String());
     await _save(_kAi, jsonEncode(aiSettings.toJson()));
     await _save(_kProfile, jsonEncode(profile.toJson()));
+    await _save(_kAppSettings, jsonEncode(appSettings.toJson()));
+    await prefs.setBool(_kQrAttendance, qrAttendanceEnabled);
     await _save(_kBackupSchedule, backupSchedule.name);
     await _save(_kLastBackup, lastBackupAt?.toIso8601String());
     notifyListeners();

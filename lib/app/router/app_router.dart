@@ -347,7 +347,12 @@ GoRouter buildRouter(AppDatabase database) {
           ),
           GoRoute(
             path: '/settings',
-            pageBuilder: (context, state) => _softPage(const SettingsPage()),
+            pageBuilder: (context, state) => _softPage(
+              SettingsPage(
+                key: ValueKey(state.uri.queryParameters['tab']),
+                initialTab: state.uri.queryParameters['tab'],
+              ),
+            ),
             routes: [
               GoRoute(
                 path: 'business',
