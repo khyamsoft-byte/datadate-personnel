@@ -130,7 +130,7 @@ GoRouter buildRouter(AppDatabase database) {
           ]),
           GoRoute(path: '/invoice-history', pageBuilder: (c, st) => _softPage(const InvoiceHistoryPage())),
           GoRoute(path: '/business-profile', pageBuilder: (c, st) => _softPage(const BusinessProfilePage())),
-          GoRoute(path: '/business-customers', pageBuilder: (c, st) => _softPage(const biz.CustomersPage()), routes: [
+          GoRoute(path: '/business-customers', pageBuilder: (c, st) => _softPage(biz.CustomersPage(autoAdd: st.uri.queryParameters['add']=='1')), routes: [
             GoRoute(path: ':id', builder: (c, st) => biz.CustomerDetailPage(customerId: st.pathParameters['id']!)),
           ]),
           GoRoute(path: '/attendance', pageBuilder: (c, st) => _softPage(const AttendanceHubPage())),
@@ -141,14 +141,14 @@ GoRouter buildRouter(AppDatabase database) {
           GoRoute(path: '/subscription', pageBuilder: (c, st) => _softPage(const SubscriptionPage())),
           GoRoute(path: '/business-reports', pageBuilder: (c, st) => _softPage(const BusinessReportsPage())),
           GoRoute(path: '/backup', pageBuilder: (c, st) => _softPage(const BackupPage())),
-          GoRoute(path: '/projects', pageBuilder: (c, st) => _softPage(const ProjectsPage()), routes: [
+          GoRoute(path: '/projects', pageBuilder: (c, st) => _softPage(ProjectsPage(autoAdd: st.uri.queryParameters['add']=='1')), routes: [
             GoRoute(path: ':id', builder: (c, st) => ProjectDetailPage(projectId: st.pathParameters['id']!)),
           ]),
-          GoRoute(path: '/checks', pageBuilder: (c, st) => _softPage(const ChecksPage())),
-          GoRoute(path: '/follow-ups', pageBuilder: (c, st) => _softPage(const FollowUpsPage())),
-          GoRoute(path: '/quotations', pageBuilder: (c, st) => _softPage(const QuotationsPage())),
-          GoRoute(path: '/inventory', pageBuilder: (c, st) => _softPage(InventoryPage(initialTab: st.uri.queryParameters['tab'] == 'movements' ? 1 : 0))),
-          GoRoute(path: '/products', pageBuilder: (c, st) => _softPage(const InventoryPage())),
+          GoRoute(path: '/checks', pageBuilder: (c, st) => _softPage(ChecksPage(autoAdd: st.uri.queryParameters['add']=='1'))),
+          GoRoute(path: '/follow-ups', pageBuilder: (c, st) => _softPage(FollowUpsPage(autoAdd: st.uri.queryParameters['add']=='1'))),
+          GoRoute(path: '/quotations', pageBuilder: (c, st) => _softPage(QuotationsPage(autoAdd: st.uri.queryParameters['add']=='1'))),
+          GoRoute(path: '/inventory', pageBuilder: (c, st) => _softPage(InventoryPage(initialTab: st.uri.queryParameters['tab'] == 'movements' ? 1 : 0, autoAdd: st.uri.queryParameters['add']))),
+          GoRoute(path: '/products', pageBuilder: (c, st) => _softPage(InventoryPage(autoAdd: st.uri.queryParameters['add']))),
           GoRoute(path: '/cloud-settings', pageBuilder: (c, st) => _softPage(const CloudSettingsPage())),
           GoRoute(path: '/license', pageBuilder: (c, st) => _softPage(const lic.LicensePage())),
           GoRoute(path: '/auth', pageBuilder: (c, st) => _softPage(const AuthPage())),

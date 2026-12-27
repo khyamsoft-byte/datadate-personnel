@@ -336,7 +336,8 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
 
 /// لیست مشتریان مطابق کانسپت: جستجو، فیلتر تگ، کارت با مانده بدهی.
 class CustomersPage extends StatefulWidget {
-  const CustomersPage({super.key});
+  const CustomersPage({super.key, this.autoAdd=false});
+ final bool autoAdd;
 
   @override
   State<CustomersPage> createState() => _CustomersPageState();
@@ -344,6 +345,7 @@ class CustomersPage extends StatefulWidget {
 
 class _CustomersPageState extends State<CustomersPage> {
   String _query = '';
+  @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>showCustomerFormDialog(context));}
   CustomerTag? _tagFilter;
   bool _allTags = true;
 

@@ -15,13 +15,15 @@ import 'widgets.dart';
 /// اعلان سیستمی در این نسخه فعال نیست (پلاگین نوتیفیکیشن موجود نیست)؛
 /// یادآوری‌ها در همین صفحه و بنر مرکز اعلان نمایش داده می‌شوند.
 class ChecksPage extends StatefulWidget {
-  const ChecksPage({super.key});
+  const ChecksPage({super.key,this.autoAdd=false});
+ final bool autoAdd;
 
   @override
   State<ChecksPage> createState() => _ChecksPageState();
 }
 
 class _ChecksPageState extends State<ChecksPage> {
+ @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>_createCheck());}
   CheckDirection? _direction;
   CheckStatus? _status;
   bool _onlyUpcoming = false;

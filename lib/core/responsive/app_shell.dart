@@ -80,14 +80,42 @@ void _showAccountPicker(BuildContext context, AppDatabase database) {
   );
 }
 
+/// اقدام دکمهٔ + وسط بر اساس بخش جاری.
+class ContextAddAction {
+  const ContextAddAction(this.label, this.route);
+  final String label;
+  final String? route; // null = شیت افزودن سریع
+}
+ContextAddAction contextAddAction(String location) {
+  bool at(String r)=>location==r||location.startsWith('$r/');
+  if (at('/business-customers')) return const ContextAddAction('مشتری جدید','/business-customers?add=1');
+  if (at('/products')) return const ContextAddAction('کالای جدید','/products?add=product');
+  if (at('/inventory')) return const ContextAddAction('ثبت گردش','/inventory?tab=movements&add=movement');
+  if (at('/employees')) return const ContextAddAction('افزودن پرسنل','/employees/new');
+  if (at('/attendance')||at('/leave')||at('/shifts')) return const ContextAddAction('ثبت حضور / مرخصی',null);
+  if (at('/payroll')) return const ContextAddAction('محاسبه / فیش حقوقی','/payroll');
+  if (at('/follow-ups')) return const ContextAddAction('پیگیری جدید','/follow-ups?add=1');
+  if (at('/projects')) return const ContextAddAction('پروژه جدید','/projects?add=1');
+  if (at('/checks')) return const ContextAddAction('ثبت چک','/checks?add=1');
+  if (at('/quotations')) return const ContextAddAction('پیش‌فاکتور جدید','/quotations?add=1');
+  if (at('/settings')||at('/reports')||at('/business-reports')) return const ContextAddAction('افزودن سریع',null);
+  return const ContextAddAction('فاکتور جدید','/invoices/new');
+}
+void runContextAdd(BuildContext context,String location){
+  final a=contextAddAction(location);
+  if(a.route==null){showQuickAddSheet(context);}else{context.push(a.route!);}
+}
+
 /// شیت «افزودن سریع» دکمهٔ + میانی ناوبری و سایدبار.
 void showQuickAddSheet(BuildContext context) {
   final items = <(String, String, String)>[
     ('فاکتور جدید', 'assets/icons3d/invoice.png', '/invoices/new'),
     ('ثبت حضور', 'assets/icons3d/attendance.png', '/attendance'),
     ('افزودن پرسنل', 'assets/icons3d/personnel.png', '/employees/new'),
-    ('ثبت چک', 'assets/icons3d/payroll.png', '/checks'),
-    ('پیگیری جدید', 'assets/icons3d/reports.png', '/follow-ups'),
+    ('ثبت چک', 'assets/icons3d/payroll.png', '/checks?add=1'),
+    ('پیگیری جدید', 'assets/icons3d/reports.png', '/follow-ups?add=1'),
+    ('مشتری جدید', 'assets/icons3d/personnel.png', '/business-customers?add=1'),
+    ('درخواست مرخصی', 'assets/icons3d/attendance.png', '/leave'),
   ];
   showModalBottomSheet<void>(
     context: context,
@@ -227,7 +255,7 @@ class _AppShellState extends State<AppShell> {
                 location: widget.location,
                 expanded: width >= Breakpoints.desktop,
                 onSelect: _navigate,
-                onAdd: () => showQuickAddSheet(context),
+                onAdd: () => runContextAdd(context, widget.location),
               ),
               Expanded(child: widget.child),
             ],
@@ -308,7 +336,7 @@ class _AppShellState extends State<AppShell> {
                           : MobileBottomNav(
                               location: widget.location,
                               onSelect: _navigate,
-                              onAdd: () => showQuickAddSheet(context),
+                              onAdd: () => runContextAdd(context, widget.location),
                               onMore: () => setState(() => _drawerOpen = true),
                             ),
                     ),
@@ -785,7 +813,7 @@ class MobileBottomNav extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(bottom: 44, child: _AddButton(onTap: onAdd)),
+            Positioned(bottom: 44, child: _AddButton(onTap: onAdd, label: contextAddAction(location).label)),
           ],
         ),
       ),
@@ -857,12 +885,14 @@ class _NavSlotContent extends StatelessWidget {
 }
 
 class _AddButton extends StatelessWidget {
-  const _AddButton({required this.onTap});
+  const _AddButton({required this.onTap, required this.label});
   final VoidCallback onTap;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return Tooltip(message: label, child: Semantics(button:true,label:label,child: AnimatedSwitcher(duration: const Duration(milliseconds:260), transitionBuilder:(c,a)=>ScaleTransition(scale:a,child:c), child: Material(
+      key: ValueKey(label),
       color: Colors.transparent,
       shape: const CircleBorder(),
       child: InkWell(
@@ -894,7 +924,7 @@ class _AddButton extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ))));
   }
 }
 
@@ -1010,7 +1040,7 @@ class AppSidebar extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Tooltip(
-                    message: 'افزودن سریع',
+                    message: contextAddAction(location).label,
                     child: Material(
                       color: _lime,
                       shape: const CircleBorder(),

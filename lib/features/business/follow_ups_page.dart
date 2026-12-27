@@ -14,13 +14,15 @@ import 'widgets.dart';
 /// پیگیری مشتری‌ها: فهرست با تب وضعیت، افزودن/ویرایش/حذف،
 /// تاریخ و ساعت شمسی. داده واقعی در [BusinessSuiteProvider] ذخیره می‌شود.
 class FollowUpsPage extends StatefulWidget {
-  const FollowUpsPage({super.key});
+  const FollowUpsPage({super.key,this.autoAdd=false});
+ final bool autoAdd;
 
   @override
   State<FollowUpsPage> createState() => _FollowUpsPageState();
 }
 
 class _FollowUpsPageState extends State<FollowUpsPage> {
+ @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>_edit());}
   FollowUpStatus? _tab;
 
   static Color _statusColor(FollowUpStatus status) => switch (status) {

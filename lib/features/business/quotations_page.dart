@@ -26,13 +26,15 @@ Color quotationStatusColor(BuildContext context, QuotationStatus status) {
 
 /// پیش‌فاکتورها: جستجو/فیلتر، تبدیل یک‌ضربه‌ای به فاکتور.
 class QuotationsPage extends StatefulWidget {
-  const QuotationsPage({super.key});
+  const QuotationsPage({super.key,this.autoAdd=false});
+ final bool autoAdd;
 
   @override
   State<QuotationsPage> createState() => _QuotationsPageState();
 }
 
 class _QuotationsPageState extends State<QuotationsPage> {
+ @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const QuotationFormPage())));}
   String _query = '';
   QuotationStatus? _status;
 

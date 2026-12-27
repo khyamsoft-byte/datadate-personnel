@@ -52,7 +52,8 @@ const _folderChipIcons = <List<List<dynamic>>>[
 /// کالا و انبارداری (مرحلهٔ ۳): تب کالاها با پوشه‌بندی، فعال/بایگانی،
 /// بارکد و هشدار حداقل؛ تب گردش انبار با ارزش کل و گردش‌ها.
 class InventoryPage extends StatefulWidget {
-  const InventoryPage({super.key, this.initialTab = 0});
+  const InventoryPage({super.key, this.initialTab = 0, this.autoAdd});
+ final String? autoAdd;
 
   /// ۰ = کالاها، ۱ = گردش انبار.
   final int initialTab;
@@ -72,6 +73,7 @@ class _InventoryPageState extends State<InventoryPage> {
   _ProductSort _sort = _ProductSort.stock;
   StockMovementType? _movementFilter;
 
+  @override void initState(){super.initState(); if(widget.autoAdd!=null) WidgetsBinding.instance.addPostFrameCallback((_)=> widget.autoAdd=='movement' ? _pickProductForMovement(context.read<BusinessSuiteProvider>()) : _productForm());}
   @override
   void didUpdateWidget(InventoryPage oldWidget) {
     super.didUpdateWidget(oldWidget);

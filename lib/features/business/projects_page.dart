@@ -176,13 +176,15 @@ Future<BizProject?> showProjectFormDialog(
 
 /// لیست پروژه‌ها با سود و حاشیه سود.
 class ProjectsPage extends StatefulWidget {
-  const ProjectsPage({super.key});
+  const ProjectsPage({super.key,this.autoAdd=false});
+ final bool autoAdd;
 
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
 }
 
 class _ProjectsPageState extends State<ProjectsPage> {
+ @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_) async {final p=await showProjectFormDialog(context); if(p!=null&&mounted) context.push('/projects/${p.id}');});}
   String _query = '';
   ProjectStatus? _status;
 
