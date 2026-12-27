@@ -1,509 +1,677 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../../core/utils/jalali.dart';
 
-import '../../core/motion/app_motion.dart';
+import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
-import '../../core/utils/formatters.dart';
-import '../../core/widgets/app_page.dart';
+import '../../core/utils/jalali.dart';
+import '../../core/widgets/jalali_picker.dart';
 import '../../data/mock/app_database.dart';
+import '../../data/models/employee.dart';
+import 'business_models.dart';
 import 'business_provider.dart';
+import 'shifts_page.dart' show shiftStatusColor, shiftStatusIcon;
+import 'widgets.dart';
 
-enum LeaveType {
-  annual('استحقاقی'),
-  sick('استعلاجی'),
-  unpaid('بدون حقوق'),
-  hourly('ساعتی');
+/// آیکون اختصاصی هر نوع مرخصی.
+List<List<dynamic>> leaveTypeIcon(LeaveType type) => switch (type) {
+  LeaveType.annual => HugeIcons.strokeRoundedBeach02,
+  LeaveType.sick => HugeIcons.strokeRoundedStethoscope,
+  LeaveType.unpaid => HugeIcons.strokeRoundedWallet01,
+  LeaveType.hourly => HugeIcons.strokeRoundedHourglass,
+};
 
-  const LeaveType(this.label);
-  final String label;
+/// رنگ اختصاصی هر نوع مرخصی.
+Color leaveTypeColor(LeaveType type) => switch (type) {
+  LeaveType.annual => const Color(0xFF8B7CF0),
+  LeaveType.sick => const Color(0xFFD96C5F),
+  LeaveType.unpaid => const Color(0xFFE8A33D),
+  LeaveType.hourly => BizColors.limeDeep,
+};
+
+String _daysText(num days) {
+  final text = days == days.roundToDouble()
+      ? FaNum.ofInt(days.round())
+      : FaNum.convert(days.toStringAsFixed(1).replaceAll('.', '٫'));
+  return '$text روز';
 }
 
-class LeaveEntry {
-  LeaveEntry({
-    required this.id,
-    required this.employeeId,
-    required this.employeeName,
-    required this.type,
-    required this.from,
-    required this.to,
-    this.hours = 0,
-    this.note = '',
-    this.status = 'pending',
-    this.overtimeCompHours = 0,
-  });
-  final String id, employeeId, employeeName, note, status;
-  final LeaveType type;
-  final DateTime from, to;
-  final double hours, overtimeCompHours;
-
-  double get days => type == LeaveType.hourly
-      ? hours / 8
-      : to.difference(from).inDays + 1;
-
-  LeaveEntry copyWith({String? status}) => LeaveEntry(
-        id: id, employeeId: employeeId, employeeName: employeeName,
-        type: type, from: from, to: to, hours: hours, note: note,
-        status: status ?? this.status, overtimeCompHours: overtimeCompHours,
-      );
-
-  Map<String, dynamic> toJson() => {
-        'id': id, 'employeeId': employeeId, 'employeeName': employeeName,
-        'type': type.name, 'from': from.toIso8601String(),
-        'to': to.toIso8601String(), 'hours': hours, 'note': note,
-        'status': status, 'overtimeCompHours': overtimeCompHours,
-      };
-
-  factory LeaveEntry.fromJson(Map<String, dynamic> j) => LeaveEntry(
-        id: j['id'] as String? ?? '',
-        employeeId: j['employeeId'] as String? ?? '',
-        employeeName: j['employeeName'] as String? ?? '',
-        type: LeaveType.values.firstWhere((t) => t.name == j['type'],
-            orElse: () => LeaveType.annual),
-        from: DateTime.tryParse(j['from'] as String? ?? '') ?? DateTime.now(),
-        to: DateTime.tryParse(j['to'] as String? ?? '') ?? DateTime.now(),
-        hours: (j['hours'] as num?)?.toDouble() ?? 0,
-        note: j['note'] as String? ?? '',
-        status: j['status'] as String? ?? 'pending',
-        overtimeCompHours: (j['overtimeCompHours'] as num?)?.toDouble() ?? 0,
-      );
-}
-
-String _jalali(DateTime d) {
-  final j = JalaliDate.fromDateTime(d);
-  return FaNum.convert('${j.year}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}');
-}
-
-/// ماژول کامل مرخصی: ثبت ساعتی/روزانه، تأیید مدیر، مانده، تقویم و اثر حقوقی.
-class LeavePage extends StatefulWidget {
+/// صفحهٔ مستقل مرخصی (مسیر ‎/leave‎).
+class LeavePage extends StatelessWidget {
   const LeavePage({super.key});
+
   @override
-  State<LeavePage> createState() => _LeavePageState();
+  Widget build(BuildContext context) {
+    return const BizScaffold(
+      title: 'مرخصی‌ها',
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 36),
+        child: LeaveBody(),
+      ),
+    );
+  }
 }
 
-class _LeavePageState extends State<LeavePage> {
-  List<LeaveEntry> _items = [];
-  Map<String, double> _quota = {};
-  bool _loading = true;
-  String _filter = 'all';
+/// بدنهٔ مرخصی؛ هم در صفحهٔ مستقل و هم در تب «مرخصی» حضور استفاده می‌شود.
+/// درخواست‌ها در [BusinessSuiteProvider] ذخیره می‌شوند (همان دادهٔ تقویم حضور
+/// و محاسبهٔ حقوق)، نه ذخیره‌سازی جداگانه.
+class LeaveBody extends StatefulWidget {
+  const LeaveBody({super.key});
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  State<LeaveBody> createState() => _LeaveBodyState();
+}
+
+class _LeaveBodyState extends State<LeaveBody> {
+  String? _employeeId;
+  LeaveType _type = LeaveType.annual;
+  DateTime _start = DateTime.now().add(const Duration(days: 1));
+  DateTime _end = DateTime.now().add(const Duration(days: 1));
+  final _hoursController = TextEditingController();
+  final _noteController = TextEditingController();
+  bool _submitting = false;
+
+  /// فیلتر فهرست: null = همه.
+  RequestStatus? _filter;
+
+  @override
+  void dispose() {
+    _hoursController.dispose();
+    _noteController.dispose();
+    super.dispose();
   }
 
-  Future<void> _load() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString('biz_leaves');
-    final quotaRaw = p.getString('biz_leave_quota');
+  Future<void> _pickDate({required bool isStart}) async {
+    final current = isStart ? _start : _end;
+    final picked = await showJalaliDatePicker(
+      context,
+      initial: JalaliDate.fromDateTime(current),
+      minDate: isStart ? null : JalaliDate.fromDateTime(_start),
+      title: isStart ? 'تاریخ شروع مرخصی' : 'تاریخ پایان مرخصی',
+    );
+    if (picked == null || !mounted) return;
     setState(() {
-      _items = raw == null
-          ? []
-          : (jsonDecode(raw) as List)
-              .map((e) => LeaveEntry.fromJson(e as Map<String, dynamic>))
-              .toList();
-      _quota = quotaRaw == null
-          ? {}
-          : (jsonDecode(quotaRaw) as Map<String, dynamic>)
-              .map((k, v) => MapEntry(k, (v as num).toDouble()));
-      _loading = false;
+      if (isStart) {
+        _start = picked.toDateTime();
+        if (_end.isBefore(_start)) _end = _start;
+      } else {
+        _end = picked.toDateTime();
+      }
     });
   }
 
-  Future<void> _save() async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(
-        'biz_leaves', jsonEncode(_items.map((e) => e.toJson()).toList()));
-    await p.setString('biz_leave_quota', jsonEncode(_quota));
+  Future<void> _submit(Employee employee) async {
+    final provider = context.read<BusinessSuiteProvider>();
+    var hours = 0.0;
+    if (_type == LeaveType.hourly) {
+      hours = parseAmount(_hoursController.text).toDouble();
+      if (hours <= 0 || hours > 24) {
+        showBizSnack(
+          context,
+          'ساعت مرخصی را درست وارد کنید؛ عددی بیشتر از صفر و حداکثر ۲۴ ساعت.',
+          error: true,
+        );
+        return;
+      }
+    }
+    if (_type != LeaveType.hourly && _end.isBefore(_start)) {
+      showBizSnack(
+        context,
+        'تاریخ پایان مرخصی نمی‌تواند قبل از تاریخ شروع باشد.',
+        error: true,
+      );
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await provider.addRequest(
+        ShiftRequest(
+          id: BusinessSuiteProvider.newId(),
+          employeeId: employee.id,
+          employeeName: employee.fullName,
+          kind: RequestKind.leave,
+          leaveType: _type,
+          date: _start,
+          endDate: _type == LeaveType.hourly ? _start : _end,
+          hours: hours,
+          note: _noteController.text.trim(),
+        ),
+      );
+      _hoursController.clear();
+      _noteController.clear();
+      if (mounted) {
+        showBizSnack(
+          context,
+          'درخواست مرخصی ${_type.label} ${employee.fullName} ثبت شد و در انتظار تأیید است.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        showBizSnack(
+          context,
+          'ثبت درخواست مرخصی انجام نشد؛ دوباره تلاش کنید.',
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
-  double _usedDays(String employeeId) => _items
-      .where((e) => e.employeeId == employeeId && e.status == 'approved')
-      .fold(0, (s, e) => s + e.days);
-
-  double _unpaidDeduction(LeaveEntry e) {
-    if (e.type != LeaveType.unpaid || e.status != 'approved') return 0;
-    final salary =
-        context.read<BusinessSuiteProvider>().payrollFor(e.employeeId).baseSalary;
-    return salary / 30 * e.days;
-  }
-
-  Future<void> _add() async {
-    final employees = context.read<AppDatabase>().employees;
-    String? employeeId = employees.isEmpty ? null : employees.first.id;
-    var employeeName = employees.isEmpty ? '' : employees.first.fullName;
-    var type = LeaveType.annual;
-    var from = DateTime.now();
-    var to = DateTime.now();
-    final hoursCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
+  Future<void> _confirmDelete(ShiftRequest request) async {
+    final provider = context.read<BusinessSuiteProvider>();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('ثبت مرخصی', style: TextStyle(fontFamily: 'Lalezar')),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (employees.isEmpty)
-                  TextFormField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'نام پرسنل'),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'نام پرسنل الزامی است' : null,
-                  )
-                else
-                  DropdownButtonFormField<String>(
-                    value: employeeId,
-                    decoration: const InputDecoration(labelText: 'پرسنل'),
-                    items: employees
-                        .map((e) => DropdownMenuItem(
-                            value: e.id, child: Text(e.fullName)))
-                        .toList(),
-                    onChanged: (v) => setLocal(() {
-                      employeeId = v;
-                      employeeName =
-                          employees.firstWhere((e) => e.id == v).fullName;
-                    }),
-                  ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<LeaveType>(
-                  value: type,
-                  decoration: const InputDecoration(labelText: 'نوع مرخصی'),
-                  items: LeaveType.values
-                      .map((t) =>
-                          DropdownMenuItem(value: t, child: Text(t.label)))
-                      .toList(),
-                  onChanged: (v) => setLocal(() => type = v ?? type),
+      builder: (ctx) => AlertDialog(
+        title: Text('حذف درخواست', style: lalezar(18, ctx.pal.textPrimary)),
+        content: Text(
+          'درخواست مرخصی ${request.leaveType.label} ${request.employeeName} حذف شود؟',
+          style: vazir(13.5, ctx.pal.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('انصراف', style: vazir(13, ctx.pal.textSecondary)),
+          ),
+          BizButton(
+            label: 'حذف',
+            icon: HugeIcons.strokeRoundedDelete02,
+            dark: true,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await provider.deleteRequest(request.id);
+    if (mounted) showBizSnack(context, 'درخواست مرخصی حذف شد.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final provider = context.watch<BusinessSuiteProvider>();
+    final db = context.watch<AppDatabase>();
+    final employees = db.employees.where((e) => e.isActive).toList();
+
+    if (!provider.loaded) return const BizSkeletonList(count: 3);
+
+    if (!employees.any((e) => e.id == _employeeId)) {
+      _employeeId = employees.firstOrNull?.id;
+    }
+    final selected = employees.where((e) => e.id == _employeeId).firstOrNull;
+
+    final allLeaves =
+        provider.requests.where((r) => r.kind == RequestKind.leave).toList()
+          ..sort((a, b) {
+            final pending =
+                (b.status == RequestStatus.pending ? 1 : 0) -
+                (a.status == RequestStatus.pending ? 1 : 0);
+            return pending != 0 ? pending : b.date.compareTo(a.date);
+          });
+    final pendingCount = allLeaves
+        .where((r) => r.status == RequestStatus.pending)
+        .length;
+    final leaves = _filter == null
+        ? allLeaves
+        : allLeaves.where((r) => r.status == _filter).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BizHero(
+          title: 'مرخصی پرسنل',
+          subtitle: pendingCount == 0
+              ? 'درخواست، تأیید و ماندهٔ مرخصی هر همکار.'
+              : '${FaNum.ofInt(pendingCount)} درخواست در انتظار تأیید شماست.',
+          trailing: const Biz3dIcon('shifts', size: 84),
+        ),
+        const SectionTitle('انتخاب پرسنل'),
+        if (employees.isEmpty)
+          const BizEmptyState(
+            icon3d: 'personnel',
+            title: 'پرسنلی ثبت نشده',
+            message:
+                'برای ثبت مرخصی، ابتدا از بخش پرسنل همکاران را اضافه کنید.',
+          )
+        else ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final e in employees)
+                BizChip(
+                  label: e.title.isEmpty
+                      ? e.fullName
+                      : '${e.fullName} · ${e.title}',
+                  color: BizColors.limeDeep,
+                  icon: HugeIcons.strokeRoundedUserCheck01,
+                  selected: selected != null && e.id == selected.id,
+                  onTap: () => setState(() => _employeeId = e.id),
                 ),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: from,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035));
-                        if (d != null) setLocal(() => from = d);
-                      },
-                      child: Text('از ${_jalali(from)}'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: to,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035));
-                        if (d != null) setLocal(() => to = d);
-                      },
-                      child: Text('تا ${_jalali(to)}'),
-                    ),
-                  ),
-                ]),
-                if (type == LeaveType.hourly) ...[
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: hoursCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'تعداد ساعت'),
-                    validator: (v) {
-                      final n = double.tryParse(FaNum.toLatin(v ?? ''));
-                      return (n == null || n <= 0)
-                          ? 'ساعت مرخصی را درست وارد کنید'
-                          : null;
-                    },
-                  ),
-                ],
-                const SizedBox(height: 12),
-                TextField(
-                  controller: noteCtrl,
-                  decoration: const InputDecoration(labelText: 'توضیح (اختیاری)'),
+            ],
+          ),
+          if (selected != null) ...[
+            SectionTitle('مانده مرخصی ${selected.fullName}'),
+            _balanceCard(selected, provider),
+            const SectionTitle('درخواست مرخصی جدید'),
+            _requestForm(selected),
+          ],
+        ],
+        SectionTitle(
+          'درخواست‌های مرخصی',
+          action: pendingCount == 0
+              ? null
+              : BizChip(
+                  label: '${FaNum.ofInt(pendingCount)} در انتظار تأیید',
+                  color: pal.warning,
+                  icon: HugeIcons.strokeRoundedHourglass,
                 ),
-              ]),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            BizChip(
+              label: 'همه',
+              color: BizColors.limeDeep,
+              icon: HugeIcons.strokeRoundedLayers01,
+              selected: _filter == null,
+              onTap: () => setState(() => _filter = null),
+            ),
+            for (final status in RequestStatus.values)
+              BizChip(
+                label: status.label,
+                color: shiftStatusColor(context, status),
+                icon: shiftStatusIcon(status),
+                selected: _filter == status,
+                onTap: () => setState(() => _filter = status),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (leaves.isEmpty)
+          BizEmptyState(
+            icon3d: 'shifts',
+            title: _filter == null
+                ? 'درخواست مرخصی ثبت نشده'
+                : 'درخواستی با این وضعیت نیست',
+            message: _filter == null
+                ? 'از فرم بالا اولین درخواست مرخصی را ثبت کنید.'
+                : 'فیلتر دیگری را انتخاب کنید یا درخواست تازه‌ای ثبت کنید.',
+          )
+        else
+          for (var i = 0; i < leaves.length; i++)
+            StaggeredEntrance(
+              index: i,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _leaveCard(leaves[i], provider),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _balanceCard(Employee employee, BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final quota = provider.payrollFor(employee.id).annualLeaveQuotaDays;
+    final used = provider.leaveUsedDays(employee.id);
+    final balance = provider.leaveBalanceDays(employee.id);
+    final ratio = quota <= 0 ? 0.0 : (used / quota).clamp(0.0, 1.0).toDouble();
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Biz3dIcon('personnel', size: 52),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      employee.fullName,
+                      style: lalezar(18, pal.textPrimary),
+                    ),
+                    Text(
+                      'سهمیه و ماندهٔ مرخصی استحقاقی امسال',
+                      style: vazir(12, pal.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              BizChip(
+                label: 'مانده ${_daysText(balance)}',
+                color: balance < 0 ? pal.danger : pal.success,
+                icon: HugeIcons.strokeRoundedBeach02,
+                selected: balance >= 0,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 10,
+              backgroundColor: pal.surfaceAlt,
+              valueColor: AlwaysStoppedAnimation(
+                balance < 0 ? pal.danger : BizColors.lime,
+              ),
             ),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('انصراف')),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState?.validate() ?? false) {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: const Text('ثبت درخواست'),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _balanceStat(
+                'سهمیه سالانه',
+                _daysText(quota),
+                HugeIcons.strokeRoundedCalendar03,
+              ),
+              _balanceStat(
+                'استفاده‌شده',
+                _daysText(used),
+                HugeIcons.strokeRoundedCalendarCheckIn01,
+              ),
+              _balanceStat(
+                'مانده',
+                _daysText(balance),
+                HugeIcons.strokeRoundedBeach02,
+                highlight: true,
+              ),
+            ],
+          ),
+          if (balance < 0) ...[
+            const SizedBox(height: 10),
+            Text(
+              'مرخصی استفاده‌شده از سهمیهٔ سالانه بیشتر شده است.',
+              style: vazir(12.5, pal.danger, weight: FontWeight.w700),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _balanceStat(
+    String label,
+    String value,
+    List<List<dynamic>> icon, {
+    bool highlight = false,
+  }) {
+    final pal = context.pal;
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        decoration: BoxDecoration(
+          color: highlight
+              ? BizColors.black
+              : pal.surfaceAlt.withValues(alpha: .6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: highlight ? BizColors.black : pal.border),
+        ),
+        child: Column(
+          children: [
+            HugeIcon(
+              icon: icon,
+              size: 19,
+              color: highlight ? BizColors.lime : BizColors.limeDeep,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: vazir(
+                14,
+                highlight ? Colors.white : pal.textPrimary,
+                weight: FontWeight.w900,
+              ),
+            ),
+            Text(
+              label,
+              style: vazir(
+                11,
+                highlight ? Colors.white.withValues(alpha: .65) : pal.textMuted,
+              ),
             ),
           ],
         ),
       ),
     );
-    if (ok != true || !mounted) return;
-    if (employees.isEmpty) {
-      employeeName = nameCtrl.text.trim();
-      employeeId = 'manual-$employeeName';
-    }
-    setState(() => _items = [
-          LeaveEntry(
-            id: DateTime.now().microsecondsSinceEpoch.toString(),
-            employeeId: employeeId ?? '',
-            employeeName: employeeName,
-            type: type,
-            from: from,
-            to: to.isBefore(from) ? from : to,
-            hours: double.tryParse(FaNum.toLatin(hoursCtrl.text)) ?? 0,
-            note: noteCtrl.text.trim(),
+  }
+
+  Widget _requestForm(Employee employee) {
+    final pal = context.pal;
+    final hourly = _type == LeaveType.hourly;
+    final days = hourly
+        ? null
+        : DateTime(_end.year, _end.month, _end.day)
+                  .difference(DateTime(_start.year, _start.month, _start.day))
+                  .inDays +
+              1;
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              HugeIcon(
+                icon: leaveTypeIcon(_type),
+                color: leaveTypeColor(_type),
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'مرخصی ${_type.label} برای ${employee.fullName}',
+                  style: lalezar(17, pal.textPrimary),
+                ),
+              ),
+            ],
           ),
-          ..._items,
-        ]);
-    await _save();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('درخواست مرخصی ثبت شد و در انتظار تأیید مدیر است.')));
-    }
-  }
-
-  Future<void> _setStatus(LeaveEntry e, String status) async {
-    setState(() => _items = [
-          for (final i in _items) i.id == e.id ? i.copyWith(status: status) : i
-        ]);
-    await _save();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(status == 'approved'
-              ? 'مرخصی ${e.employeeName} تأیید شد.'
-              : 'مرخصی ${e.employeeName} رد شد.')));
-    }
-  }
-
-  Future<void> _editQuota(String employeeId, String name) async {
-    final ctrl = TextEditingController(
-        text: FaNum.convert('${(_quota[employeeId] ?? 26).round()}'));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('سهمیه سالانه $name'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'روز در سال'),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('انصراف')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('ذخیره')),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final type in LeaveType.values)
+                BizChip(
+                  label: type.label,
+                  color: leaveTypeColor(type),
+                  icon: leaveTypeIcon(type),
+                  selected: _type == type,
+                  onTap: () => setState(() => _type = type),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: BizButton(
+                  label:
+                      '${hourly ? 'تاریخ' : 'از'}: ${JalaliDate.fromDateTime(_start).long}',
+                  icon: HugeIcons.strokeRoundedCalendar03,
+                  dark: true,
+                  expand: true,
+                  onPressed: () => _pickDate(isStart: true),
+                ),
+              ),
+              if (!hourly) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: BizButton(
+                    label: 'تا: ${JalaliDate.fromDateTime(_end).long}',
+                    icon: HugeIcons.strokeRoundedCalendarCheckIn01,
+                    dark: true,
+                    expand: true,
+                    onPressed: () => _pickDate(isStart: false),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (hourly)
+            BizTextField(
+              controller: _hoursController,
+              label: 'تعداد ساعت مرخصی',
+              hint: 'مثلاً ۲٫۵',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              suffix: 'ساعت',
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: BizChip(
+                label: 'مدت مرخصی: ${_daysText(days ?? 1)}',
+                color: leaveTypeColor(_type),
+                icon: HugeIcons.strokeRoundedCalendar03,
+              ),
+            ),
+          BizTextField(
+            controller: _noteController,
+            label: 'توضیح (اختیاری)',
+            hint: 'دلیل یا توضیح درخواست',
+            maxLines: 2,
+          ),
+          BizButton(
+            label: _submitting ? 'در حال ثبت…' : 'ثبت درخواست مرخصی',
+            icon: leaveTypeIcon(_type),
+            expand: true,
+            onPressed: _submitting ? null : () => _submit(employee),
+          ),
         ],
       ),
     );
-    if (ok != true) return;
-    final v = double.tryParse(FaNum.toLatin(ctrl.text));
-    if (v == null || v < 0) return;
-    setState(() => _quota = {..._quota, employeeId: v});
-    await _save();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final employees = context.watch<AppDatabase>().employees;
-    final pending = _items.where((e) => e.status == 'pending').length;
-    final filtered = _items.where((e) {
-      return switch (_filter) {
-        'pending' => e.status == 'pending',
-        'approved' => e.status == 'approved',
-        'rejected' => e.status == 'rejected',
-        _ => true,
-      };
-    }).toList()
-      ..sort((a, b) => a.from.compareTo(b.from));
-
-    return PageScaffold(
-      title: 'مرخصی‌ها',
-      subtitle: 'ثبت، تأیید و مانده مرخصی پرسنل',
-      icon: HugeIcons.strokeRoundedCalendar03,
-      floatingAction: FloatingActionButton.extended(
-        onPressed: _add,
-        backgroundColor: const Color(0xFFBFE35C),
-        foregroundColor: Colors.black,
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedAdd01, size: 20),
-        label: const Text('ثبت مرخصی'),
-      ),
-      child: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (pending > 0)
-                Card(
-                  color: const Color(0xFF141416),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20)),
-                  child: ListTile(
-                    leading: HugeIcon(
-                        icon: HugeIcons.strokeRoundedNotification01,
-                        color: const Color(0xFFBFE35C)),
-                    title: Text(
-                        '${FaNum.ofInt(pending)} درخواست مرخصی در انتظار تأیید شماست',
-                        style: const TextStyle(color: Colors.white)),
-                  ),
+  Widget _leaveCard(ShiftRequest request, BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final pending = request.status == RequestStatus.pending;
+    final hourly = request.leaveType == LeaveType.hourly;
+    final range = hourly
+        ? '${JalaliDate.fromDateTime(request.date).long} · ${FaNum.convert(request.hours.toString().replaceAll('.0', ''))} ساعت'
+        : '${JalaliDate.fromDateTime(request.date).long}'
+              '${request.endDate == null || request.endDate == request.date ? '' : ' تا ${JalaliDate.fromDateTime(request.endDate!).long}'}'
+              ' · ${_daysText(request.leaveDays)}';
+    final card = BizCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: pending ? BizColors.lime : BizColors.black,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              const SizedBox(height: 12),
-              // مانده مرخصی هر پرسنل
-              Text('مانده مرخصی پرسنل',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              if (employees.isEmpty && _items.isEmpty)
-                const Text('هنوز پرسنلی ثبت نشده است.',
-                    style: TextStyle(color: Colors.grey))
-              else
-                for (final emp in {
-                  for (final e in employees) e.id: e.fullName,
-                  for (final i in _items) i.employeeId: i.employeeName,
-                }.entries)
-                  Builder(builder: (context) {
-                    final quota = _quota[emp.key] ?? 26;
-                    final used = _usedDays(emp.key);
-                    final remaining = quota - used;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18)),
-                      child: ListTile(
-                        leading: Image.asset('assets/icons3d/personnel.png',
-                            width: 40, height: 40,
-                            errorBuilder: (_, _, _) =>
-                                const SizedBox(width: 40)),
-                        title: Text(emp.value),
-                        subtitle: Text(
-                            'سهمیه ${FaNum.ofNum(quota)} روز · استفاده‌شده ${FaNum.ofNum(used)} · مانده ${FaNum.ofNum(remaining)} روز'),
-                        trailing: IconButton(
-                          icon: HugeIcon(
-                              icon: HugeIcons.strokeRoundedSettings01,
-                              size: 20),
-                          tooltip: 'تنظیم سهمیه',
-                          onPressed: () => _editQuota(emp.key, emp.value),
-                        ),
-                      ),
-                    );
-                  }),
-              const SizedBox(height: 16),
-              Wrap(spacing: 8, children: [
-                for (final (key, label) in [
-                  ('all', 'همه'),
-                  ('pending', 'در انتظار'),
-                  ('approved', 'تأیید شده'),
-                  ('rejected', 'رد شده'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _filter == key,
-                    onSelected: (_) => setState(() => _filter = key),
-                  ),
-              ]),
-              const SizedBox(height: 12),
-              if (filtered.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 36),
-                  child: Column(children: [
-                    Image.asset('assets/icons3d/shifts.png',
-                        width: 84, height: 84,
-                        errorBuilder: (_, _, _) => const SizedBox(height: 84)),
-                    const SizedBox(height: 12),
-                    const Text('مرخصی‌ای ثبت نشده است',
-                        style:
-                            TextStyle(fontFamily: 'Lalezar', fontSize: 20)),
-                    const Text(
-                        'با دکمه «ثبت مرخصی» اولین درخواست را ثبت کنید.',
-                        style: TextStyle(color: Colors.grey)),
-                  ]),
-                )
-              else
-                for (var i = 0; i < filtered.length; i++)
-                  StaggeredEntrance(
-                    index: i,
-                    child: Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(children: [
-                                Expanded(
-                                  child: Text(
-                                      '${filtered[i].employeeName} · ${filtered[i].type.label}',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.bold)),
-                                ),
-                                Chip(
-                                  label: Text(switch (filtered[i].status) {
-                                    'approved' => 'تأیید شده',
-                                    'rejected' => 'رد شده',
-                                    _ => 'در انتظار',
-                                  }),
-                                  backgroundColor: switch (filtered[i].status) {
-                                    'approved' => const Color(0xFFDFF3E4),
-                                    'rejected' => const Color(0xFFF9DEDB),
-                                    _ => const Color(0xFFFBF0DC),
-                                  },
-                                ),
-                              ]),
-                              const SizedBox(height: 6),
-                              Text(filtered[i].type == LeaveType.hourly
-                                  ? '${_jalali(filtered[i].from)} · ${FaNum.ofNum(filtered[i].hours)} ساعت'
-                                  : '${_jalali(filtered[i].from)} تا ${_jalali(filtered[i].to)} · ${FaNum.ofNum(filtered[i].days)} روز'),
-                              if (filtered[i].note.isNotEmpty)
-                                Text(filtered[i].note,
-                                    style:
-                                        const TextStyle(color: Colors.grey)),
-                              if (_unpaidDeduction(filtered[i]) > 0)
-                                Text(
-                                    'کسر از حقوق (بدون حقوق): ${Fmt.money(_unpaidDeduction(filtered[i]))}',
-                                    style: const TextStyle(
-                                        color: Color(0xFFD96C5F))),
-                              if (filtered[i].status == 'pending')
-                                Row(children: [
-                                  FilledButton(
-                                    style: FilledButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFFBFE35C),
-                                        foregroundColor: Colors.black),
-                                    onPressed: () =>
-                                        _setStatus(filtered[i], 'approved'),
-                                    child: const Text('تأیید'),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        _setStatus(filtered[i], 'rejected'),
-                                    child: const Text('رد'),
-                                  ),
-                                ]),
-                            ]),
+                alignment: Alignment.center,
+                child: HugeIcon(
+                  icon: leaveTypeIcon(request.leaveType),
+                  color: pending ? BizColors.onLime : BizColors.lime,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${request.employeeName} · مرخصی ${request.leaveType.label}',
+                      style: vazir(
+                        14.5,
+                        pal.textPrimary,
+                        weight: FontWeight.w800,
                       ),
                     ),
+                    Text(range, style: vazir(12.5, pal.textSecondary)),
+                    if (request.note.isNotEmpty)
+                      Text(request.note, style: vazir(12.5, pal.textMuted)),
+                  ],
+                ),
+              ),
+              BizChip(
+                label: request.status.label,
+                color: shiftStatusColor(context, request.status),
+                icon: shiftStatusIcon(request.status),
+              ),
+              IconButton(
+                tooltip: 'حذف درخواست',
+                onPressed: () => _confirmDelete(request),
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedDelete02,
+                  color: pal.danger,
+                  size: 19,
+                ),
+              ),
+            ],
+          ),
+          if (pending) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: BizButton(
+                    label: 'تأیید مرخصی',
+                    icon: HugeIcons.strokeRoundedTick02,
+                    expand: true,
+                    onPressed: () async {
+                      await provider.setRequestStatus(
+                        request.id,
+                        RequestStatus.approved,
+                      );
+                      if (mounted) {
+                        showBizSnack(
+                          context,
+                          'مرخصی ${request.employeeName} تأیید شد.',
+                        );
+                      }
+                    },
                   ),
-            ]),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: BizButton(
+                    label: 'رد کردن',
+                    icon: HugeIcons.strokeRoundedCancel01,
+                    dark: true,
+                    expand: true,
+                    onPressed: () async {
+                      await provider.setRequestStatus(
+                        request.id,
+                        RequestStatus.rejected,
+                      );
+                      if (mounted) {
+                        showBizSnack(
+                          context,
+                          'مرخصی ${request.employeeName} رد شد.',
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+    if (!pending) return card;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: BizColors.lime, width: 1.8),
+      ),
+      child: card,
     );
   }
 }
