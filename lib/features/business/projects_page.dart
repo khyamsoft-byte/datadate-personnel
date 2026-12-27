@@ -8,6 +8,7 @@ import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/jalali.dart';
+import '../../core/widgets/jalali_picker.dart';
 import '../../data/mock/app_database.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
@@ -94,16 +95,14 @@ Future<BizProject?> showProjectFormDialog(
                 dark: true,
                 expand: true,
                 onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: ctx,
-                    initialDate: startAt,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                    helpText: 'تاریخ شروع',
-                    cancelText: 'لغو',
-                    confirmText: 'تأیید',
+                  final picked = await showJalaliDatePicker(
+                    ctx,
+                    initial: JalaliDate.fromDateTime(startAt),
+                    title: 'تاریخ شروع پروژه',
                   );
-                  if (picked != null) setLocal(() => startAt = picked);
+                  if (picked != null) {
+                    setLocal(() => startAt = picked.toDateTime());
+                  }
                 },
               ),
               const SizedBox(height: 8),
@@ -114,16 +113,16 @@ Future<BizProject?> showProjectFormDialog(
                 icon: HugeIcons.strokeRoundedCalendar03,
                 expand: true,
                 onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: ctx,
-                    initialDate: endAt ?? startAt.add(const Duration(days: 30)),
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                    helpText: 'تاریخ پایان',
-                    cancelText: 'لغو',
-                    confirmText: 'تأیید',
+                  final picked = await showJalaliDatePicker(
+                    ctx,
+                    initial: JalaliDate.fromDateTime(
+                      endAt ?? startAt.add(const Duration(days: 30)),
+                    ),
+                    title: 'تاریخ پایان پروژه',
                   );
-                  if (picked != null) setLocal(() => endAt = picked);
+                  if (picked != null) {
+                    setLocal(() => endAt = picked.toDateTime());
+                  }
                 },
               ),
               const SizedBox(height: 12),
@@ -176,34 +175,80 @@ Future<BizProject?> showProjectFormDialog(
 
 /// لیست پروژه‌ها با سود و حاشیه سود.
 class ProjectsPage extends StatefulWidget {
-  const ProjectsPage({super.key,this.autoAdd=false});
- final bool autoAdd;
+  const ProjectsPage({super.key, this.autoAdd = false});
+  final bool autoAdd;
 
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
 }
 
+/// فیلترهای صفحه پروژه‌ها مطابق کانسپت مرحله ۵.
+enum _ProjectFilter {
+  all('همه پروژه‌ها', HugeIcons.strokeRoundedBriefcase01),
+  active('در حال اجرا', HugeIcons.strokeRoundedChartLineData01),
+  done('تمام‌شده', HugeIcons.strokeRoundedCheckmarkCircle02),
+  topProfit('سودآورترین', HugeIcons.strokeRoundedBarChart);
+
+  const _ProjectFilter(this.label, this.icon);
+  final String label;
+  final List<List<dynamic>> icon;
+}
+
 class _ProjectsPageState extends State<ProjectsPage> {
- @override void initState(){super.initState(); if(widget.autoAdd) WidgetsBinding.instance.addPostFrameCallback((_) async {final p=await showProjectFormDialog(context); if(p!=null&&mounted) context.push('/projects/${p.id}');});}
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoAdd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final p = await showProjectFormDialog(context);
+        if (p != null && mounted) context.push('/projects/${p.id}');
+      });
+    }
+  }
+
   String _query = '';
-  ProjectStatus? _status;
+  _ProjectFilter _filter = _ProjectFilter.all;
+
+  bool _matches(ProjectFinance f) {
+    final byFilter = switch (_filter) {
+      _ProjectFilter.all => true,
+      _ProjectFilter.active => f.project.status == ProjectStatus.active,
+      _ProjectFilter.done => f.project.status == ProjectStatus.done,
+      _ProjectFilter.topProfit => true,
+    };
+    return byFilter &&
+        (_query.isEmpty ||
+            f.project.name.contains(_query) ||
+            f.project.customerName.contains(_query));
+  }
 
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
     final provider = context.watch<BusinessSuiteProvider>();
-    final ranking = provider.projectProfitRanking
-        .where(
-          (f) =>
-              (_status == null || f.project.status == _status) &&
-              (_query.isEmpty ||
-                  f.project.name.contains(_query) ||
-                  f.project.customerName.contains(_query)),
-        )
-        .toList();
+    // رتبه‌بندی سود: سودآورترین اول (ترتیب پروایدر)؛ در فیلتر سودآورترین
+    // همین رتبه با شماره روی کارت‌ها نمایش داده می‌شود.
+    final ranking = provider.projectProfitRanking.where(_matches).toList();
 
     return BizScaffold(
       title: 'پروژه‌ها',
+      actions: [
+        IconButton(
+          tooltip: 'خروجی CSV گزارش پروژه‌ها',
+          onPressed: provider.projects.isEmpty
+              ? null
+              : () => shareTextFile(
+                  'projects-report.csv',
+                  provider.csvProjectsReport(),
+                  subject: 'گزارش سود پروژه‌ها',
+                ),
+          icon: HugeIcon(
+            icon: HugeIcons.strokeRoundedDownload04,
+            color: provider.projects.isEmpty ? pal.textMuted : pal.textPrimary,
+            size: 22,
+          ),
+        ),
+      ],
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: BizColors.lime,
         foregroundColor: BizColors.onLime,
@@ -229,14 +274,48 @@ class _ProjectsPageState extends State<ProjectsPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 BizHero(
-                  title: '${FaNum.ofInt(provider.projects.length)} پروژه',
+                  title: 'سود خالص پروژه‌ها',
                   subtitle:
-                      'سود مجموع پروژه‌ها: ${Fmt.money(provider.totalProjectsProfit)}',
-                  trailing: const Biz3dIcon('dashboard', size: 84),
-                  child: CounterText(
-                    value: provider.totalProjectsProfit,
-                    money: true,
-                    style: lalezar(26, BizColors.lime),
+                      '${FaNum.ofInt(provider.projects.length)} پروژه · '
+                      '${FaNum.ofInt(provider.activeProjectsCount)} در حال اجرا · '
+                      'سود = درآمد فاکتورها − مواد − پرسنل − هزینه‌های دیگر',
+                  trailing: const Biz3dIcon('dashboard', size: 76),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CounterText(
+                        value: provider.totalProjectsProfit,
+                        money: true,
+                        style: lalezar(
+                          28,
+                          provider.totalProjectsProfit >= 0
+                              ? BizColors.lime
+                              : const Color(0xFFFF9D9D),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _heroGlassBox(
+                            'درآمد پروژه‌ها',
+                            provider.totalProjectsIncome,
+                            HugeIcons.strokeRoundedMoneyReceive01,
+                          ),
+                          const SizedBox(width: 9),
+                          _heroGlassBox(
+                            'مواد اولیه',
+                            provider.totalProjectsMaterialsCost,
+                            HugeIcons.strokeRoundedPackage,
+                          ),
+                          const SizedBox(width: 9),
+                          _heroGlassBox(
+                            'هزینه پرسنل',
+                            provider.totalProjectsPersonnelCost,
+                            HugeIcons.strokeRoundedUserGroup,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -264,26 +343,36 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    BizChip(
-                      label: 'همه',
-                      color: pal.textSecondary,
-                      selected: _status == null,
-                      onTap: () => setState(() => _status = null),
-                    ),
-                    for (final s in ProjectStatus.values)
-                      BizChip(
-                        label: s.label,
-                        color: projectStatusColor(context, s),
-                        selected: _status == s,
-                        onTap: () => setState(() => _status = s),
-                      ),
-                  ],
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final f in _ProjectFilter.values) ...[
+                        BizChip(
+                          label: f.label,
+                          icon: f.icon,
+                          color: BizColors.limeDeep,
+                          selected: _filter == f,
+                          onTap: () => setState(() => _filter = f),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
+                SectionTitle(
+                  _filter == _ProjectFilter.topProfit
+                      ? 'رتبه‌بندی سود پروژه‌ها'
+                      : 'پروژه‌ها',
+                  action: Text(
+                    'رتبه‌بندی سود',
+                    style: vazir(
+                      12,
+                      BizColors.limeDeep,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ),
                 if (ranking.isEmpty)
                   BizEmptyState(
                     icon3d: 'dashboard',
@@ -304,7 +393,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   for (var i = 0; i < ranking.length; i++) ...[
                     StaggeredEntrance(
                       index: i,
-                      child: _projectCard(ranking[i]),
+                      child: _projectCard(
+                        ranking[i],
+                        rank: _filter == _ProjectFilter.topProfit
+                            ? i + 1
+                            : null,
+                      ),
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -313,10 +407,57 @@ class _ProjectsPageState extends State<ProjectsPage> {
     );
   }
 
-  Widget _projectCard(ProjectFinance f) {
+  /// باکس گلس داخل هیروی مشکی (درآمد/مواد/پرسنل).
+  Widget _heroGlassBox(String label, num value, List<List<dynamic>> icon) {
+    return Expanded(
+      child: GlassPanel(
+        dark: true,
+        radius: 16,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                HugeIcon(icon: icon, color: BizColors.lime, size: 15),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                Fmt.compactMoney(value),
+                maxLines: 1,
+                style: vazir(14.5, Colors.white, weight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _projectCard(ProjectFinance f, {int? rank}) {
     final pal = context.pal;
     final project = f.project;
     final profitable = f.profit >= 0;
+    final marginColor = f.income <= 0
+        ? pal.textSecondary
+        : f.marginPercent >= 40
+        ? BizColors.limeDeep
+        : f.marginPercent >= 15
+        ? const Color(0xFFD98E1B)
+        : pal.danger;
     return PressableScale(
       onTap: () => context.push('/projects/${project.id}'),
       child: BizCard(
@@ -325,14 +466,31 @@ class _ProjectsPageState extends State<ProjectsPage> {
           children: [
             Row(
               children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: BizColors.black,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  alignment: Alignment.center,
+                  child: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedBriefcase01,
+                    color: BizColors.lime,
+                    size: 23,
+                  ),
+                ),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         project.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: vazir(
-                          15.5,
+                          15,
                           pal.textPrimary,
                           weight: FontWeight.w800,
                         ),
@@ -340,42 +498,64 @@ class _ProjectsPageState extends State<ProjectsPage> {
                       Text(
                         [
                           if (project.customerName.isNotEmpty)
-                            project.customerName,
-                          'از ${JalaliDate.fromDateTime(project.startAt).numeric}',
+                            'مشتری: ${project.customerName}',
+                          'شروع ${JalaliDate.fromDateTime(project.startAt).short}',
                           if (project.endAt != null)
-                            'تا ${JalaliDate.fromDateTime(project.endAt!).numeric}',
-                        ].join(' | '),
-                        style: vazir(12, pal.textSecondary),
+                            'پایان ${JalaliDate.fromDateTime(project.endAt!).short}',
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: vazir(11.5, pal.textSecondary),
                       ),
                     ],
                   ),
                 ),
-                BizChip(
-                  label: project.status.label,
-                  color: projectStatusColor(context, project.status),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (rank != null)
+                      BizChip(
+                        label: 'رتبه ${FaNum.ofInt(rank)}',
+                        icon: HugeIcons.strokeRoundedBarChart,
+                        color: BizColors.limeDeep,
+                        selected: true,
+                      )
+                    else
+                      BizChip(
+                        label: 'حاشیه سود ${Fmt.percent(f.marginPercent)}',
+                        color: marginColor,
+                      ),
+                    const SizedBox(height: 5),
+                    BizChip(
+                      label: project.status.label,
+                      color: projectStatusColor(context, project.status),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            _breakdownBar(f),
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _miniStat('درآمد', f.income),
-                _miniStat('هزینه', project.totalCost),
+                _miniStat('درآمد', f.income, pal.textSecondary),
+                _miniStat('مواد', project.materialsCost, _materialsColor),
+                _miniStat('پرسنل', project.personnelCost, _personnelColor),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      Fmt.money(f.profit),
-                      style: lalezar(
-                        16,
+                      Fmt.compactMoney(f.profit),
+                      style: vazir(
+                        13,
                         profitable ? BizColors.limeDeep : pal.danger,
+                        weight: FontWeight.w900,
                       ),
                     ),
-                    Text(
-                      'سود | حاشیه ${Fmt.percent(f.marginPercent)}',
-                      style: vazir(11, pal.textMuted),
-                    ),
+                    Text('سود', style: vazir(10.5, pal.textMuted)),
                   ],
                 ),
               ],
@@ -386,16 +566,71 @@ class _ProjectsPageState extends State<ProjectsPage> {
     );
   }
 
-  Widget _miniStat(String label, num value) {
+  static const _materialsColor = Color(0xFFE8A33D);
+  static const _personnelColor = Color(0xFF5B8DEF);
+
+  /// نوار ترکیب: مواد (نارنجی) / پرسنل (آبی) / سود (لایم) نسبت به درآمد؛
+  /// بدون درآمد، ترکیب هزینه‌ها نسبت به جمع هزینه نشان داده می‌شود.
+  Widget _breakdownBar(ProjectFinance f) {
+    final project = f.project;
+    final base = f.income > 0
+        ? f.income.toDouble()
+        : (project.totalCost > 0 ? project.totalCost.toDouble() : 1.0);
+    double frac(num v) => (v / base).clamp(0, 1).toDouble();
+    final segments = <(double, Color)>[
+      (frac(project.materialsCost), _materialsColor),
+      (frac(project.personnelCost), _personnelColor),
+      if (f.income > 0 && f.profit > 0) (frac(f.profit), BizColors.lime),
+      if (f.income <= 0 && project.otherCost > 0)
+        (frac(project.otherCost), context.pal.textMuted),
+    ].where((s) => s.$1 > 0).toList();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        height: 9,
+        color: context.pal.border.withValues(alpha: .55),
+        child: Row(
+          children: [
+            for (final (value, color) in segments)
+              Expanded(
+                flex: (value * 1000).round().clamp(1, 1000),
+                child: Container(color: color),
+              ),
+            if (segments.fold<double>(0, (s, e) => s + e.$1) < 0.999)
+              Expanded(
+                flex:
+                    ((1 - segments.fold<double>(0, (s, e) => s + e.$1)) * 1000)
+                        .round()
+                        .clamp(1, 1000),
+                child: const SizedBox.shrink(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniStat(String label, num value, Color dot) {
     final pal = context.pal;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          Fmt.money(value),
-          style: vazir(13, pal.textPrimary, weight: FontWeight.w800),
+          Fmt.compactMoneyShort(value),
+          style: vazir(12.5, pal.textPrimary, weight: FontWeight.w800),
         ),
-        Text(label, style: vazir(11, pal.textMuted)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 4),
+            Text(label, style: vazir(10.5, pal.textMuted)),
+          ],
+        ),
       ],
     );
   }
@@ -520,6 +755,10 @@ class ProjectDetailPage extends StatelessWidget {
       showBizSnack(context, 'نام ماده و مقدار معتبر وارد کنید.', error: true);
       return;
     }
+    if (parseAmount(cost.text) < 0) {
+      showBizSnack(context, 'هزینه واحد نمی‌تواند منفی باشد.', error: true);
+      return;
+    }
     final wasteValue = parseAmount(waste.text);
     if (wasteValue < 0 || wasteValue > 100) {
       showBizSnack(
@@ -639,22 +878,38 @@ class ProjectDetailPage extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
+    final staffCost = ProjectStaffCost(
+      id: BusinessSuiteProvider.newId(),
+      staffId: employee.id,
+      staffName: employee.fullName,
+      hours: parseAmount(hours.text).toDouble(),
+      days: parseAmount(days.text).toDouble(),
+      rate: parseAmount(rate.text),
+      salaryShare: parseAmount(salaryShare.text),
+      commission: parseAmount(commission.text),
+    );
+    if (staffCost.hours < 0 ||
+        staffCost.days < 0 ||
+        staffCost.rate < 0 ||
+        staffCost.salaryShare < 0 ||
+        staffCost.commission < 0) {
+      showBizSnack(
+        context,
+        'مقادیر هزینه پرسنل نمی‌توانند منفی باشند.',
+        error: true,
+      );
+      return;
+    }
+    if (staffCost.totalCost <= 0) {
+      showBizSnack(
+        context,
+        'ساعت/روز کار و نرخ، سهم حقوق یا پورسانت را وارد کنید.',
+        error: true,
+      );
+      return;
+    }
     await context.read<BusinessSuiteProvider>().updateProject(
-      project.copyWith(
-        staffCosts: [
-          ...project.staffCosts,
-          ProjectStaffCost(
-            id: BusinessSuiteProvider.newId(),
-            staffId: employee.id,
-            staffName: employee.fullName,
-            hours: parseAmount(hours.text).toDouble(),
-            days: parseAmount(days.text).toDouble(),
-            rate: parseAmount(rate.text),
-            salaryShare: parseAmount(salaryShare.text),
-            commission: parseAmount(commission.text),
-          ),
-        ],
-      ),
+      project.copyWith(staffCosts: [...project.staffCosts, staffCost]),
     );
   }
 

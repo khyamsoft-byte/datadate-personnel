@@ -505,10 +505,12 @@ class BusinessSuiteProvider extends ChangeNotifier {
   num monthSalesForStaff(String staffId, {DateTime? inMonth}) {
     final ref = inMonth ?? DateTime.now();
     return invoices
-        .where((i) =>
-            i.staffId == staffId &&
-            i.issuedAt.year == ref.year &&
-            i.issuedAt.month == ref.month)
+        .where(
+          (i) =>
+              i.staffId == staffId &&
+              i.issuedAt.year == ref.year &&
+              i.issuedAt.month == ref.month,
+        )
         .fold<num>(0, (s, i) => s + i.grandTotal);
   }
 
@@ -528,49 +530,57 @@ class BusinessSuiteProvider extends ChangeNotifier {
   num leaveUsedDays(String employeeId) {
     final year = DateTime.now().year;
     return leaveRequestsFor(employeeId)
-        .where((r) =>
-            r.status == RequestStatus.approved &&
-            r.date.year == year &&
-            (r.leaveType == LeaveType.annual ||
-                r.leaveType == LeaveType.hourly))
+        .where(
+          (r) =>
+              r.status == RequestStatus.approved &&
+              r.date.year == year &&
+              (r.leaveType == LeaveType.annual ||
+                  r.leaveType == LeaveType.hourly),
+        )
         .fold<num>(0, (s, r) => s + r.leaveDays);
   }
 
   num leaveBalanceDays(String employeeId) =>
       payrollFor(employeeId).annualLeaveQuotaDays - leaveUsedDays(employeeId);
 
-  bool isOnApprovedLeave(String employeeId, DateTime day) =>
-      leaveRequestsFor(employeeId).any((r) =>
-          r.status == RequestStatus.approved && r.coversDay(day));
+  bool isOnApprovedLeave(String employeeId, DateTime day) => leaveRequestsFor(
+    employeeId,
+  ).any((r) => r.status == RequestStatus.approved && r.coversDay(day));
 
   num unpaidLeaveDaysInMonth(String employeeId, {DateTime? inMonth}) {
     final ref = inMonth ?? DateTime.now();
     return leaveRequestsFor(employeeId)
-        .where((r) =>
-            r.status == RequestStatus.approved &&
-            r.leaveType == LeaveType.unpaid &&
-            r.date.year == ref.year &&
-            r.date.month == ref.month)
+        .where(
+          (r) =>
+              r.status == RequestStatus.approved &&
+              r.leaveType == LeaveType.unpaid &&
+              r.date.year == ref.year &&
+              r.date.month == ref.month,
+        )
         .fold<num>(0, (s, r) => s + r.leaveDays);
   }
 
   int overtimeMinutesInMonth(String employeeId, {DateTime? inMonth}) {
     final ref = inMonth ?? DateTime.now();
     return attendance
-        .where((e) =>
-            e.employeeId == employeeId &&
-            e.checkIn.year == ref.year &&
-            e.checkIn.month == ref.month)
+        .where(
+          (e) =>
+              e.employeeId == employeeId &&
+              e.checkIn.year == ref.year &&
+              e.checkIn.month == ref.month,
+        )
         .fold<int>(0, (s, e) => s + e.overtimeMinutes);
   }
 
   int lateMinutesInMonth(String employeeId, {DateTime? inMonth}) {
     final ref = inMonth ?? DateTime.now();
     return attendance
-        .where((e) =>
-            e.employeeId == employeeId &&
-            e.checkIn.year == ref.year &&
-            e.checkIn.month == ref.month)
+        .where(
+          (e) =>
+              e.employeeId == employeeId &&
+              e.checkIn.year == ref.year &&
+              e.checkIn.month == ref.month,
+        )
         .fold<int>(0, (s, e) => s + e.lateMinutes);
   }
 
@@ -795,8 +805,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
     final otMinutes = overtimeMinutesInMonth(employeeId);
     final overtimePay = otMinutes / 60 * adj.overtimeHourlyRate;
     final unpaidDays = unpaidLeaveDaysInMonth(employeeId);
-    final unpaidDeduction =
-        adj.baseSalary > 0 ? adj.baseSalary / 30 * unpaidDays : 0;
+    final unpaidDeduction = adj.baseSalary > 0
+        ? adj.baseSalary / 30 * unpaidDays
+        : 0;
     return PayrollResult(
       baseSalary: adj.baseSalary,
       sales: sales,
@@ -806,7 +817,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
       overtimePay: overtimePay,
       overtimeMinutes: otMinutes,
       unpaidLeaveDeduction: unpaidDeduction,
-      net: adj.baseSalary +
+      net:
+          adj.baseSalary +
           commission +
           overtimePay +
           adj.bonus -
@@ -1071,6 +1083,63 @@ class BusinessSuiteProvider extends ChangeNotifier {
   num get totalProjectsProfit =>
       projectProfitRanking.fold<num>(0, (s, f) => s + f.profit);
 
+  /// جمع‌های هیروی صفحه پروژه‌ها (همه پروژه‌ها، از فاکتورهای مرتبط).
+  num get totalProjectsIncome =>
+      projectProfitRanking.fold<num>(0, (s, f) => s + f.income);
+  num get totalProjectsMaterialsCost =>
+      projects.fold<num>(0, (s, p) => s + p.materialsCost);
+  num get totalProjectsPersonnelCost =>
+      projects.fold<num>(0, (s, p) => s + p.personnelCost);
+  num get totalProjectsOtherCost =>
+      projects.fold<num>(0, (s, p) => s + p.otherCost);
+  int get activeProjectsCount =>
+      projects.where((p) => p.status == ProjectStatus.active).length;
+
+  /// گزارش CSV همه پروژه‌ها به ترتیب سود (رتبه‌بندی سود).
+  String csvProjectsReport() {
+    final ranking = projectProfitRanking;
+    return _csv([
+      [
+        'رتبه',
+        'پروژه',
+        'مشتری',
+        'وضعیت',
+        'درآمد فاکتورها',
+        'مواد اولیه',
+        'هزینه پرسنل',
+        'هزینه‌های دیگر',
+        'سود',
+        'حاشیه سود٪',
+      ],
+      for (var i = 0; i < ranking.length; i++)
+        [
+          i + 1,
+          ranking[i].project.name,
+          ranking[i].project.customerName,
+          ranking[i].project.status.label,
+          ranking[i].income.round(),
+          ranking[i].project.materialsCost.round(),
+          ranking[i].project.personnelCost.round(),
+          ranking[i].project.otherCost.round(),
+          ranking[i].profit.round(),
+          ranking[i].marginPercent.toStringAsFixed(1),
+        ],
+      [],
+      [
+        '',
+        'جمع کل',
+        '',
+        '',
+        totalProjectsIncome.round(),
+        totalProjectsMaterialsCost.round(),
+        totalProjectsPersonnelCost.round(),
+        totalProjectsOtherCost.round(),
+        totalProjectsProfit.round(),
+        '',
+      ],
+    ]);
+  }
+
   String csvProject(BizProject project) {
     final f = projectFinance(project);
     return _csv([
@@ -1162,8 +1231,18 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   num get upcomingChecksTotal =>
       upcomingChecks.fold<num>(0, (s, c) => s + c.amount);
+
+  /// چک‌های سررسیدگذشتهٔ در انتظار (قدیمی‌ترین اول).
+  List<BizCheck> get overdueChecks =>
+      checks.where((c) => c.isOverdue).toList()
+        ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
   num get overdueChecksTotal =>
-      checks.where((c) => c.isOverdue).fold<num>(0, (s, c) => s + c.amount);
+      overdueChecks.fold<num>(0, (s, c) => s + c.amount);
+
+  /// چک‌های در انتظار که در [days] روز آینده سررسید می‌شوند (بدون گذشته‌ها).
+  List<BizCheck> checksDueWithin(int days) =>
+      checks.where((c) => c.isDueWithin(days)).toList()
+        ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
   num get pendingReceivedChecksTotal => checks
       .where(
         (c) =>
@@ -1195,6 +1274,18 @@ class BusinessSuiteProvider extends ChangeNotifier {
         .toList()
       ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
   }
+
+  /// فاکتورهای دارای سررسید و ماندهٔ پرداخت‌نشده (برای تقویم پیگیری روزانه).
+  List<Invoice> get invoicesWithDueBalance =>
+      invoices
+          .where(
+            (i) =>
+                i.dueAt != null &&
+                i.remaining > 0 &&
+                i.status != InvoiceStatus.draft,
+          )
+          .toList()
+        ..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
 
   /// آخرین پیگیری‌ها بر اساس تاریخ (جدیدترین اول).
   List<CustomerFollowUp> get latestFollowUps =>

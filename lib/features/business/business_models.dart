@@ -664,9 +664,12 @@ class ShiftRequest {
     if (kind != RequestKind.leave) return 0;
     if (leaveType == LeaveType.hourly) return hours / 8;
     final end = endDate ?? date;
-    final d = DateTime(end.year, end.month, end.day)
-            .difference(DateTime(date.year, date.month, date.day))
-            .inDays +
+    final d =
+        DateTime(
+          end.year,
+          end.month,
+          end.day,
+        ).difference(DateTime(date.year, date.month, date.day)).inDays +
         1;
     return d < 1 ? 1 : d;
   }
@@ -1422,28 +1425,52 @@ class BizCheck {
   final num amount;
   final DateTime dueAt, createdAt;
 
-  bool get isOverdue =>
-      status == CheckStatus.pending && dueAt.isBefore(DateTime.now());
   int get daysUntilDue => DateTime(dueAt.year, dueAt.month, dueAt.day)
       .difference(
         DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
       )
       .inDays;
 
-  BizCheck copyWith({CheckStatus? status}) => BizCheck(
+  /// سررسیدگذشته یعنی روز سررسید تمام شده؛ چکِ سررسید امروز گذشته نیست.
+  bool get isOverdue => status == CheckStatus.pending && daysUntilDue < 0;
+
+  /// نزدیک سررسید (امروز تا [days] روز آینده) و هنوز در انتظار.
+  bool isDueWithin(int days) =>
+      status == CheckStatus.pending &&
+      daysUntilDue >= 0 &&
+      daysUntilDue <= days;
+
+  BizCheck copyWith({
+    CheckDirection? direction,
+    num? amount,
+    DateTime? dueAt,
+    String? customerId,
+    bool clearCustomer = false,
+    String? customerName,
+    String? bank,
+    String? checkNumber,
+    CheckStatus? status,
+    String? invoiceId,
+    bool clearInvoice = false,
+    String? projectId,
+    bool clearProject = false,
+    String? photoDataUrl,
+    bool clearPhoto = false,
+    String? note,
+  }) => BizCheck(
     id: id,
-    direction: direction,
-    amount: amount,
-    dueAt: dueAt,
-    customerId: customerId,
-    customerName: customerName,
-    bank: bank,
-    checkNumber: checkNumber,
+    direction: direction ?? this.direction,
+    amount: amount ?? this.amount,
+    dueAt: dueAt ?? this.dueAt,
+    customerId: clearCustomer ? null : (customerId ?? this.customerId),
+    customerName: customerName ?? this.customerName,
+    bank: bank ?? this.bank,
+    checkNumber: checkNumber ?? this.checkNumber,
     status: status ?? this.status,
-    invoiceId: invoiceId,
-    projectId: projectId,
-    photoDataUrl: photoDataUrl,
-    note: note,
+    invoiceId: clearInvoice ? null : (invoiceId ?? this.invoiceId),
+    projectId: clearProject ? null : (projectId ?? this.projectId),
+    photoDataUrl: clearPhoto ? null : (photoDataUrl ?? this.photoDataUrl),
+    note: note ?? this.note,
     createdAt: createdAt,
   );
 
