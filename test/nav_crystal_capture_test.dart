@@ -101,6 +101,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('nav-crystal-backdrop')), findsOneWidget);
+    // حباب باید واضح بزرگ‌تر از کانتینر قرصی ناوبری باشد و از بالا،
+    // پایین و سمت راست (تب اول در RTL) بیرون بزند و بریده نشود.
+    final bubble = tester.getRect(
+      find.byKey(const ValueKey('nav-liquid-bubble')),
+    );
+    final pill = tester.getRect(
+      find.byKey(const ValueKey('nav-pill-container')),
+    );
+    expect(bubble.height, greaterThan(pill.height + 30));
+    expect(bubble.top, lessThan(pill.top - 15));
+    expect(bubble.bottom, greaterThan(pill.bottom + 15));
+    expect(bubble.right, greaterThan(pill.right + 5));
+    expect(bubble.width, greaterThan(130));
     final boundary =
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await tester.runAsync(() async {

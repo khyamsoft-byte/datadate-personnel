@@ -820,13 +820,15 @@ class _MobileBottomNavState extends State<MobileBottomNav>
   }
 
   /// مستطیل حباب برای تب [index] به صورت (فاصله از راست، عرض) در RTL.
+  /// حباب عمداً از اسلات خودش پهن‌تر است (۸ واحد از هر طرف) تا سرریز
+  /// افقی‌اش نسبت به کانتینر ناوبری واضح دیده شود.
   (double, double) _bubbleRect(double width, int index) {
     final widths = _slotWidths(width, index);
-    var right = 4.0;
+    var right = -8.0;
     for (var i = 0; i < index; i++) {
       right += widths[i];
     }
-    return (right, widths[index] - 8);
+    return (right, widths[index] + 16);
   }
 
   @override
@@ -843,14 +845,15 @@ class _MobileBottomNavState extends State<MobileBottomNav>
           left: -14,
           right: -14,
           // از وسط قرص ناوبری تا پایین صفحه، تمام عرض پشت کانتینر
-          top: 48,
-          bottom: -(12 + safeBottom),
+          top: 56,
+          bottom: -(22 + safeBottom),
           child: const IgnorePointer(child: _NavCrystalBackdrop()),
         ),
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+            // فضای بالا/پایین کافی برای سرریز حباب بزرگ‌تر از قرص
+            padding: const EdgeInsets.fromLTRB(14, 22, 14, 22),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -864,6 +867,7 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                 Expanded(
                   child: RepaintBoundary(
                     child: SizedBox(
+                      key: const ValueKey('nav-pill-container'),
                       height: 68,
                       child: Stack(
                         clipBehavior: Clip.none,
@@ -960,6 +964,9 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                           final trailLength = 10 + 52 * flow;
                                           return Positioned.fill(
                                             child: Stack(
+                                              // حباب از قرص بزرگ‌تر است و
+                                              // نباید بریده شود
+                                              clipBehavior: Clip.none,
                                               children: [
                                                 // رد نور لیمویی نرم پشت حباب،
                                                 // خلاف جهت حرکت و محوشونده.
@@ -987,11 +994,12 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                                     'nav-liquid-bubble',
                                                   ),
                                                   right: right,
-                                                  // حباب بزرگ‌تر از قرص (۶۸):
-                                                  // از بالا و پایین سرریز می‌کند
-                                                  top: -9,
+                                                  // حباب واضح بزرگ‌تر از قرص
+                                                  // (۶۸): ارتفاع ۱۰۴، از بالا و
+                                                  // پایین ۱۸ واحد سرریز می‌کند
+                                                  top: -18,
                                                   width: bubbleWidth,
-                                                  height: 86,
+                                                  height: 104,
                                                   child: Transform(
                                                     // کشش از لبهٔ جلویی آب
                                                     alignment: movingLeft
@@ -1169,12 +1177,12 @@ class _LiquidBubble extends StatelessWidget {
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.premium,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 34),
+      shape: const LiquidRoundedSuperellipse(borderRadius: 52),
       color: _lime.withValues(alpha: .10),
       settings: LiquidGlassSettings.ios27Clear,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(34),
+          borderRadius: BorderRadius.circular(52),
           color: _lime.withValues(alpha: .05),
           border: Border.all(
             color: _lime.withValues(alpha: .25 + .2 * flow),
