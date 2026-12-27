@@ -123,6 +123,16 @@ const List<NavDestination> appDestinations = [
     route: '/subscription',
   ),
   NavDestination(
+    label: 'جستجوی سراسری',
+    icon: HugeIcons.strokeRoundedSearch01,
+    route: '/search',
+  ),
+  NavDestination(
+    label: 'ایمپورت اکسل',
+    icon: HugeIcons.strokeRoundedFileImport,
+    route: '/import',
+  ),
+  NavDestination(
     label: 'پشتیبان‌گیری',
     icon: HugeIcons.strokeRoundedCloudUpload,
     route: '/backup',

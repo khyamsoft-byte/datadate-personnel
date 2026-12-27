@@ -29,6 +29,7 @@ dependencies:
   googleapis: ^13.2.0
   extension_google_sign_in_as_googleapis_auth: ^2.0.12
   file_saver: ^0.7.0
+  archive: ^4.0.0
   pdf: ^3.11.3
   printing: ^5.14.2
 

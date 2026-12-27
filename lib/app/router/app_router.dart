@@ -43,6 +43,8 @@ import '../../features/business/leave_page.dart';
 import '../../features/business/invoice_form_page.dart';
 import '../../features/business/invoice_history_page.dart';
 import '../../features/business/invoices_page.dart';
+import '../../features/business/import_page.dart';
+import '../../features/business/global_search_page.dart' as biz_search;
 import '../../features/business/payroll_hub_page.dart';
 import '../../features/business/projects_page.dart';
 import '../../features/business/quotations_page.dart';
@@ -114,7 +116,12 @@ GoRouter buildRouter(AppDatabase database) {
           ),
           GoRoute(
             path: '/search',
-            builder: (context, state) => const GlobalSearchPage(),
+            pageBuilder: (c, st) =>
+                _softPage(const biz_search.BizGlobalSearchPage()),
+          ),
+          GoRoute(
+            path: '/import',
+            pageBuilder: (c, st) => _softPage(const ExcelImportPage()),
           ),
           GoRoute(
             path: '/search/result',

@@ -4,3 +4,5 @@ bool get imagePickSupported => false;
 Future<String?> pickImageDataUrl() async => null;
 
 Future<String?> pickTextFile() async => null;
+
+Future<(String, List<int>)?> pickSpreadsheetFile() async => null;

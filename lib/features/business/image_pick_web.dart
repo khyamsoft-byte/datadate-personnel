@@ -49,3 +49,27 @@ Future<String?> pickTextFile() async {
   input.click();
   return completer.future;
 }
+
+/// انتخاب فایل اکسل/CSV در وب؛ نام و بایت‌های فایل برگردانده می‌شود.
+Future<(String, List<int>)?> pickSpreadsheetFile() async {
+  final input = html.FileUploadInputElement()
+    ..accept =
+        '.xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+  final completer = Completer<(String, List<int>)?>();
+  input.onChange.listen((_) {
+    final file = input.files?.firstOrNull;
+    if (file == null) {
+      completer.complete(null);
+      return;
+    }
+    final reader = html.FileReader();
+    reader.onLoadEnd.listen((_) {
+      final result = reader.result;
+      completer.complete(result is List<int> ? (file.name, result) : null);
+    });
+    reader.onError.listen((_) => completer.complete(null));
+    reader.readAsArrayBuffer(file);
+  });
+  input.click();
+  return completer.future;
+}

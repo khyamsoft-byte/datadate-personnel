@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'business_models.dart';
+import 'excel_import.dart';
 import 'settings_models.dart';
 
 enum BackupSchedule {
@@ -121,7 +122,11 @@ class BusinessSuiteProvider extends ChangeNotifier {
     trialStartedAt = DateTime.tryParse(p.getString(_kTrial) ?? '');
     final licRaw = p.getString(_kAnnualLicense);
     if (licRaw != null) {
-      try { annualLicense = AnnualLicense.fromJson(Map<String,dynamic>.from(jsonDecode(licRaw) as Map)); } catch (_) {}
+      try {
+        annualLicense = AnnualLicense.fromJson(
+          Map<String, dynamic>.from(jsonDecode(licRaw) as Map),
+        );
+      } catch (_) {}
     }
     final aiRaw = p.getString(_kAi);
     if (aiRaw != null) {
@@ -276,18 +281,23 @@ class BusinessSuiteProvider extends ChangeNotifier {
   bool get reportsAllowed => licenseActive || isTrialActive;
   bool get aiReady => aiAllowed && aiSettings.enabled;
 
-
-  Future<void> _persistLicense() => _save(_kAnnualLicense, jsonEncode(annualLicense.toJson()));
+  Future<void> _persistLicense() =>
+      _save(_kAnnualLicense, jsonEncode(annualLicense.toJson()));
 
   Future<void> setAnnualPrice(int price) async {
     if (price <= 0) return;
     annualLicense = annualLicense.copyWith(annualPrice: price);
-    await _persistLicense(); notifyListeners();
+    await _persistLicense();
+    notifyListeners();
   }
 
   /// فعال‌سازی محلی/پس از تأیید RPC: یک سال، دستگاه فعلی ثبت می‌شود.
   /// اگر دو دستگاه پر باشد و این دستگاه جدید باشد، پیام فارسی برمی‌گردد.
-  Future<String?> activateAnnualLicense({required String key, required LicenseDevice currentDevice, DateTime? expiresAt}) async {
+  Future<String?> activateAnnualLicense({
+    required String key,
+    required LicenseDevice currentDevice,
+    DateTime? expiresAt,
+  }) async {
     final devices = [...annualLicense.devices];
     final exists = devices.any((d) => d.id == currentDevice.id);
     if (!exists && devices.length >= AnnualLicense.maxDevices) {
@@ -295,15 +305,23 @@ class BusinessSuiteProvider extends ChangeNotifier {
     }
     if (!exists) devices.add(currentDevice.copyWith(isCurrent: true));
     final now = DateTime.now();
-    final masked = key.length <= 6 ? '••••' : '${key.substring(0,3)}••••${key.substring(key.length-3)}';
+    final masked = key.length <= 6
+        ? '••••'
+        : '${key.substring(0, 3)}••••${key.substring(key.length - 3)}';
     annualLicense = annualLicense.copyWith(
       keyMasked: masked,
       activatedAt: annualLicense.activatedAt ?? now,
-      expiresAt: expiresAt ?? now.add(const Duration(days: AnnualLicense.durationDays)),
-      devices: [for (final d in devices) d.copyWith(isCurrent: d.id == currentDevice.id)],
+      expiresAt:
+          expiresAt ??
+          now.add(const Duration(days: AnnualLicense.durationDays)),
+      devices: [
+        for (final d in devices)
+          d.copyWith(isCurrent: d.id == currentDevice.id),
+      ],
       lastValidatedAt: now,
     );
-    await _persistLicense(); notifyListeners();
+    await _persistLicense();
+    notifyListeners();
     return null;
   }
 
@@ -312,20 +330,32 @@ class BusinessSuiteProvider extends ChangeNotifier {
     if (annualLicense.devices.length >= AnnualLicense.maxDevices) {
       return 'این لایسنس روی دو دستگاه فعال است؛ دستگاه سوم قابل اتصال نیست. اول یکی از دستگاه‌ها را قطع کنید.';
     }
-    annualLicense = annualLicense.copyWith(devices: [...annualLicense.devices, device]);
-    await _persistLicense(); notifyListeners();
+    annualLicense = annualLicense.copyWith(
+      devices: [...annualLicense.devices, device],
+    );
+    await _persistLicense();
+    notifyListeners();
     return null;
   }
 
   Future<void> disconnectLicenseDevice(String id) async {
-    annualLicense = annualLicense.copyWith(devices: annualLicense.devices.where((d) => d.id != id).toList());
-    await _persistLicense(); notifyListeners();
+    annualLicense = annualLicense.copyWith(
+      devices: annualLicense.devices.where((d) => d.id != id).toList(),
+    );
+    await _persistLicense();
+    notifyListeners();
   }
 
   Future<void> renewAnnualLicense() async {
-    final base = annualLicense.isActive ? annualLicense.expiresAt! : DateTime.now();
-    annualLicense = annualLicense.copyWith(expiresAt: base.add(const Duration(days: AnnualLicense.durationDays)), lastValidatedAt: DateTime.now());
-    await _persistLicense(); notifyListeners();
+    final base = annualLicense.isActive
+        ? annualLicense.expiresAt!
+        : DateTime.now();
+    annualLicense = annualLicense.copyWith(
+      expiresAt: base.add(const Duration(days: AnnualLicense.durationDays)),
+      lastValidatedAt: DateTime.now(),
+    );
+    await _persistLicense();
+    notifyListeners();
   }
 
   Future<void> setPlan(SubscriptionPlan value) async {
@@ -731,6 +761,64 @@ class BusinessSuiteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// ایمپورت گروهی مشتری (مرحلهٔ ۸)؛ تکراری‌ها بر اساس انتخاب کاربر
+  /// رد یا به‌روزرسانی می‌شوند. خروجی: (افزوده، به‌روزشده، ردشده).
+  Future<(int, int, int)> importCustomers(
+    List<BizCustomer> incoming, {
+    required bool updateDuplicates,
+  }) async {
+    var added = 0, updated = 0, skipped = 0;
+    final byKey = <String, BizCustomer>{
+      for (final c in customers)
+        customerDuplicateKey(c.name, c.phone, c.nationalId): c,
+    };
+    for (final item in incoming) {
+      final key = customerDuplicateKey(item.name, item.phone, item.nationalId);
+      final existing = byKey[key];
+      if (existing == null) {
+        customers = [...customers, item];
+        byKey[key] = item;
+        added++;
+      } else if (updateDuplicates) {
+        final merged = BizCustomer(
+          id: existing.id,
+          name: item.name,
+          firstName: item.firstName,
+          lastName: item.lastName,
+          phone: item.phone.isNotEmpty ? item.phone : existing.phone,
+          phone2: item.phone2.isNotEmpty ? item.phone2 : existing.phone2,
+          gender: existing.gender,
+          city: item.city.isNotEmpty ? item.city : existing.city,
+          address: item.address.isNotEmpty ? item.address : existing.address,
+          nationalId: item.nationalId.isNotEmpty
+              ? item.nationalId
+              : existing.nationalId,
+          email: item.email.isNotEmpty ? item.email : existing.email,
+          postalCode: item.postalCode.isNotEmpty
+              ? item.postalCode
+              : existing.postalCode,
+          cardNumber: existing.cardNumber,
+          accountNumber: existing.accountNumber,
+          iban: existing.iban,
+          tag: existing.tag,
+          notes: item.notes.isNotEmpty ? item.notes : existing.notes,
+          createdAt: existing.createdAt,
+        );
+        customers = [
+          for (final c in customers) c.id == existing.id ? merged : c,
+        ];
+        byKey[key] = merged;
+        updated++;
+      } else {
+        skipped++;
+      }
+    }
+    customers = [...customers]..sort((a, b) => a.name.compareTo(b.name));
+    await _persistCustomers();
+    notifyListeners();
+    return (added, updated, skipped);
+  }
+
   /// حذف مشتری؛ فاکتورها باقی می‌مانند ولی پیوند مشتری‌شان برداشته می‌شود.
   Future<void> deleteCustomer(String id) async {
     customers = customers.where((c) => c.id != id).toList();
@@ -1061,7 +1149,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
         : const <String, dynamic>{};
     plan = SubscriptionPlan.fromKey(sub['plan'] as String?);
     trialStartedAt = DateTime.tryParse(sub['trialStartedAt'] as String? ?? '');
-    if (sub['annualLicense'] is Map) annualLicense = AnnualLicense.fromJson(Map<String,dynamic>.from(sub['annualLicense'] as Map));
+    if (sub['annualLicense'] is Map)
+      annualLicense = AnnualLicense.fromJson(
+        Map<String, dynamic>.from(sub['annualLicense'] as Map),
+      );
     if (data['businessProfile'] is Map) {
       profile = BusinessProfile.fromJson(
         Map<String, dynamic>.from(data['businessProfile'] as Map),
@@ -1669,6 +1760,85 @@ class BusinessSuiteProvider extends ChangeNotifier {
     }
     await _persistInventory();
     notifyListeners();
+  }
+
+  /// ایمپورت گروهی کالا (مرحلهٔ ۸)؛ پوشهٔ نام‌برده در فایل اگر نباشد ساخته
+  /// می‌شود و برای موجودی اولیه گردش ورود ثبت می‌شود.
+  /// خروجی: (افزوده، به‌روزشده، ردشده).
+  Future<(int, int, int)> importProducts(
+    List<(InventoryItem, String folderName)> incoming, {
+    required bool updateDuplicates,
+  }) async {
+    var added = 0, updated = 0, skipped = 0;
+    final byKey = <String, InventoryItem>{
+      for (final e in inventory)
+        productDuplicateKey(e.name, e.displayBarcode): e,
+    };
+    final newMovements = <StockMovement>[];
+    Future<String?> folderIdFor(String name) async {
+      if (name.trim().isEmpty) return null;
+      for (final f in productFolders) {
+        if (f.name.trim() == name.trim()) return f.id;
+      }
+      final folder = await addProductFolder(name.trim());
+      return folder.id;
+    }
+
+    for (final (raw, folderName) in incoming) {
+      final key = productDuplicateKey(raw.name, raw.displayBarcode);
+      final existing = byKey[key];
+      if (existing != null && !updateDuplicates) {
+        skipped++;
+        continue;
+      }
+      final folderId = await folderIdFor(folderName);
+      if (existing == null) {
+        final item = raw.copyWith(folderId: folderId);
+        inventory = [...inventory, item];
+        byKey[key] = item;
+        added++;
+        if (item.stockQty != 0) {
+          newMovements.add(
+            StockMovement(
+              id: newId(),
+              itemId: item.id,
+              itemName: item.name,
+              type: StockMovementType.inStock,
+              qty: item.stockQty,
+              note: 'موجودی اولیه (ایمپورت اکسل)',
+              unit: item.unit,
+              balanceAfter: item.stockQty,
+            ),
+          );
+        }
+      } else {
+        final item = existing.copyWith(
+          name: raw.name,
+          barcode: raw.barcode.isNotEmpty ? raw.barcode : existing.barcode,
+          folderId: folderId ?? existing.folderId,
+          description: raw.description.isNotEmpty
+              ? raw.description
+              : existing.description,
+          unit: raw.unit,
+          salePrice: raw.salePrice != 0 ? raw.salePrice : existing.salePrice,
+          purchasePrice: raw.purchasePrice != 0
+              ? raw.purchasePrice
+              : existing.purchasePrice,
+          minStock: raw.minStock,
+        );
+        inventory = [for (final e in inventory) e.id == existing.id ? item : e];
+        byKey[key] = item;
+        updated++;
+      }
+    }
+    inventory = [...inventory]..sort((a, b) => a.name.compareTo(b.name));
+    if (newMovements.isNotEmpty) {
+      stockMovements = [...newMovements, ...stockMovements];
+      await _persistMovements();
+    }
+    await _persistInventory();
+    notifyListeners();
+    return (added, updated, skipped);
   }
 
   Future<void> setAutoStockDeduction(bool value) async {
