@@ -787,12 +787,13 @@ class _MobileBottomNavState extends State<MobileBottomNav>
       _bubble.value = 1;
       return;
     }
-    // فنر کم‌میرا: overshoot و برگشت ژله‌ای مثل آیفون.
+    // فنر نرم و روان: حباب مثل آب بین تب‌ها جاری می‌شود؛ لبهٔ جلویی
+    // کش می‌آید، رد نور لیمویی پشتش می‌ماند و با overshoot ملایم می‌نشیند.
     final velocity = _bubble.velocity;
     _bubble.value = 0;
     _bubble.animateWith(
       SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 210, damping: 15),
+        const SpringDescription(mass: 1, stiffness: 165, damping: 15.5),
         0,
         1,
         velocity,
@@ -913,25 +914,70 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                         _fromWidth = bubbleWidth;
                                         _hasFromRect = true;
                                         final velocity = _bubble.velocity;
+                                        // شدت جریان آب از سرعت فنر: کشش در
+                                        // جهت حرکت، فشردگی عمودی و رد نور.
+                                        final flow = (velocity.abs() / 2.6)
+                                            .clamp(0.0, 1.0);
                                         final double stretch =
                                             1 +
-                                            math.min(velocity.abs() * .05, .22);
+                                            math.min(velocity.abs() * .05, .2);
                                         final squash = 1 / math.sqrt(stretch);
-                                        return Positioned(
-                                          right: right,
-                                          top: 6,
-                                          width: bubbleWidth,
-                                          height: 56,
-                                          child: Transform(
-                                            alignment: Alignment.center,
-                                            transform: Matrix4.identity()
-                                              ..scaleByDouble(
-                                                stretch,
-                                                squash,
-                                                1,
-                                                1,
+                                        // در RTL بزرگ‌شدن «right» یعنی حرکت
+                                        // به سمت چپ صفحه.
+                                        final movingLeft =
+                                            (toRight - fromRight) > 0;
+                                        final trailLength = 10 + 52 * flow;
+                                        return Positioned.fill(
+                                          child: Stack(
+                                            children: [
+                                              // رد نور لیمویی نرم پشت حباب،
+                                              // خلاف جهت حرکت و محوشونده.
+                                              if (flow > .04)
+                                                Positioned(
+                                                  key: const ValueKey(
+                                                    'nav-liquid-trail',
+                                                  ),
+                                                  right: movingLeft
+                                                      ? right -
+                                                            trailLength +
+                                                            bubbleWidth * .45
+                                                      : right +
+                                                            bubbleWidth * .55,
+                                                  top: 17,
+                                                  width: trailLength,
+                                                  height: 34,
+                                                  child: _LiquidTrail(
+                                                    flow: flow,
+                                                    movingLeft: movingLeft,
+                                                  ),
+                                                ),
+                                              Positioned(
+                                                key: const ValueKey(
+                                                  'nav-liquid-bubble',
+                                                ),
+                                                right: right,
+                                                top: 6,
+                                                width: bubbleWidth,
+                                                height: 56,
+                                                child: Transform(
+                                                  // کشش از لبهٔ جلویی آب
+                                                  alignment: movingLeft
+                                                      ? Alignment.centerLeft
+                                                      : Alignment.centerRight,
+                                                  transform: Matrix4.identity()
+                                                    ..scaleByDouble(
+                                                      stretch,
+                                                      squash,
+                                                      1,
+                                                      1,
+                                                    ),
+                                                  child: _LiquidBubble(
+                                                    flow: flow,
+                                                    phase: t,
+                                                  ),
+                                                ),
                                               ),
-                                            child: const _LiquidBubble(),
+                                            ],
                                           ),
                                         );
                                       },
@@ -1020,53 +1066,165 @@ class _NavCrystalBackdrop extends StatelessWidget {
   }
 }
 
-/// حباب شفاف ظریف گلس لیکوئید روی تب انتخاب‌شده
-/// (GlassContainer از پکیج liquid_glass_widgets).
+/// رد نور لیمویی نرم پشت حباب هنگام جاری‌شدن بین تب‌ها؛ خلاف جهت
+/// حرکت کشیده و محو می‌شود تا حس جریان آب بدهد، بدون سایهٔ تند.
+class _LiquidTrail extends StatelessWidget {
+  const _LiquidTrail({required this.flow, required this.movingLeft});
+
+  final double flow;
+  final bool movingLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    // گرادیان از سمت حباب (پررنگ‌تر) به دم رد (شفاف) محو می‌شود.
+    final colors = [
+      _lime.withValues(alpha: .13 * flow),
+      _lime.withValues(alpha: .07 * flow),
+      _lime.withValues(alpha: 0),
+    ];
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: LinearGradient(
+            begin: movingLeft ? Alignment.centerLeft : Alignment.centerRight,
+            end: movingLeft ? Alignment.centerRight : Alignment.centerLeft,
+            colors: colors,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _lime.withValues(alpha: .14 * flow),
+              blurRadius: 18,
+              spreadRadius: -4,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// حباب گلس لیکوئید روی تب انتخاب‌شده: مات و براق، با ته‌رنگ و
+/// درخشش سبز لیمویی نرم روی پس‌زمینهٔ تیره و موج ظریف پایین حباب
+/// هنگام جریان (GlassContainer از پکیج liquid_glass_widgets).
 class _LiquidBubble extends StatelessWidget {
-  const _LiquidBubble();
+  const _LiquidBubble({required this.flow, required this.phase});
+
+  /// شدت جریان ۰ تا ۱ از سرعت فنر؛ درخشش لیمویی را بیشتر می‌کند.
+  final double flow;
+
+  /// پیشرفت حرکت برای فاز موج داخل حباب.
+  final double phase;
 
   @override
   Widget build(BuildContext context) {
     return GlassContainer(
       useOwnLayer: true,
       shape: const LiquidRoundedSuperellipse(borderRadius: 999),
-      color: Colors.white.withValues(alpha: .10),
+      color: Colors.white.withValues(alpha: .06),
       settings: LiquidGlassSettings(
-        glassColor: Colors.white.withValues(alpha: .10),
+        glassColor: Color.lerp(
+          Colors.white,
+          _lime,
+          .25 + .35 * flow,
+        )!.withValues(alpha: .07),
         blur: 6,
-        saturation: 1,
-        backerColor: Colors.white.withValues(alpha: .08),
+        saturation: 1.05,
+        backerColor: Colors.white.withValues(alpha: .05),
       ),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          color: Colors.white.withValues(alpha: .08),
+          color: Colors.white.withValues(alpha: .07),
           border: Border.all(
-            color: Colors.white.withValues(alpha: .32),
+            color: Color.lerp(
+              Colors.white.withValues(alpha: .34),
+              _lime.withValues(alpha: .55),
+              flow,
+            )!,
             width: 1,
           ),
+          boxShadow: [
+            // درخشش نئون سبز نرم، بدون سایهٔ تند
+            BoxShadow(
+              color: _lime.withValues(alpha: .10 + .16 * flow),
+              blurRadius: 18,
+              spreadRadius: -5,
+            ),
+          ],
         ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Container(
-            margin: const EdgeInsets.only(top: 3),
-            height: 9,
-            width: 34,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              gradient: LinearGradient(
-                colors: [
-                  Colors.white.withValues(alpha: 0),
-                  Colors.white.withValues(alpha: .45),
-                  Colors.white.withValues(alpha: 0),
-                ],
+        child: Stack(
+          children: [
+            // برق براق بالای حباب
+            Align(
+              alignment: Alignment.topCenter,
+              child: Container(
+                margin: const EdgeInsets.only(top: 3),
+                height: 9,
+                width: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0),
+                      Colors.white.withValues(alpha: .5),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+            // موج آب ظریف پایین حباب هنگام جاری‌شدن
+            if (flow > .03)
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 5,
+                height: 12,
+                child: CustomPaint(
+                  painter: _BubbleWavePainter(flow: flow, phase: phase),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// موج سینوسی ظریف داخل حباب؛ دامنه و شفافیتش با شدت جریان است.
+class _BubbleWavePainter extends CustomPainter {
+  const _BubbleWavePainter({required this.flow, required this.phase});
+
+  final double flow;
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = _lime.withValues(alpha: .45 * flow)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final path = Path();
+    final amplitude = 1.5 + 2.5 * flow;
+    for (var x = 0.0; x <= size.width; x += 2) {
+      final y =
+          size.height / 2 +
+          math.sin(x / size.width * math.pi * 2 + phase * math.pi * 3) *
+              amplitude;
+      if (x == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_BubbleWavePainter old) =>
+      old.flow != flow || old.phase != phase;
 }
 
 class _NavSlot extends StatelessWidget {
@@ -1091,7 +1249,8 @@ class _NavSlot extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: 68,
-          child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
@@ -1100,21 +1259,34 @@ class _NavSlot extends StatelessWidget {
                   HugeIcon(
                     icon: destination.icon,
                     size: 24,
-                    color: selected ? Colors.white : const Color(0xFFB9B9C0),
+                    color: selected ? _lime : const Color(0xFFB9B9C0),
                   ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 380),
                     curve: Curves.easeOutCubic,
                     child: selected
-                        ? Padding(
-                            padding: const EdgeInsetsDirectional.only(start: 7),
-                            child: Text(
-                              destination.label,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                        ? TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 420),
+                            curve: const Interval(
+                              .45,
+                              1,
+                              curve: Curves.easeOut,
+                            ),
+                            builder: (context, opacity, child) =>
+                                Opacity(opacity: opacity, child: child),
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 7,
+                              ),
+                              child: Text(
+                                destination.label,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           )
