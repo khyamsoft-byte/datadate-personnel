@@ -12,15 +12,16 @@ import '../../app/theme/app_tokens.dart';
 import '../../core/utils/fa_num.dart';
 import 'supabase_config_store.dart';
 import 'update_launcher_stub.dart'
-    if (dart.library.js_interop) 'update_launcher_web.dart' as launcher;
+    if (dart.library.js_interop) 'update_launcher_web.dart'
+    as launcher;
 
 /// نسخه فعلی برنامه — تنها محل تعریف (هم‌زمان با pubspec به‌روز شود).
 class AppVersion {
   const AppVersion._();
 
-  /// معادل `version: 1.0.0+1` در pubspec.yaml
-  static const String current = '1.0.0';
-  static const int build = 1;
+  /// معادل `version: 1.1.0+2` در pubspec.yaml
+  static const String current = '1.1.0';
+  static const int build = 2;
 
   static String get displayFa =>
       'نسخه ${FaNum.convert(current)} (ساخت ${FaNum.ofInt(build)})';
@@ -52,24 +53,27 @@ class UpdateInfo {
   /// به‌روزرسانی اجباری: نسخه فعلی از حداقل پشتیبانی‌شده پایین‌تر است
   /// یا نسخه جدید با پرچم force منتشر شده است.
   bool get isForced =>
-      isNewer &&
-      (forceUpdate ||
-          (minSupported != null &&
-              UpdateService.compareSemver(AppVersion.current, minSupported!) <
-                  0));
+      (isNewer && forceUpdate) ||
+      (minSupported != null &&
+          UpdateService.compareSemver(AppVersion.current, minSupported!) < 0);
 
   static UpdateInfo? fromJson(Map<String, dynamic> json) {
     final version = json['version']?.toString() ?? '';
     if (version.isEmpty) return null;
     return UpdateInfo(
       version: version,
-      build: (json['build'] as num?)?.toInt() ??
+      build:
+          (json['build'] as num?)?.toInt() ??
           int.tryParse('${json['build']}') ??
           0,
       changelogFa:
-          json['changelog_fa']?.toString() ?? json['changelogFa']?.toString() ?? '',
+          json['changelog_fa']?.toString() ??
+          json['changelogFa']?.toString() ??
+          '',
       downloadUrl:
-          json['download_url']?.toString() ?? json['downloadUrl']?.toString() ?? '',
+          json['download_url']?.toString() ??
+          json['downloadUrl']?.toString() ??
+          '',
       minSupported:
           json['min_supported']?.toString() ?? json['minSupported']?.toString(),
       forceUpdate: json['force_update'] == true || json['forceUpdate'] == true,
@@ -147,7 +151,8 @@ class UpdateService extends ChangeNotifier {
             final row = await client
                 .from('app_versions')
                 .select(
-                    'version, build, min_supported, changelog_fa, download_url, force_update')
+                  'version, build, min_supported, changelog_fa, download_url, force_update',
+                )
                 .eq('app', appKey)
                 .order('build', ascending: false)
                 .limit(1)
@@ -207,12 +212,13 @@ class UpdateService extends ChangeNotifier {
   }) async {
     final info = await checkForUpdate();
     if (!context.mounted) return;
-    if (info == null || !info.isNewer) {
+    if (info == null || (!info.isNewer && !info.isForced)) {
       if (manual) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_lastErrorFa ??
-                'برنامه به‌روز است؛ ${AppVersion.displayFa}.'),
+            content: Text(
+              _lastErrorFa ?? 'برنامه به‌روز است؛ ${AppVersion.displayFa}.',
+            ),
           ),
         );
       }
@@ -222,8 +228,7 @@ class UpdateService extends ChangeNotifier {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           fullscreenDialog: true,
-          builder: (_) =>
-              ForceUpdatePage(info: info, launcher: launcher),
+          builder: (_) => ForceUpdatePage(info: info, launcher: launcher),
         ),
       );
     } else {
@@ -248,8 +253,11 @@ class UpdateService extends ChangeNotifier {
     final url = info.downloadUrl;
     if (url.isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('لینک دانلود نسخه جدید هنوز ثبت نشده است.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('لینک دانلود نسخه جدید هنوز ثبت نشده است.'),
+          ),
+        );
       }
       return;
     }
@@ -260,9 +268,13 @@ class UpdateService extends ChangeNotifier {
       // بدون url_launcher: لینک کپی می‌شود تا کاربر در مرورگر باز کند.
       await Clipboard.setData(ClipboardData(text: url));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
             content: Text(
-                'لینک دانلود کپی شد؛ آن را در مرورگر باز کنید تا نسخه جدید نصب شود.')));
+              'لینک دانلود کپی شد؛ آن را در مرورگر باز کنید تا نسخه جدید نصب شود.',
+            ),
+          ),
+        );
       }
     }
   }
@@ -324,7 +336,10 @@ class UpdateService extends ChangeNotifier {
                   'نسخه فعلی شما ${FaNum.convert(AppVersion.current)} است.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 12.5, color: pal.textSecondary, height: 1.7),
+                    fontSize: 12.5,
+                    color: pal.textSecondary,
+                    height: 1.7,
+                  ),
                 ),
                 if (info.changelogFa.trim().isNotEmpty) ...[
                   const SizedBox(height: 14),
@@ -375,13 +390,16 @@ class UpdateService extends ChangeNotifier {
                     size: 18,
                     color: pal.onPrimary,
                   ),
-                  label: Text(kIsWeb ? 'بارگذاری نسخه جدید' : 'دانلود و نصب اکنون'),
+                  label: Text(
+                    kIsWeb ? 'بارگذاری نسخه جدید' : 'دانلود و نصب اکنون',
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: pal.primary,
                     foregroundColor: pal.onPrimary,
                     minimumSize: const Size.fromHeight(50),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md)),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
                   ),
                 ),
                 if (!info.isForced) ...[
@@ -449,7 +467,10 @@ class ForceUpdatePage extends StatelessWidget {
                   'برای ادامه کار، نسخه ${FaNum.convert(info.version)} را نصب کنید.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 13, color: pal.textSecondary, height: 1.9),
+                    fontSize: 13,
+                    color: pal.textSecondary,
+                    height: 1.9,
+                  ),
                 ),
                 if (info.changelogFa.trim().isNotEmpty) ...[
                   const SizedBox(height: 16),
@@ -463,28 +484,35 @@ class ForceUpdatePage extends StatelessWidget {
                     child: Text(
                       info.changelogFa,
                       style: TextStyle(
-                          fontSize: 12.5,
-                          color: pal.textSecondary,
-                          height: 1.9),
+                        fontSize: 12.5,
+                        color: pal.textSecondary,
+                        height: 1.9,
+                      ),
                     ),
                   ),
                 ],
                 const SizedBox(height: 24),
                 FilledButton.icon(
-                  onPressed: () =>
-                      UpdateService.instance._startUpdate(context, info, launcher),
+                  onPressed: () => UpdateService.instance._startUpdate(
+                    context,
+                    info,
+                    launcher,
+                  ),
                   icon: HugeIcon(
                     icon: HugeIcons.strokeRoundedDownload01,
                     size: 18,
                     color: pal.onPrimary,
                   ),
-                  label: Text(kIsWeb ? 'بارگذاری نسخه جدید' : 'دانلود نسخه جدید'),
+                  label: Text(
+                    kIsWeb ? 'بارگذاری نسخه جدید' : 'دانلود نسخه جدید',
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: pal.primary,
                     foregroundColor: pal.onPrimary,
                     minimumSize: const Size.fromHeight(54),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md)),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
                   ),
                 ),
               ],
@@ -532,8 +560,8 @@ class _UpdateCheckTileState extends State<UpdateCheckTile> {
     final subtitle = _service.checking
         ? 'در حال بررسی نسخه جدید…'
         : _service.updateAvailable
-            ? 'نسخه ${FaNum.convert(latest!.version)} آماده نصب است.'
-            : _service.lastErrorFa ?? AppVersion.displayFa;
+        ? 'نسخه ${FaNum.convert(latest!.version)} آماده نصب است.'
+        : _service.lastErrorFa ?? AppVersion.displayFa;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -575,7 +603,10 @@ class _UpdateCheckTileState extends State<UpdateCheckTile> {
                 Text(
                   subtitle,
                   style: TextStyle(
-                      fontSize: 11.5, color: pal.textMuted, height: 1.6),
+                    fontSize: 11.5,
+                    color: pal.textMuted,
+                    height: 1.6,
+                  ),
                 ),
                 Text(
                   AppVersion.displayFa,
@@ -588,20 +619,26 @@ class _UpdateCheckTileState extends State<UpdateCheckTile> {
           FilledButton(
             onPressed: _service.checking
                 ? null
-                : () => _service.checkAndPrompt(context,
-                    launcher: widget.launcher, manual: true),
+                : () => _service.checkAndPrompt(
+                    context,
+                    launcher: widget.launcher,
+                    manual: true,
+                  ),
             style: FilledButton.styleFrom(
               backgroundColor: pal.primaryDeep,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md)),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
             ),
             child: _service.checking
                 ? const SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Text('بررسی'),
           ),

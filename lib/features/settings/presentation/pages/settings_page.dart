@@ -11,6 +11,8 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page.dart';
 import '../../../../core/widgets/badges.dart';
 import '../../../business/ai_settings_card.dart';
+import '../../../cloud/update_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../business/business_models.dart';
 import '../../../business/business_provider.dart';
 import '../../../business/image_picker_helper.dart';
@@ -604,6 +606,11 @@ class _SettingsPageState extends State<SettingsPage> {
         const _AttendanceSettingsCard(),
         _sectionHeader('هوش مصنوعی', sideNote: 'کلید خودتان؛ پیش‌فرض خاموش'),
         const AiSettingsCard(showAssistantLink: true),
+        _sectionHeader('به‌روزرسانی', sideNote: 'نسخهٔ فعلی و بررسی دستی'),
+        UpdateCheckTile(
+          launcher: (url) =>
+              launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+        ),
         _sectionHeader('کمک و آموزش'),
         BizCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
