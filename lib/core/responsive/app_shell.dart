@@ -827,131 +827,197 @@ class _MobileBottomNavState extends State<MobileBottomNav>
   @override
   Widget build(BuildContext context) {
     final selected = _selectedIndex;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // قرص مشکی شناور تب‌ها
-            Expanded(
-              child: RepaintBoundary(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
-                    child: Container(
-                      height: 68,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            _black.withValues(alpha: 0.86),
-                            _black.withValues(alpha: 0.94),
-                          ],
-                        ),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            blurRadius: 24,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth;
-                          final widths = _slotWidths(width, selected);
-                          return Stack(
-                            children: [
-                              if (selected >= 0)
-                                AnimatedBuilder(
-                                  animation: _bubble,
-                                  builder: (context, _) {
-                                    final (toRight, toWidth) = _bubbleRect(
-                                      width,
-                                      selected,
-                                    );
-                                    final t = _bubble.value;
-                                    final fromRight = _hasFromRect
-                                        ? _fromRight
-                                        : toRight;
-                                    final fromWidth = _hasFromRect
-                                        ? _fromWidth
-                                        : toWidth;
-                                    final right =
-                                        fromRight + (toRight - fromRight) * t;
-                                    final bubbleWidth =
-                                        fromWidth + (toWidth - fromWidth) * t;
-                                    // برای حرکت بعدی، مستطیل جاری را نگه دار.
-                                    _fromRight = right;
-                                    _fromWidth = bubbleWidth;
-                                    _hasFromRect = true;
-                                    final velocity = _bubble.velocity;
-                                    final double stretch =
-                                        1 + math.min(velocity.abs() * .05, .22);
-                                    final squash = 1 / math.sqrt(stretch);
-                                    return Positioned(
-                                      right: right,
-                                      top: 6,
-                                      width: bubbleWidth,
-                                      height: 56,
-                                      child: Transform(
-                                        alignment: Alignment.center,
-                                        transform: Matrix4.identity()
-                                          ..scaleByDouble(
-                                            stretch,
-                                            squash,
-                                            1,
-                                            1,
-                                          ),
-                                        child: const _LiquidBubble(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              Row(
-                                children: [
-                                  for (var i = 0; i < 4; i++)
-                                    AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 420,
-                                      ),
-                                      curve: Curves.easeOutCubic,
-                                      width: widths[i],
-                                      child: _NavSlot(
-                                        destination: mobileDestinations[i],
-                                        selected: selected == i,
-                                        onTap: () => widget.onSelect(
-                                          mobileDestinations[i].route,
-                                        ),
-                                      ),
-                                    ),
-                                ],
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // حالت بلوری ظریف پشت ناوبری: از وسط قرص تا پایین صفحه،
+        // با بلر نرم و گرادیانی که به سمت بالا محو می‌شود تا محتوای
+        // پشت ناوبری ملایم بلور شود و خود ناوبری خوانا بماند.
+        Positioned(
+          left: -14,
+          right: -14,
+          top: 40,
+          bottom: -(12 + safeBottom),
+          child: const IgnorePointer(child: _NavCrystalBackdrop()),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // دکمهٔ «+» سمت راست (شروع RTL) و قرص تب‌ها سمت چپ آن
+                _AddButton(
+                  onTap: widget.onAdd,
+                  label: contextAddAction(widget.location).label,
+                ),
+                const SizedBox(width: 12),
+                // قرص مشکی شناور تب‌ها
+                Expanded(
+                  child: RepaintBoundary(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                        child: Container(
+                          height: 68,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                _black.withValues(alpha: 0.86),
+                                _black.withValues(alpha: 0.94),
+                              ],
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                blurRadius: 24,
+                                offset: const Offset(0, 10),
                               ),
                             ],
-                          );
-                        },
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final width = constraints.maxWidth;
+                              final widths = _slotWidths(width, selected);
+                              return Stack(
+                                children: [
+                                  if (selected >= 0)
+                                    AnimatedBuilder(
+                                      animation: _bubble,
+                                      builder: (context, _) {
+                                        final (toRight, toWidth) = _bubbleRect(
+                                          width,
+                                          selected,
+                                        );
+                                        final t = _bubble.value;
+                                        final fromRight = _hasFromRect
+                                            ? _fromRight
+                                            : toRight;
+                                        final fromWidth = _hasFromRect
+                                            ? _fromWidth
+                                            : toWidth;
+                                        final right =
+                                            fromRight +
+                                            (toRight - fromRight) * t;
+                                        final bubbleWidth =
+                                            fromWidth +
+                                            (toWidth - fromWidth) * t;
+                                        // برای حرکت بعدی، مستطیل جاری را نگه دار.
+                                        _fromRight = right;
+                                        _fromWidth = bubbleWidth;
+                                        _hasFromRect = true;
+                                        final velocity = _bubble.velocity;
+                                        final double stretch =
+                                            1 +
+                                            math.min(velocity.abs() * .05, .22);
+                                        final squash = 1 / math.sqrt(stretch);
+                                        return Positioned(
+                                          right: right,
+                                          top: 6,
+                                          width: bubbleWidth,
+                                          height: 56,
+                                          child: Transform(
+                                            alignment: Alignment.center,
+                                            transform: Matrix4.identity()
+                                              ..scaleByDouble(
+                                                stretch,
+                                                squash,
+                                                1,
+                                                1,
+                                              ),
+                                            child: const _LiquidBubble(),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  Row(
+                                    children: [
+                                      for (var i = 0; i < 4; i++)
+                                        AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 420,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          width: widths[i],
+                                          child: _NavSlot(
+                                            destination: mobileDestinations[i],
+                                            selected: selected == i,
+                                            onTap: () => widget.onSelect(
+                                              mobileDestinations[i].route,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// پس‌زمینهٔ بلوری ظریف زیر ناوبری پایین: بلر نرم محتوای پشت ناوبری
+/// با پوشش یخی گرادیانی که از پایین صفحه به سمت بالا محو می‌شود.
+class _NavCrystalBackdrop extends StatelessWidget {
+  const _NavCrystalBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final frost = dark ? _black : Colors.white;
+    return ClipRect(
+      key: const ValueKey('nav-crystal-backdrop'),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                frost.withValues(alpha: 0),
+                frost.withValues(alpha: dark ? .10 : .16),
+                frost.withValues(alpha: dark ? .22 : .34),
+              ],
+              stops: const [0, .45, 1],
+            ),
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0),
+                    Colors.white.withValues(alpha: .28),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            // دکمهٔ «+» دایره‌ای لیمویی جدا کنار قرص (افزودن متناسب بخش)
-            _AddButton(
-              onTap: widget.onAdd,
-              label: contextAddAction(widget.location).label,
-            ),
-          ],
+          ),
         ),
       ),
     );
