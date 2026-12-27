@@ -15,7 +15,7 @@ import '../../../../core/widgets/badges.dart';
 import '../../../../core/widgets/feedback.dart';
 import '../../../../core/widgets/sensitive_operation_dialog.dart';
 import '../../../../core/widgets/jalali_picker.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/appointment.dart';
 import '../../../../data/models/business_finance.dart';
 import '../../../../data/models/dashboard_stats.dart';
@@ -424,7 +424,7 @@ class ReportsPage extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text('دوره قبل · درآمد: ${Fmt.compactMoney(provider.analytics.previousPeriodRevenue)} · هزینه: ${Fmt.compactMoney(provider.analytics.previousPeriodCost)} · سود: ${Fmt.compactMoney(provider.analytics.previousPeriodRevenue - provider.analytics.previousPeriodCost)}', style: TextStyle(fontSize: 10.5, color: pal.textMuted)),
                       const SizedBox(height: 5),
-                      Text('بهای تمام‌شده خدمات هنوز در مدل Datamonck تعریف نشده؛ سود ناخالص کالا/خدمت در این نسخه قابل محاسبه نیست.', style: TextStyle(fontSize: 10, color: pal.textMuted)),
+                      Text('بهای تمام‌شده خدمات هنوز در مدل دیتادیت تعریف نشده؛ سود ناخالص کالا/خدمت در این نسخه قابل محاسبه نیست.', style: TextStyle(fontSize: 10, color: pal.textMuted)),
                     ])),
                     const SizedBox(height: 12),
                     LayoutBuilder(builder: (context, constraints) {

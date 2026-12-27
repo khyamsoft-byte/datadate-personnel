@@ -69,7 +69,7 @@ Future<Uint8List> _buildPdfInBackground(Map<String, Object> payload) async {
             ),
             pw.SizedBox(height: 14),
           ],
-          pw.Text('این گزارش به‌صورت محلی از داده‌های Datamonck تهیه شده است.',
+          pw.Text('این گزارش به‌صورت محلی از داده‌های دیتادیت تهیه شده است.',
             style: pw.TextStyle(font: font, fontSize: 7, color: PdfColors.grey700)),
         ]),
       ),

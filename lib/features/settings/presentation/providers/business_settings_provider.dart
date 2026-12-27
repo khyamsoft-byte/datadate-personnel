@@ -40,7 +40,7 @@ class BusinessSettingsProvider extends ChangeNotifier {
       if (generation != _generation) return;
       _settings = null;
       _loadError = error.toString();
-      debugPrint('[DateTime][BusinessSettings] Remote load failed: $error');
+      debugPrint('[DataDate][BusinessSettings] Remote load failed: $error');
       debugPrintStack(stackTrace: stackTrace);
     } finally {
       if (generation == _generation) {
@@ -59,7 +59,7 @@ class BusinessSettingsProvider extends ChangeNotifier {
       _settings = await _repository.fetchSettings();
     } catch (error, stackTrace) {
       _loadError = error.toString();
-      debugPrint('[DateTime][BusinessSettings] Remote save failed: $error');
+      debugPrint('[DataDate][BusinessSettings] Remote save failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } finally {

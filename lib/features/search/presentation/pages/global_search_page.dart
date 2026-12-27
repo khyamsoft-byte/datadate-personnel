@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../../app/theme/app_palette.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/repositories/global_search_repository.dart';
 import '../../../../data/repositories/appointment_repository.dart';
 import '../../../../data/repositories/customer_repository.dart';
@@ -184,7 +184,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
 
     return PageScaffold(
       title: 'جست‌وجوی سراسری',
-      subtitle: 'جست‌وجو در اطلاعات و سوابق DateTime',
+      subtitle: 'جست‌وجو در اطلاعات و سوابق دیتادیت',
       icon: HugeIcons.strokeRoundedSearch01,
       showGlobalSearch: false,
       scrollable: false,
@@ -206,7 +206,8 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                     onChanged: _onQueryChanged,
                     onSubmitted: (_) => _submit(),
                     decoration: const InputDecoration(
-                      hintText: 'نام، شماره، کد نوبت، خدمت یا مبلغ را جست‌وجو کنید...',
+                      hintText: 'نام، شماره یا مبلغ…',
+                      hintMaxLines: 1,
                       border: InputBorder.none,
                       isDense: true,
                     ),
@@ -226,7 +227,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 40,
+            height: 48,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
@@ -427,7 +428,7 @@ class _ResultTile extends StatelessWidget {
           children: [
             Container(
               width: 40,
-              height: 40,
+              height: 48,
               decoration: BoxDecoration(
                 color: pal.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),

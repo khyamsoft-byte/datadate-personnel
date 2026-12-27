@@ -17,7 +17,7 @@ class SupabaseService {
 
   static Future<bool> initialize() async {
     if (!SupabaseConfig.isConfigured) {
-      debugPrint('[DateTime] Supabase disabled; using local Datamonck data.');
+      debugPrint('[DataDate] Supabase disabled; using local دیتادیت data.');
       return false;
     }
 
@@ -27,11 +27,11 @@ class SupabaseService {
         publishableKey: SupabaseConfig.publishableKey,
       );
       _initialized = true;
-      debugPrint('[DateTime] Supabase client initialized (network is lazy).');
+      debugPrint('[DataDate] Supabase client initialized (network is lazy).');
       return true;
     } catch (error, stackTrace) {
       _initialized = false;
-      debugPrint('[DateTime] Supabase initialization failed; offline mode stays active: $error');
+      debugPrint('[DataDate] Supabase initialization failed; offline mode stays active: $error');
       debugPrintStack(stackTrace: stackTrace);
       return false;
     }

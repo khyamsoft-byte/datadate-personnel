@@ -8,7 +8,7 @@ import 'data/repositories/supabase_auth_repository.dart';
 import 'data/repositories/supabase_repository.dart';
 
 import 'app/app.dart';
-import 'data/mock/app_database.dart';
+import 'data/local/app_database.dart';
 import 'data/repositories/activity_repository.dart';
 import 'data/repositories/customer_repository.dart';
 import 'data/repositories/supabase_customer_repository.dart';
@@ -57,7 +57,7 @@ Future<void> main() async {
 
   FlutterError.onError = (details) {
     FlutterError.dumpErrorToConsole(details);
-    debugPrint('[DateTime][FlutterError] ${details.exceptionAsString()}');
+    debugPrint('[DataDate][FlutterError] ${details.exceptionAsString()}');
     if (details.stack != null) {
       debugPrintStack(stackTrace: details.stack);
     }
@@ -65,7 +65,7 @@ Future<void> main() async {
 
   // Supabase is opt-in and initialized locally only. No network request is
   // required for startup; if configuration or local session restoration fails,
-  // the app continues in its Datamonck offline mode.
+  // the app continues in its دیتادیت offline mode.
   await SupabaseService.initialize();
   try { await SupabaseConfigStore.instance.initializeIfConfigured(); } catch (_) {}
 
@@ -97,18 +97,18 @@ Future<void> main() async {
           SupabaseCustomerTenantScope(SupabaseService.client!),
         );
   final ServiceRepository serviceRepository = tenantScope == null
-      ? MockServiceRepository(database)
+      ? LocalServiceRepository(database)
       : SupabaseServiceCatalogRepository(supabaseClient!, tenantScope);
   final EmployeeRepository employeeRepository = tenantScope == null
       ? UnavailableEmployeeRepository()
       : SupabaseEmployeeRepository(supabaseClient!, tenantScope);
-  final smsRepository = MockSmsRepository(database);
-  final settingsRepository = MockSettingsRepository(database);
+  final smsRepository = LocalSmsRepository(database);
+  final settingsRepository = LocalSettingsRepository(database);
   final BusinessSettingsRepository businessSettingsRepository = SupabaseService.client == null
       ? UnavailableBusinessSettingsRepository()
       : SupabaseSettingsRepository(SupabaseService.client!);
-  final dashboardRepository = MockDashboardRepository(database);
-  final activityRepository = MockActivityRepository(database);
+  final dashboardRepository = LocalDashboardRepository(database);
+  final activityRepository = LocalActivityRepository(database);
 
   runApp(
     MultiProvider(
@@ -148,7 +148,7 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => EmployeesProvider(employeeRepository)),
         ChangeNotifierProvider(create: (_) => ActivityProvider(activityRepository, database)),
       ],
-      child: const DateTimeApp(),
+      child: const DataDateApp(),
     ),
   );
 }

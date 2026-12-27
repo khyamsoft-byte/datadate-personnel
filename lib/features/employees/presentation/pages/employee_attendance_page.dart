@@ -6,7 +6,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_buttons.dart';
 import '../../../../core/widgets/feedback.dart';
 import '../../../../core/widgets/sensitive_operation_dialog.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/employee_hr.dart';
 import '../../../../data/repositories/operations_repository.dart';
 import '../../../../core/utils/fa_num.dart';
@@ -81,7 +81,7 @@ class EmployeeAttendancePage extends StatelessWidget {
      trailing:canManage?IconButton(tooltip:'اصلاح رکورد',onPressed:()=>_editRecord(context,db,row),icon:const HugeIcon(icon: HugeIcons.strokeRoundedEdit02,size:18)):null,
     )),
    ])),
-   const SizedBox(height:8),Text('گزارش بازه ماهانه؛ تمام اطلاعات در Datamonck و آفلاین نگهداری می‌شوند.',style:Theme.of(context).textTheme.bodySmall),
+   const SizedBox(height:8),Text('گزارش بازه ماهانه؛ تمام اطلاعات در دیتادیت و آفلاین نگهداری می‌شوند.',style:Theme.of(context).textTheme.bodySmall),
   ]));
  }
  static Widget _metric(String label,String value)=>Container(width:145,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.black.withValues(alpha:.035),borderRadius:BorderRadius.circular(14)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(fontSize:11)),const SizedBox(height:4),Text(value,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold))]));
