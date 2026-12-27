@@ -490,7 +490,7 @@ class AppDatabase extends ChangeNotifier {
     if (path == '/reports') return hasPermission('finance.income.view');
     if (path == '/activity' || path == '/sms') return hasPermission('settings.view');
     if (path == '/settings') return hasPermission('settings.view') || hasPermission('permissions.manage');
-    if (const {'/invoices', '/business-customers','/projects','/checks','/quotations','/inventory','/help','/leave','/auth','/business-profile','/invoice-history','/attendance','/shifts','/payroll','/ai','/subscription','/backup','/cloud-settings','/license','/business-reports'}.contains(path)) return true;
+    if (const {'/invoices', '/business-customers','/projects','/checks','/quotations','/inventory','/help','/leave','/auth','/business-profile','/invoice-history','/attendance','/shifts','/payroll','/ai','/subscription','/backup','/cloud-settings','/license','/business-reports','/follow-ups'}.contains(path)) return true;
     return false;
   }
 

@@ -8,15 +8,6 @@ import '../../core/responsive/app_shell.dart';
 import '../../core/widgets/app_buttons.dart';
 import '../../core/widgets/badges.dart';
 import '../../features/activity_logs/presentation/pages/activity_logs_page.dart';
-import '../../features/appointments/presentation/pages/appointment_details_page.dart';
-import '../../features/appointments/presentation/pages/appointment_form_page.dart';
-import '../../features/appointments/presentation/pages/appointments_page.dart';
-import '../../features/booking/presentation/pages/booking_flow_page.dart';
-import '../../features/booking/presentation/pages/booking_manage_page.dart';
-import '../../features/calendar/presentation/pages/calendar_page.dart';
-import '../../features/customers/presentation/pages/customer_form_page.dart';
-import '../../features/customers/presentation/pages/customer_profile_page.dart';
-import '../../features/customers/presentation/pages/customers_page.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/employees/presentation/pages/employee_form_page.dart';
 import '../../features/employees/presentation/pages/employee_finance_page.dart';
@@ -28,24 +19,15 @@ import '../../features/employees/presentation/pages/employee_notices_page.dart';
 import '../../features/employees/presentation/pages/employee_profile_page.dart';
 import '../../features/employees/presentation/pages/employee_schedule_page.dart';
 import '../../features/employees/presentation/pages/employees_page.dart';
-import '../../features/reports/presentation/pages/reports_page.dart';
 import '../../features/search/presentation/pages/global_search_page.dart';
 import '../../data/repositories/global_search_repository.dart';
-import '../../features/services/presentation/pages/service_form_page.dart';
-import '../../features/services/presentation/pages/service_details_page.dart';
-import '../../features/services/presentation/pages/services_page.dart';
 import '../../features/settings/presentation/pages/advanced_settings_page.dart';
 import '../../features/settings/presentation/pages/appearance_settings_page.dart';
-import '../../features/settings/presentation/pages/booking_rules_page.dart';
 import '../../features/settings/presentation/pages/business_settings_page.dart';
 import '../../features/settings/presentation/pages/location_settings_page.dart';
 import '../../features/settings/presentation/pages/notifications_page.dart';
 import '../../features/settings/presentation/pages/permissions_page.dart';
-import '../../features/settings/presentation/pages/public_link_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
-import '../../features/sms/presentation/pages/sms_monitor_page.dart';
-import '../../features/sms/presentation/pages/sms_settings_page.dart';
-import '../../features/sms/presentation/pages/sms_templates_page.dart';
 
 import '../../features/business/ai_assistant_page.dart';
 import '../../features/business/attendance_hub_page.dart';
@@ -53,6 +35,7 @@ import '../../features/business/backup_page.dart';
 import '../../features/business/business_profile_page.dart';
 import '../../features/business/business_reports_page.dart';
 import '../../features/business/checks_page.dart';
+import '../../features/business/follow_ups_page.dart';
 import '../../features/business/customers_page.dart' as biz;
 import '../../features/business/inventory_page.dart';
 import '../../features/business/leave_page.dart';
@@ -116,53 +99,6 @@ GoRouter buildRouter(AppDatabase database) {
             },
           ),
           GoRoute(
-            path: '/appointments',
-            pageBuilder: (context, state) => _softPage(const AppointmentsPage()),
-            routes: [
-              GoRoute(path: 'new', builder: (context, state) => const AppointmentFormPage()),
-              GoRoute(
-                path: ':id',
-                builder: (context, state) => AppointmentDetailsPage(appointmentId: state.pathParameters['id']!),
-                routes: [
-                  GoRoute(
-                    path: 'edit',
-                    builder: (context, state) => AppointmentFormPage(appointmentId: state.pathParameters['id']),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          GoRoute(path: '/calendar', pageBuilder: (context, state) => _softPage(const CalendarPage())),
-          GoRoute(
-            path: '/customers',
-            pageBuilder: (context, state) => _softPage(const CustomersPage()),
-            routes: [
-              GoRoute(path: 'new', builder: (context, state) => const CustomerFormPage()),
-              GoRoute(
-                path: ':id',
-                builder: (context, state) => CustomerProfilePage(customerId: state.pathParameters['id']!),
-                routes: [
-                  GoRoute(
-                    path: 'edit',
-                    builder: (context, state) => CustomerFormPage(customerId: state.pathParameters['id']),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          GoRoute(
-            path: '/services',
-            pageBuilder: (context, state) => _softPage(const ServicesPage()),
-            routes: [
-              GoRoute(path: 'new', builder: (context, state) => const ServiceFormPage()),
-              GoRoute(
-                path: ':id',
-                builder: (context, state) => ServiceDetailsPage(serviceId: state.pathParameters['id']!),
-                routes: [GoRoute(path: 'edit', builder: (context, state) => ServiceFormPage(serviceId: state.pathParameters['id']))],
-              ),
-            ],
-          ),
-          GoRoute(
             path: '/employees',
             pageBuilder: (context, state) => _softPage(const EmployeesPage()),
             routes: [
@@ -186,17 +122,7 @@ GoRouter buildRouter(AppDatabase database) {
               ),
             ],
           ),
-          GoRoute(
-            path: '/sms',
-            pageBuilder: (context, state) => _softPage(const SmsMonitorPage()),
-            routes: [
-              GoRoute(path: 'settings', builder: (context, state) => const SmsSettingsPage()),
-              GoRoute(path: 'templates', builder: (context, state) => const SmsTemplatesPage()),
-            ],
-          ),
-          GoRoute(path: '/reports', pageBuilder: (context, state) => _softPage(const ReportsPage()), routes: [
-            GoRoute(path: 'personnel', builder: (context, state) => const EmployeeAnalyticsPage()),
-          ]),
+          GoRoute(path: '/reports', pageBuilder: (c, st) => _softPage(const BusinessReportsPage())),
           GoRoute(path: '/activity', pageBuilder: (context, state) => _softPage(const ActivityLogsPage())),
           GoRoute(path: '/invoices', pageBuilder: (c, st) => _softPage(const InvoicesPage()), routes: [
             GoRoute(path: 'new', builder: (c, st) => InvoiceFormPage(initialCustomerId: st.uri.queryParameters['customerId'])),
@@ -219,6 +145,7 @@ GoRouter buildRouter(AppDatabase database) {
             GoRoute(path: ':id', builder: (c, st) => ProjectDetailPage(projectId: st.pathParameters['id']!)),
           ]),
           GoRoute(path: '/checks', pageBuilder: (c, st) => _softPage(const ChecksPage())),
+          GoRoute(path: '/follow-ups', pageBuilder: (c, st) => _softPage(const FollowUpsPage())),
           GoRoute(path: '/quotations', pageBuilder: (c, st) => _softPage(const QuotationsPage())),
           GoRoute(path: '/inventory', pageBuilder: (c, st) => _softPage(const InventoryPage())),
           GoRoute(path: '/cloud-settings', pageBuilder: (c, st) => _softPage(const CloudSettingsPage())),
@@ -231,12 +158,10 @@ GoRouter buildRouter(AppDatabase database) {
             routes: [
               GoRoute(path: 'business', builder: (context, state) => const BusinessSettingsPage()),
               GoRoute(path: 'hours', builder: (context, state) => const AdvancedSettingsPage()),
-              GoRoute(path: 'rules', builder: (context, state) => const BookingRulesPage()),
               GoRoute(path: 'location', builder: (context, state) => const LocationSettingsPage()),
               GoRoute(path: 'appearance', builder: (context, state) => const AppearanceSettingsPage()),
               GoRoute(path: 'permissions', builder: (context, state) => const PermissionsPage()),
               GoRoute(path: 'notifications', builder: (context, state) => const NotificationsPage()),
-              GoRoute(path: 'link', builder: (context, state) => const PublicLinkPage()),
             ],
           ),
         ],
@@ -271,9 +196,6 @@ GoRouter buildRouter(AppDatabase database) {
           )),
         ),
       ),
-      // تجربه مشتری (بدون پوسته مدیریتی)
-      GoRoute(path: '/book', builder: (context, state) => const BookingFlowPage()),
-      GoRoute(path: '/book/manage', builder: (context, state) => const BookingManagePage()),
     ],
     errorBuilder: (context, state) => Scaffold(
       backgroundColor: context.pal.background,

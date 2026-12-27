@@ -43,10 +43,12 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kBackupSchedule = 'biz_backup_schedule';
   static const _kLastBackup = 'biz_last_backup';
   static const _kApiKey = 'biz_ai_api_key';
+  static const _kFollowUps = 'biz_follow_ups';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
   bool loaded = false;
+  bool loadError = false;
   List<Invoice> invoices = [];
   List<AttendanceEntry> attendance = [];
   List<ShiftRequest> requests = [];
@@ -65,11 +67,23 @@ class BusinessSuiteProvider extends ChangeNotifier {
   BackupSchedule backupSchedule = BackupSchedule.off;
   DateTime? lastBackupAt;
   bool hasApiKey = false;
+  List<CustomerFollowUp> followUps = [];
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
 
   Future<void> load() async {
+    loadError = false;
+    try {
+      await _load();
+    } catch (_) {
+      loaded = false;
+      loadError = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     invoices = _decodeList(p.getString(_kInvoices), Invoice.fromJson)
       ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
@@ -119,6 +133,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
       p.getString(_kStockMovements),
       StockMovement.fromJson,
     )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    followUps = _decodeList(p.getString(_kFollowUps), CustomerFollowUp.fromJson)
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
     try {
@@ -177,6 +193,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
   );
   Future<void> _persistInventory() =>
       _save(_kInventory, jsonEncode(inventory.map((e) => e.toJson()).toList()));
+  Future<void> _persistFollowUps() => _save(
+    _kFollowUps,
+    jsonEncode(followUps.map((e) => e.toJson()).toList()),
+  );
   Future<void> _persistMovements() => _save(
     _kStockMovements,
     jsonEncode(stockMovements.map((e) => e.toJson()).toList()),
@@ -664,6 +684,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     'customers': customers.map((e) => e.toJson()).toList(),
     'projects': projects.map((e) => e.toJson()).toList(),
     'checks': checks.map((e) => e.toJson()).toList(),
+    'followUps': followUps.map((e) => e.toJson()).toList(),
     'payrollAdjustments': payrollAdjustments.values
         .map((e) => e.toJson())
         .toList(),
@@ -719,6 +740,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     quotations = list('quotations', Quotation.fromJson);
     inventory = list('inventory', InventoryItem.fromJson);
     stockMovements = list('stockMovements', StockMovement.fromJson);
+    followUps = list('followUps', CustomerFollowUp.fromJson);
     payrollAdjustments = {
       for (final a in list('payrollAdjustments', PayrollAdjustment.fromJson))
         a.employeeId: a,
@@ -747,6 +769,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     await _persistQuotations();
     await _persistInventory();
     await _persistMovements();
+    await _persistFollowUps();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kCheckReminderDays, checkReminderDays);
     await _save(_kPlan, plan.name);
@@ -931,6 +954,60 @@ class BusinessSuiteProvider extends ChangeNotifier {
             c.direction == CheckDirection.issued,
       )
       .fold<num>(0, (s, c) => s + c.amount);
+
+  // ---------------------------------------------------------- پیگیری مشتری‌ها
+  /// پیگیری‌های باز ۱۴ روز آینده (از امروز) برای پیشخوان.
+  List<CustomerFollowUp> get upcomingFollowUps {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day);
+    final end = start.add(const Duration(days: 14));
+    return followUps
+        .where(
+          (f) =>
+              f.status.isOpen &&
+              !f.scheduledAt.isBefore(start) &&
+              f.scheduledAt.isBefore(end),
+        )
+        .toList()
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+  }
+
+  /// آخرین پیگیری‌ها بر اساس تاریخ (جدیدترین اول).
+  List<CustomerFollowUp> get latestFollowUps =>
+      [...followUps]..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+
+  Future<void> addFollowUp(CustomerFollowUp followUp) async {
+    followUps = [...followUps, followUp]
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    await _persistFollowUps();
+    notifyListeners();
+  }
+
+  Future<void> updateFollowUp(CustomerFollowUp followUp) async {
+    final i = followUps.indexWhere((f) => f.id == followUp.id);
+    if (i < 0) {
+      await addFollowUp(followUp);
+      return;
+    }
+    followUps = [...followUps]..[i] = followUp
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    await _persistFollowUps();
+    notifyListeners();
+  }
+
+  Future<void> setFollowUpStatus(String id, FollowUpStatus status) async {
+    followUps = followUps
+        .map((f) => f.id == id ? f.copyWith(status: status) : f)
+        .toList();
+    await _persistFollowUps();
+    notifyListeners();
+  }
+
+  Future<void> deleteFollowUp(String id) async {
+    followUps = followUps.where((f) => f.id != id).toList();
+    await _persistFollowUps();
+    notifyListeners();
+  }
 
   // ---------------------------------------------------------- پیش‌فاکتورها
   String nextQuotationNumber() {

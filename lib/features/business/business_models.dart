@@ -1465,3 +1465,78 @@ class StockMovement {
     createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
   );
 }
+
+// ---------------------------------------------------------------- پیگیری مشتری
+enum FollowUpStatus {
+  pending('در انتظار'),
+  successful('موفق'),
+  unsuccessful('ناموفق'),
+  followUp('پیگیری');
+
+  const FollowUpStatus(this.label);
+  final String label;
+
+  /// وضعیت‌های باز که هنوز نیاز به اقدام دارند.
+  bool get isOpen => this == FollowUpStatus.pending || this == FollowUpStatus.followUp;
+
+  static FollowUpStatus fromKey(String? k) => values.firstWhere(
+    (s) => s.name == k,
+    orElse: () => FollowUpStatus.pending,
+  );
+}
+
+/// یک پیگیری/بازدید مشتری با تاریخ و ساعت مشخص (نمایش جلالی در UI).
+class CustomerFollowUp {
+  CustomerFollowUp({
+    required this.id,
+    required this.customerName,
+    this.customerId,
+    required this.scheduledAt,
+    this.status = FollowUpStatus.pending,
+    this.note = '',
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  final String id, customerName, note;
+  final String? customerId;
+  final DateTime scheduledAt, createdAt;
+  final FollowUpStatus status;
+
+  CustomerFollowUp copyWith({
+    String? customerName,
+    String? customerId,
+    bool clearCustomer = false,
+    DateTime? scheduledAt,
+    FollowUpStatus? status,
+    String? note,
+  }) => CustomerFollowUp(
+    id: id,
+    customerName: customerName ?? this.customerName,
+    customerId: clearCustomer ? null : (customerId ?? this.customerId),
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+    status: status ?? this.status,
+    note: note ?? this.note,
+    createdAt: createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'customerName': customerName,
+    'customerId': customerId,
+    'scheduledAt': scheduledAt.toIso8601String(),
+    'status': status.name,
+    'note': note,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory CustomerFollowUp.fromJson(Map<String, dynamic> j) => CustomerFollowUp(
+    id: j['id'] as String? ?? '',
+    customerName: j['customerName'] as String? ?? '',
+    customerId: j['customerId'] as String?,
+    scheduledAt:
+        DateTime.tryParse(j['scheduledAt'] as String? ?? '') ?? DateTime.now(),
+    status: FollowUpStatus.fromKey(j['status'] as String?),
+    note: j['note'] as String? ?? '',
+    createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
+  );
+}
