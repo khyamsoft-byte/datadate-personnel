@@ -15,6 +15,7 @@ import 'business_models.dart';
 import 'business_provider.dart';
 import 'settings_models.dart';
 import 'invoice_issued_snack.dart';
+import 'jalali_wheel_picker.dart';
 import 'invoice_letterhead.dart';
 import 'invoices_page.dart' show invoiceStatusColor;
 import 'voice_invoice_panel.dart';
@@ -528,85 +529,15 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     }
   }
 
-  /// انتخاب تاریخ شمسی با سه انتخاب‌گر سال/ماه/روز.
+  /// انتخاب تاریخ شمسی با چرخ گلس لیکوئید روز/ماه/سال.
   Future<void> _pickJalaliDate({required bool due}) async {
     final initial = JalaliDate.fromDateTime(
       due ? (_dueAt ?? _issuedAt.add(const Duration(days: 7))) : _issuedAt,
     );
-    var year = initial.year;
-    var month = initial.month;
-    var day = initial.day;
-    final picked = await showDialog<JalaliDate>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) {
-          final monthLength = JalaliDate(year, month, 1).monthLength;
-          if (day > monthLength) day = monthLength;
-          return AlertDialog(
-            title: Text(
-              due ? 'تاریخ تسویه (شمسی)' : 'تاریخ صدور (شمسی)',
-              style: lalezar(18, ctx.pal.textPrimary),
-            ),
-            content: Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: day,
-                    decoration: const InputDecoration(labelText: 'روز'),
-                    items: [
-                      for (var d = 1; d <= monthLength; d++)
-                        DropdownMenuItem(value: d, child: Text(FaNum.ofInt(d))),
-                    ],
-                    onChanged: (v) => setLocal(() => day = v ?? day),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<int>(
-                    initialValue: month,
-                    decoration: const InputDecoration(labelText: 'ماه'),
-                    items: [
-                      for (var m = 1; m <= 12; m++)
-                        DropdownMenuItem(
-                          value: m,
-                          child: Text(JalaliDate.monthNames[m - 1]),
-                        ),
-                    ],
-                    onChanged: (v) => setLocal(() => month = v ?? month),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: year,
-                    decoration: const InputDecoration(labelText: 'سال'),
-                    items: [
-                      for (var y = initial.year - 5; y <= initial.year + 5; y++)
-                        DropdownMenuItem(
-                          value: y,
-                          child: Text(FaNum.convert('$y')),
-                        ),
-                    ],
-                    onChanged: (v) => setLocal(() => year = v ?? year),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
-              ),
-              BizButton(
-                label: 'تأیید',
-                onPressed: () =>
-                    Navigator.pop(ctx, JalaliDate(year, month, day)),
-              ),
-            ],
-          );
-        },
-      ),
+    final picked = await showJalaliWheelPicker(
+      context,
+      initial: initial,
+      title: due ? 'تاریخ تسویه (شمسی)' : 'تاریخ صدور (شمسی)',
     );
     if (picked != null && mounted) {
       setState(() {
