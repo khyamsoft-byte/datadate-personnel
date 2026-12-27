@@ -265,76 +265,141 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
                 children: [
                   _tabBar(),
                   const SizedBox(height: 16),
-                  switch (_tab) {
-                    1 => const ShiftsBody(),
-                    2 => const LeaveBody(),
-                    _ => _attendanceTab(provider),
-                  },
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 550),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInOutCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, .015),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(_tab),
+                      child: switch (_tab) {
+                        1 => const ShiftsBody(),
+                        2 => const LeaveBody(),
+                        _ => _attendanceTab(provider),
+                      },
+                    ),
+                  ),
                 ],
               ),
             ),
     );
   }
 
+  /// سلکتور تب‌ها هم‌سبک تب‌های دورهٔ پیشخوان: کانتینر سفید/سطحی با
+  /// بوردر و سایهٔ نرم، گزینهٔ انتخاب‌شده قرص مشکی گلس با متن لیمویی و
+  /// ۵ پیکسل پدینگ بیشتر از بقیه؛ جابه‌جایی با انیمیشن نرم و آرام.
   Widget _tabBar() {
     final pal = context.pal;
     return Container(
-      padding: const EdgeInsets.all(5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       decoration: BoxDecoration(
-        color: pal.surfaceAlt.withValues(alpha: .75),
-        borderRadius: BorderRadius.circular(99),
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(color: pal.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          for (var i = 0; i < _tabs.length; i++)
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(99),
-                onTap: () {
-                  if (i == 3) {
-                    context.go('/payroll');
-                  } else {
-                    setState(() => _tab = i);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    color: _tab == i
-                        ? BizColors.blackGlass
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      HugeIcon(
-                        icon: _tabs[i].$2,
-                        size: 16,
-                        color: _tab == i ? BizColors.lime : pal.textSecondary,
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          _tabs[i].$1,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: vazir(
-                            12.5,
-                            _tab == i ? Colors.white : pal.textSecondary,
-                            weight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          for (var i = 0; i < _tabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(child: _tabChip(i)),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _tabChip(int i) {
+    final pal = context.pal;
+    final selected = _tab == i;
+    final content = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          HugeIcon(
+            icon: _tabs[i].$2,
+            size: 14,
+            color: selected ? BizColors.lime : pal.textMuted,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            _tabs[i].$1,
+            maxLines: 1,
+            style: vazir(
+              11.5,
+              selected ? BizColors.lime : pal.textMuted,
+              weight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _tabs[i].$1,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () {
+          if (i == 3) {
+            context.go('/payroll');
+          } else {
+            setState(() => _tab = i);
+          }
+        },
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 550),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInOutCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: .96, end: 1).animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+              ),
+              child: child,
+            ),
+          ),
+          child: selected
+              ? BlackGlassContainer(
+                  key: const ValueKey('selected-tab'),
+                  radius: 999,
+                  // پدینگ تب پیشخوان (۸/۱۰) + ۵ پیکسل برای گزینهٔ انتخاب‌شده.
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 15,
+                  ),
+                  child: Center(child: content),
+                )
+              : Container(
+                  key: const ValueKey('unselected-tab'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pal.surface,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Center(child: content),
+                ),
+        ),
       ),
     );
   }
