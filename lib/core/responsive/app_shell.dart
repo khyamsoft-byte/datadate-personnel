@@ -1160,11 +1160,14 @@ class _LiquidTrail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // در تم شب رد نور هم خنثی و بدون ته‌رنگ لیمویی است.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final trail = dark ? Colors.white : _lime;
     // گرادیان از سمت حباب (پررنگ‌تر) به دم رد (شفاف) محو می‌شود.
     final colors = [
-      _lime.withValues(alpha: .13 * flow),
-      _lime.withValues(alpha: .07 * flow),
-      _lime.withValues(alpha: 0),
+      trail.withValues(alpha: .13 * flow),
+      trail.withValues(alpha: .07 * flow),
+      trail.withValues(alpha: 0),
     ];
     return IgnorePointer(
       child: DecoratedBox(
@@ -1177,7 +1180,7 @@ class _LiquidTrail extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: _lime.withValues(alpha: .14 * flow),
+              color: trail.withValues(alpha: .14 * flow),
               blurRadius: 18,
               spreadRadius: -4,
             ),
@@ -1202,27 +1205,28 @@ class _LiquidBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // در تم شب حباب سفید است؛ در تم روشن ته‌رنگ لیمویی دارد.
+    // در تم شب حباب فقط شیشهٔ شفاف خنثی است؛ نه سفیدِ توپر و نه
+    // ته‌رنگ لیمویی. در تم روشن ته‌رنگ لیمویی دارد.
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = dark ? Colors.white : _lime;
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.premium,
       shape: const LiquidRoundedSuperellipse(borderRadius: 46),
-      color: tint.withValues(alpha: dark ? .88 : .10),
+      color: tint.withValues(alpha: dark ? .03 : .10),
       settings: LiquidGlassSettings.ios27Clear,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(46),
-          color: tint.withValues(alpha: dark ? .92 : .05),
+          color: tint.withValues(alpha: dark ? .02 : .05),
           border: Border.all(
-            color: tint.withValues(alpha: dark ? .9 : .25 + .2 * flow),
+            color: tint.withValues(alpha: dark ? .32 : .25 + .2 * flow),
             width: 0.8,
           ),
           boxShadow: [
-            // درخشش لیمویی نرم دور حباب
+            // درخشش نرم دور حباب
             BoxShadow(
-              color: tint.withValues(alpha: dark ? .28 : .07 + .12 * flow),
+              color: tint.withValues(alpha: dark ? .08 : .07 + .12 * flow),
               blurRadius: 18,
               spreadRadius: 1,
             ),
@@ -1286,7 +1290,7 @@ class _BubbleWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = (dark ? _black : _lime).withValues(alpha: .45 * flow)
+      ..color = (dark ? Colors.white : _lime).withValues(alpha: .45 * flow)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
@@ -1324,9 +1328,9 @@ class _NavSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // روی حباب سفید تم شب، آیکون و برچسب انتخاب‌شده مشکی‌اند.
+    // روی حباب شفاف تم شب، آیکون و برچسب انتخاب‌شده سفید و خوانا‌اند.
     final selectedColor = Theme.of(context).brightness == Brightness.dark
-        ? _black
+        ? Colors.white
         : _lime;
     return Semantics(
       button: true,
