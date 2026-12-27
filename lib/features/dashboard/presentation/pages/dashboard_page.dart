@@ -405,23 +405,34 @@ class _PeriodChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlackGlassContainer(
-      radius: 99,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final period in DashboardPeriod.values) ...[
-              _PeriodChip(
-                label: period.label,
-                selected: dashboard.period == period,
-                onTap: () => dashboard.setPeriod(period),
+    final pal = context.pal;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: pal.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < DashboardPeriod.values.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              child: _PeriodChip(
+                label: DashboardPeriod.values[i].label,
+                selected: dashboard.period == DashboardPeriod.values[i],
+                onTap: () => dashboard.setPeriod(DashboardPeriod.values[i]),
               ),
-              const SizedBox(width: 8),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -440,32 +451,56 @@ class _PeriodChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? _lime.withValues(alpha: .16) : Colors.transparent,
-      borderRadius: BorderRadius.circular(999),
+    final text = Text(
+      label,
+      maxLines: 1,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+        color: selected ? _lime : _muted,
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
-        child: AnimatedContainer(
+        child: AnimatedSwitcher(
           duration: AppMotion.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected
-                  ? _lime.withValues(alpha: .30)
-                  : Colors.white.withValues(alpha: .14),
-              width: .8,
+          switchInCurve: Curves.easeOutBack,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: .92, end: 1).animate(animation),
+              child: child,
             ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              color: selected ? _lime : const Color(0xFFB9B9C0),
-            ),
-          ),
+          child: selected
+              ? BlackGlassContainer(
+                  key: const ValueKey('selected-period'),
+                  radius: 999,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 10,
+                  ),
+                  child: Center(child: text),
+                )
+              : Container(
+                  key: const ValueKey('unselected-period'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Center(child: text),
+                ),
         ),
       ),
     );
