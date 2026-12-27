@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -756,8 +755,9 @@ class _MobileBottomNavState extends State<MobileBottomNav>
     with SingleTickerProviderStateMixin {
   /// پیشرفت فنری حرکت حباب از مستطیل قبلی به مستطیل تب جدید (۰ تا ۱،
   /// با overshoot فنر کم‌میرا).
-  late final AnimationController _bubble = AnimationController.unbounded(
+  late final AnimationController _bubble = AnimationController(
     vsync: this,
+    duration: const Duration(milliseconds: 480),
     value: 1,
   );
 
@@ -787,18 +787,9 @@ class _MobileBottomNavState extends State<MobileBottomNav>
       _bubble.value = 1;
       return;
     }
-    // فنر نرم و روان: حباب مثل آب بین تب‌ها جاری می‌شود؛ لبهٔ جلویی
-    // کش می‌آید، رد نور لیمویی پشتش می‌ماند و با overshoot ملایم می‌نشیند.
-    final velocity = _bubble.velocity;
-    _bubble.value = 0;
-    _bubble.animateWith(
-      SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 165, damping: 15.5),
-        0,
-        1,
-        velocity,
-      ),
-    );
+    // حباب مثل قطرهٔ آب بین تب‌ها جاری می‌شود: فنر ۴۸۰ میلی‌ثانیه‌ای
+    // easeOutBack با overshoot ملایم و نشستن ژله‌ای.
+    _bubble.forward(from: 0);
   }
 
   @override
@@ -838,14 +829,15 @@ class _MobileBottomNavState extends State<MobileBottomNav>
         Positioned(
           left: -14,
           right: -14,
-          top: 40,
+          // از وسط قرص ناوبری تا پایین صفحه، تمام عرض پشت کانتینر
+          top: 48,
           bottom: -(12 + safeBottom),
           child: const IgnorePointer(child: _NavCrystalBackdrop()),
         ),
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -858,154 +850,177 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                 // قرص مشکی شناور تب‌ها
                 Expanded(
                   child: RepaintBoundary(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                        child: Container(
-                          height: 68,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            // Frosted monochromatic glass: flat tint,
-                            // no gradient, subtle edge highlight.
-                            color: _black.withValues(alpha: 0.82),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.16),
-                                blurRadius: 32,
-                                spreadRadius: -6,
-                                offset: const Offset(0, 12),
+                    child: SizedBox(
+                      height: 68,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          // پس‌زمینهٔ قرص مشکی (فقط خودش بریده می‌شود تا
+                          // حباب بزرگ‌تر از قرص سرریز کند)
+                          Positioned.fill(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(
+                                  sigmaX: 18,
+                                  sigmaY: 18,
+                                ),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    color: _black.withValues(alpha: 0.82),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      width: 1,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ],
+                            ),
                           ),
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final width = constraints.maxWidth;
-                              final widths = _slotWidths(width, selected);
-                              return Stack(
-                                children: [
-                                  if (selected >= 0)
-                                    AnimatedBuilder(
-                                      animation: _bubble,
-                                      builder: (context, _) {
-                                        final (toRight, toWidth) = _bubbleRect(
-                                          width,
-                                          selected,
-                                        );
-                                        final t = _bubble.value;
-                                        final fromRight = _hasFromRect
-                                            ? _fromRight
-                                            : toRight;
-                                        final fromWidth = _hasFromRect
-                                            ? _fromWidth
-                                            : toWidth;
-                                        final right =
-                                            fromRight +
-                                            (toRight - fromRight) * t;
-                                        final bubbleWidth =
-                                            fromWidth +
-                                            (toWidth - fromWidth) * t;
-                                        // برای حرکت بعدی، مستطیل جاری را نگه دار.
-                                        _fromRight = right;
-                                        _fromWidth = bubbleWidth;
-                                        _hasFromRect = true;
-                                        final velocity = _bubble.velocity;
-                                        // شدت جریان آب از سرعت فنر: کشش در
-                                        // جهت حرکت، فشردگی عمودی و رد نور.
-                                        final flow = (velocity.abs() / 2.6)
-                                            .clamp(0.0, 1.0);
-                                        final double stretch =
-                                            1 +
-                                            math.min(velocity.abs() * .05, .2);
-                                        final squash = 1 / math.sqrt(stretch);
-                                        // در RTL بزرگ‌شدن «right» یعنی حرکت
-                                        // به سمت چپ صفحه.
-                                        final movingLeft =
-                                            (toRight - fromRight) > 0;
-                                        final trailLength = 10 + 52 * flow;
-                                        return Positioned.fill(
-                                          child: Stack(
-                                            children: [
-                                              // رد نور لیمویی نرم پشت حباب،
-                                              // خلاف جهت حرکت و محوشونده.
-                                              if (flow > .04)
+                          Container(
+                            height: 68,
+                            decoration: const BoxDecoration(
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Color(0x29000000),
+                                  blurRadius: 32,
+                                  spreadRadius: -6,
+                                  offset: Offset(0, 12),
+                                ),
+                              ],
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final width = constraints.maxWidth;
+                                final widths = _slotWidths(width, selected);
+                                return Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    if (selected >= 0)
+                                      AnimatedBuilder(
+                                        animation: _bubble,
+                                        builder: (context, _) {
+                                          final (toRight, toWidth) =
+                                              _bubbleRect(width, selected);
+                                          final t = Curves.easeOutBack
+                                              .transform(_bubble.value);
+                                          final fromRight = _hasFromRect
+                                              ? _fromRight
+                                              : toRight;
+                                          final fromWidth = _hasFromRect
+                                              ? _fromWidth
+                                              : toWidth;
+                                          final right =
+                                              fromRight +
+                                              (toRight - fromRight) * t;
+                                          final bubbleWidth =
+                                              fromWidth +
+                                              (toWidth - fromWidth) * t;
+                                          // برای حرکت بعدی، مستطیل جاری را نگه دار.
+                                          _fromRight = right;
+                                          _fromWidth = bubbleWidth;
+                                          _hasFromRect = true;
+                                          // شدت جریان آب وسط حرکت بیشینه است:
+                                          // کشش ژله‌ای تا ۱٫۱۶ و فشردگی عمودی.
+                                          final wave = math.sin(
+                                            math.pi * _bubble.value,
+                                          );
+                                          final flow = wave.clamp(0.0, 1.0);
+                                          final double stretch =
+                                              1 + 0.16 * wave;
+                                          final squash = 1 - 0.05 * wave;
+                                          // در RTL بزرگ‌شدن «right» یعنی حرکت
+                                          // به سمت چپ صفحه.
+                                          final movingLeft =
+                                              (toRight - fromRight) > 0;
+                                          final trailLength = 10 + 52 * flow;
+                                          return Positioned.fill(
+                                            child: Stack(
+                                              children: [
+                                                // رد نور لیمویی نرم پشت حباب،
+                                                // خلاف جهت حرکت و محوشونده.
+                                                if (flow > .04)
+                                                  Positioned(
+                                                    key: const ValueKey(
+                                                      'nav-liquid-trail',
+                                                    ),
+                                                    right: movingLeft
+                                                        ? right -
+                                                              trailLength +
+                                                              bubbleWidth * .45
+                                                        : right +
+                                                              bubbleWidth * .55,
+                                                    top: 17,
+                                                    width: trailLength,
+                                                    height: 34,
+                                                    child: _LiquidTrail(
+                                                      flow: flow,
+                                                      movingLeft: movingLeft,
+                                                    ),
+                                                  ),
                                                 Positioned(
                                                   key: const ValueKey(
-                                                    'nav-liquid-trail',
+                                                    'nav-liquid-bubble',
                                                   ),
-                                                  right: movingLeft
-                                                      ? right -
-                                                            trailLength +
-                                                            bubbleWidth * .45
-                                                      : right +
-                                                            bubbleWidth * .55,
-                                                  top: 17,
-                                                  width: trailLength,
-                                                  height: 34,
-                                                  child: _LiquidTrail(
-                                                    flow: flow,
-                                                    movingLeft: movingLeft,
-                                                  ),
-                                                ),
-                                              Positioned(
-                                                key: const ValueKey(
-                                                  'nav-liquid-bubble',
-                                                ),
-                                                right: right,
-                                                top: 6,
-                                                width: bubbleWidth,
-                                                height: 56,
-                                                child: Transform(
-                                                  // کشش از لبهٔ جلویی آب
-                                                  alignment: movingLeft
-                                                      ? Alignment.centerLeft
-                                                      : Alignment.centerRight,
-                                                  transform: Matrix4.identity()
-                                                    ..scaleByDouble(
-                                                      stretch,
-                                                      squash,
-                                                      1,
-                                                      1,
+                                                  right: right,
+                                                  // حباب بزرگ‌تر از قرص (۶۸):
+                                                  // از بالا و پایین سرریز می‌کند
+                                                  top: -9,
+                                                  width: bubbleWidth,
+                                                  height: 86,
+                                                  child: Transform(
+                                                    // کشش از لبهٔ جلویی آب
+                                                    alignment: movingLeft
+                                                        ? Alignment.centerLeft
+                                                        : Alignment.centerRight,
+                                                    transform:
+                                                        Matrix4.identity()
+                                                          ..scaleByDouble(
+                                                            stretch,
+                                                            squash,
+                                                            1,
+                                                            1,
+                                                          ),
+                                                    child: _LiquidBubble(
+                                                      flow: flow,
+                                                      phase: t,
                                                     ),
-                                                  child: _LiquidBubble(
-                                                    flow: flow,
-                                                    phase: t,
                                                   ),
                                                 ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    Row(
+                                      children: [
+                                        for (var i = 0; i < 4; i++)
+                                          AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 420,
+                                            ),
+                                            curve: Curves.easeOutCubic,
+                                            width: widths[i],
+                                            child: _NavSlot(
+                                              destination:
+                                                  mobileDestinations[i],
+                                              selected: selected == i,
+                                              onTap: () => widget.onSelect(
+                                                mobileDestinations[i].route,
                                               ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  Row(
-                                    children: [
-                                      for (var i = 0; i < 4; i++)
-                                        AnimatedContainer(
-                                          duration: const Duration(
-                                            milliseconds: 420,
-                                          ),
-                                          curve: Curves.easeOutCubic,
-                                          width: widths[i],
-                                          child: _NavSlot(
-                                            destination: mobileDestinations[i],
-                                            selected: selected == i,
-                                            onTap: () => widget.onSelect(
-                                              mobileDestinations[i].route,
                                             ),
                                           ),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              );
-                            },
+                                      ],
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -1028,39 +1043,51 @@ class _NavCrystalBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final frost = dark ? _black : Colors.white;
+    // بلوری گرادیانی پشت کانتینر ناوبری: چند نوار روی هم که شدت بلر و
+    // پوشش یخی از بالا (کم) به پایین (زیاد) می‌رسد؛ هر نوار با ماسک
+    // گرادیانی لبه‌هایش محو می‌شود تا محتوا زیرش دیده و بلور شود و
+    // سطح کاملاً سفید/مات نشود.
+    const bands = <(double, double, double, double)>[
+      // (شروع نسبی، پایان نسبی، سیگمای بلر، آلفای پوشش)
+      (0.0, 0.55, 2.5, 0.015),
+      (0.25, 0.8, 6.0, 0.035),
+      (0.5, 1.0, 11.0, 0.06),
+      (0.75, 1.0, 16.0, 0.085),
+    ];
     return ClipRect(
       key: const ValueKey('nav-crystal-backdrop'),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                frost.withValues(alpha: 0),
-                frost.withValues(alpha: dark ? .06 : .10),
-                frost.withValues(alpha: dark ? .14 : .22),
-              ],
-              stops: const [0, .45, 1],
-            ),
-          ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-              height: 1,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.white.withValues(alpha: 0),
-                    Colors.white.withValues(alpha: .14),
-                    Colors.white.withValues(alpha: 0),
-                  ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final h = constraints.maxHeight;
+          return Stack(
+            children: [
+              for (final (start, end, sigma, alpha) in bands)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: h * start,
+                  height: h * (end - start),
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (rect) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black, Colors.black],
+                      stops: [0, 0.45, 1],
+                    ).createShader(rect),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                      child: ColoredBox(
+                        color: frost.withValues(
+                          alpha: dark ? alpha * 1.4 : alpha,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1120,36 +1147,24 @@ class _LiquidBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassContainer(
       useOwnLayer: true,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 999),
-      color: Colors.white.withValues(alpha: .06),
-      settings: LiquidGlassSettings(
-        glassColor: Color.lerp(
-          Colors.white,
-          _lime,
-          .25 + .35 * flow,
-        )!.withValues(alpha: .07),
-        blur: 6,
-        saturation: 1.05,
-        backerColor: Colors.white.withValues(alpha: .05),
-      ),
+      quality: GlassQuality.premium,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 34),
+      color: _lime.withValues(alpha: .10),
+      settings: LiquidGlassSettings.ios27Clear,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          color: Colors.white.withValues(alpha: .07),
+          borderRadius: BorderRadius.circular(34),
+          color: _lime.withValues(alpha: .05),
           border: Border.all(
-            color: Color.lerp(
-              Colors.white.withValues(alpha: .34),
-              _lime.withValues(alpha: .55),
-              flow,
-            )!,
-            width: 1,
+            color: _lime.withValues(alpha: .25 + .2 * flow),
+            width: 0.8,
           ),
           boxShadow: [
-            // درخشش نئون سبز نرم، بدون سایهٔ تند
+            // درخشش لیمویی نرم دور حباب
             BoxShadow(
-              color: _lime.withValues(alpha: .10 + .16 * flow),
+              color: _lime.withValues(alpha: .07 + .12 * flow),
               blurRadius: 18,
-              spreadRadius: -5,
+              spreadRadius: 1,
             ),
           ],
         ),
@@ -1256,10 +1271,15 @@ class _NavSlot extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  HugeIcon(
-                    icon: destination.icon,
-                    size: 24,
-                    color: selected ? _lime : const Color(0xFFB9B9C0),
+                  AnimatedScale(
+                    scale: selected ? 1.06 : 1,
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutBack,
+                    child: HugeIcon(
+                      icon: destination.icon,
+                      size: selected ? 25 : 23,
+                      color: selected ? _lime : const Color(0xFFB9B9C0),
+                    ),
                   ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 380),
@@ -1285,7 +1305,7 @@ class _NavSlot extends StatelessWidget {
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                  color: _lime,
                                 ),
                               ),
                             ),
