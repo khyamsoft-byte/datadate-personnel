@@ -917,3 +917,85 @@ class ChipFilterRow extends StatelessWidget {
     ),
   );
 }
+
+/// دراپ‌داون هم‌سبک با فیلدهای کسب‌وکار (گلس/گرد، راست‌چین).
+class BizDropdown<T> extends StatelessWidget {
+  const BizDropdown({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final String label;
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<T>(
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: vazir(13, pal.textSecondary),
+          filled: true,
+          fillColor: pal.surface,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: pal.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: pal.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: BizColors.limeDeep, width: 1.6),
+          ),
+        ),
+        style: vazir(13.5, pal.textPrimary),
+        items: items,
+        onChanged: onChanged,
+      ),
+    );
+  }
+}
+
+/// انتخاب واحد شمارش از فهرست واحدها (پیش‌فرض + سفارشی).
+/// اگر مقدار فعلی در فهرست نباشد (داده قدیمی) به فهرست اضافه می‌شود.
+class UnitDropdown extends StatelessWidget {
+  const UnitDropdown({
+    super.key,
+    required this.value,
+    required this.units,
+    required this.onChanged,
+    this.label = 'واحد شمارش',
+  });
+
+  final String value;
+  final List<String> units;
+  final ValueChanged<String> onChanged;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = units.contains(value) ? units : [value, ...units];
+    return BizDropdown<String>(
+      label: label,
+      value: value,
+      items: [
+        for (final unit in all)
+          DropdownMenuItem<String>(value: unit, child: Text(unit)),
+      ],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    );
+  }
+}

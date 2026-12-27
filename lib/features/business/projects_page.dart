@@ -408,7 +408,7 @@ class ProjectDetailPage extends StatelessWidget {
   Future<void> _addMaterial(BuildContext context, BizProject project) async {
     final name = TextEditingController();
     final qty = TextEditingController(text: '1');
-    final unit = TextEditingController(text: 'عدد');
+    var unit = context.read<BusinessSuiteProvider>().defaultUnit;
     final cost = TextEditingController(text: '0');
     final supplier = TextEditingController();
     final waste = TextEditingController(text: '0');
@@ -459,7 +459,7 @@ class ProjectDetailPage extends StatelessWidget {
                         final stock = provider.inventoryById(v);
                         if (stock != null) {
                           if (name.text.trim().isEmpty) name.text = stock.name;
-                          unit.text = stock.unit;
+                          unit = stock.unit;
                           if (parseAmount(cost.text) == 0) {
                             cost.text = amountText(stock.purchasePrice);
                           }
@@ -478,7 +478,12 @@ class ProjectDetailPage extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: BizTextField(controller: unit, label: 'واحد'),
+                      child: UnitDropdown(
+                        label: 'واحد',
+                        value: unit,
+                        units: provider.units,
+                        onChanged: (v) => setLocal(() => unit = v),
+                      ),
                     ),
                   ],
                 ),
@@ -530,7 +535,7 @@ class ProjectDetailPage extends StatelessWidget {
             id: BusinessSuiteProvider.newId(),
             name: name.text.trim(),
             qty: parseAmount(qty.text).toDouble(),
-            unit: unit.text.trim().isEmpty ? 'عدد' : unit.text.trim(),
+            unit: unit,
             unitCost: parseAmount(cost.text),
             supplier: supplier.text.trim(),
             wastePercent: wasteValue,

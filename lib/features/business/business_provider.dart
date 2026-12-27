@@ -46,6 +46,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kFollowUps = 'biz_follow_ups';
   static const _kProductFolders = 'biz_product_folders';
   static const _kAutoStockDeduction = 'biz_auto_stock_deduction';
+  static const _kCustomUnits = 'biz_custom_units';
+  static const _kDefaultUnit = 'biz_default_unit';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
@@ -74,6 +76,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   /// کسر خودکار موجودی با ثبت فاکتور و مصرف مواد پروژه (پیش‌فرض روشن).
   bool autoStockDeduction = true;
+  List<String> customUnits = [];
+  String defaultUnit = 'عدد';
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
@@ -146,6 +150,15 @@ class BusinessSuiteProvider extends ChangeNotifier {
       ProductFolder.fromJson,
     )..sort((a, b) => a.name.compareTo(b.name));
     autoStockDeduction = p.getBool(_kAutoStockDeduction) ?? true;
+    try {
+      customUnits = ((jsonDecode(p.getString(_kCustomUnits) ?? '[]') as List)
+          .map((e) => '$e')
+          .where((e) => e.trim().isNotEmpty)
+          .toList());
+    } catch (_) {
+      customUnits = [];
+    }
+    defaultUnit = p.getString(_kDefaultUnit) ?? 'عدد';
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
     try {
@@ -780,6 +793,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
       'backupSchedule': backupSchedule.name,
       'checkReminderDays': checkReminderDays,
       'autoStockDeduction': autoStockDeduction,
+      'customUnits': customUnits,
+      'defaultUnit': defaultUnit,
       'lastBackupAt': lastBackupAt?.toIso8601String(),
     },
   };
@@ -847,6 +862,11 @@ class BusinessSuiteProvider extends ChangeNotifier {
     );
     checkReminderDays = (settings['checkReminderDays'] as num?)?.toInt() ?? 3;
     autoStockDeduction = settings['autoStockDeduction'] as bool? ?? true;
+    customUnits = ((settings['customUnits'] as List?) ?? const [])
+        .map((e) => '$e')
+        .where((e) => e.trim().isNotEmpty)
+        .toList();
+    defaultUnit = settings['defaultUnit'] as String? ?? 'عدد';
     lastBackupAt = DateTime.tryParse(settings['lastBackupAt'] as String? ?? '');
 
     await _persistInvoices();
@@ -864,6 +884,8 @@ class BusinessSuiteProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kCheckReminderDays, checkReminderDays);
     await prefs.setBool(_kAutoStockDeduction, autoStockDeduction);
+    await prefs.setString(_kCustomUnits, jsonEncode(customUnits));
+    await prefs.setString(_kDefaultUnit, defaultUnit);
     await _save(_kPlan, plan.name);
     await _save(_kTrial, trialStartedAt?.toIso8601String());
     await _save(_kAi, jsonEncode(aiSettings.toJson()));
@@ -1336,6 +1358,46 @@ class BusinessSuiteProvider extends ChangeNotifier {
     autoStockDeduction = value;
     final p = await SharedPreferences.getInstance();
     await p.setBool(_kAutoStockDeduction, value);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- واحدهای اندازه‌گیری
+  /// همه واحدها: پیش‌فرض‌ها + سفارشی‌های کاربر (بدون تکرار).
+  List<String> get units => [
+    ...defaultMeasurementUnits,
+    for (final u in customUnits)
+      if (!defaultMeasurementUnits.contains(u)) u,
+  ];
+
+  bool isCustomUnit(String unit) =>
+      customUnits.contains(unit) && !defaultMeasurementUnits.contains(unit);
+
+  /// افزودن واحد سفارشی؛ خروجی متن خطای فارسی یا null در صورت موفقیت.
+  Future<String?> addCustomUnit(String raw) async {
+    final unit = raw.trim();
+    if (unit.isEmpty) return 'نام واحد را وارد کنید.';
+    if (units.contains(unit)) return 'واحد «$unit» از قبل وجود دارد.';
+    customUnits = [...customUnits, unit];
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kCustomUnits, jsonEncode(customUnits));
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> removeCustomUnit(String unit) async {
+    customUnits = customUnits.where((u) => u != unit).toList();
+    if (defaultUnit == unit) defaultUnit = 'عدد';
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kCustomUnits, jsonEncode(customUnits));
+    await p.setString(_kDefaultUnit, defaultUnit);
+    notifyListeners();
+  }
+
+  Future<void> setDefaultUnit(String unit) async {
+    if (!units.contains(unit)) return;
+    defaultUnit = unit;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kDefaultUnit, unit);
     notifyListeners();
   }
 

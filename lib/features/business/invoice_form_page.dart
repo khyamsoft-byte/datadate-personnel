@@ -16,12 +16,12 @@ import 'invoices_page.dart' show invoiceStatusColor;
 import 'widgets.dart';
 
 class _ItemDraft {
-  _ItemDraft([InvoiceItem? item])
+  _ItemDraft([InvoiceItem? item, String defaultUnit = 'عدد'])
     : id = item?.id ?? BusinessSuiteProvider.newId(),
       inventoryItemId = item?.inventoryItemId,
+      unit = item?.unit ?? defaultUnit,
       name = TextEditingController(text: item?.name ?? ''),
       qty = TextEditingController(text: amountText(item?.qty ?? 1)),
-      unit = TextEditingController(text: item?.unit ?? 'عدد'),
       price = TextEditingController(text: amountText(item?.unitPrice ?? 0)),
       discount = TextEditingController(
         text: amountText(item?.discountPercent ?? 0),
@@ -32,20 +32,21 @@ class _ItemDraft {
     final draft = _ItemDraft();
     draft.inventoryItemId = item.id;
     draft.name.text = item.name;
-    draft.unit.text = item.unit;
+    draft.unit = item.unit;
     draft.price.text = amountText(item.salePrice);
     return draft;
   }
 
   final String id;
   String? inventoryItemId;
-  final TextEditingController name, qty, unit, price, discount, tax;
+  String unit;
+  final TextEditingController name, qty, price, discount, tax;
 
   InvoiceItem toItem() => InvoiceItem(
     id: id,
     name: name.text.trim(),
     qty: parseAmount(qty.text).toDouble(),
-    unit: unit.text.trim().isEmpty ? 'عدد' : unit.text.trim(),
+    unit: unit.trim().isEmpty ? 'عدد' : unit.trim(),
     unitPrice: parseAmount(price.text),
     discountPercent: parseAmount(discount.text),
     taxPercent: parseAmount(tax.text),
@@ -53,7 +54,7 @@ class _ItemDraft {
   );
 
   void dispose() {
-    for (final c in [name, qty, unit, price, discount, tax]) {
+    for (final c in [name, qty, price, discount, tax]) {
       c.dispose();
     }
   }
@@ -1047,7 +1048,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                               icon: HugeIcons.strokeRoundedAdd01,
                               expand: true,
                               onPressed: () =>
-                                  setState(() => _items.add(_ItemDraft())),
+                                  setState(() => _items.add(_ItemDraft(null, provider.defaultUnit))),
                             ),
                           ),
                         ],
@@ -1810,11 +1811,11 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: BizTextField(
-                    controller: item.unit,
+                  child: UnitDropdown(
                     label: 'واحد',
-                    hint: 'عدد/ساعت/جلسه',
-                    onChanged: (_) => setState(() {}),
+                    value: item.unit,
+                    units: provider.units,
+                    onChanged: (v) => setState(() => item.unit = v),
                   ),
                 ),
                 const SizedBox(width: 10),

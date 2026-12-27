@@ -58,7 +58,7 @@ class _InventoryPageState extends State<InventoryPage> {
           ? ''
           : amountText(existing.purchasePrice),
     );
-    final unit = TextEditingController(text: existing?.unit ?? 'عدد');
+    var unit = existing?.unit ?? provider.defaultUnit;
     final qty = TextEditingController(
       text: amountText(existing?.stockQty ?? 0),
     );
@@ -156,9 +156,10 @@ class _InventoryPageState extends State<InventoryPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: BizTextField(
-                            controller: unit,
-                            label: 'واحد شمارش',
+                          child: UnitDropdown(
+                            value: unit,
+                            units: provider.units,
+                            onChanged: (v) => setLocal(() => unit = v),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -301,9 +302,7 @@ class _InventoryPageState extends State<InventoryPage> {
                             description: description.text.trim(),
                             archived: existing?.archived ?? false,
                             stockQty: qtyValue,
-                            unit: unit.text.trim().isEmpty
-                                ? 'عدد'
-                                : unit.text.trim(),
+                            unit: unit,
                             purchasePrice: purchaseValue,
                             salePrice: saleValue,
                             minStock: minValue,
@@ -1419,7 +1418,323 @@ class _InventoryPageState extends State<InventoryPage> {
           ],
         ),
       ),
+      ..._unitsSection(provider),
     ];
+  }
+
+  /// واحدهای شمارش: پیش‌فرض، سفارشی و مدیریت همه (مطابق کانسپت).
+  List<Widget> _unitsSection(BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final preview = <String>[
+      provider.defaultUnit,
+      for (final u in provider.units)
+        if (u != provider.defaultUnit) u,
+    ].take(11).toList();
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'واحدهای شمارش',
+                style: lalezar(17, pal.textPrimary),
+              ),
+            ),
+            InkWell(
+              onTap: () => _unitsSheet(provider),
+              borderRadius: BorderRadius.circular(99),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  'مدیریت همه ←',
+                  style: vazir(12, BizColors.limeDeep, weight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      BizCard(
+        radius: 22,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final unit in preview)
+                  _folderChip(
+                    label: unit == provider.defaultUnit
+                        ? '$unit · پیش‌فرض'
+                        : unit,
+                    selected: unit == provider.defaultUnit,
+                    onTap: () async {
+                      await provider.setDefaultUnit(unit);
+                      if (mounted) {
+                        showBizSnack(
+                          context,
+                          'واحد پیش‌فرض «$unit» شد؛ در فرم کالا و فاکتور پیشنهاد می‌شود.',
+                        );
+                      }
+                    },
+                  ),
+                InkWell(
+                  onTap: () => _addUnitDialog(provider),
+                  borderRadius: BorderRadius.circular(99),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: BizColors.lime.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: BizColors.limeDeep.withValues(alpha: .55),
+                      ),
+                    ),
+                    child: Text(
+                      '+ واحد سفارشی',
+                      style: vazir(
+                        12.5,
+                        BizColors.limeDeep,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'فهرست کامل واحدها (مترمربع، تن، رول، قالب و…) در «مدیریت همه» است؛ '
+              'واحد پیش‌فرض در فرم کالا، ردیف فاکتور و مواد پروژه پیشنهاد می‌شود.',
+              style: vazir(12, pal.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Future<void> _addUnitDialog(BusinessSuiteProvider provider) async {
+    final name = TextEditingController();
+    var makeDefault = false;
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('واحد سفارشی جدید', style: lalezar(18, ctx.pal.textPrimary)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BizTextField(
+                controller: name,
+                label: 'نام واحد *',
+                hint: 'مثلاً بطری، شیشه، ساعت',
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'واحد پیش‌فرض شود',
+                      style: vazir(13, ctx.pal.textPrimary),
+                    ),
+                  ),
+                  Switch(
+                    value: makeDefault,
+                    activeThumbColor: BizColors.onLime,
+                    activeTrackColor: BizColors.lime,
+                    onChanged: (v) => setLocal(() => makeDefault = v),
+                  ),
+                ],
+              ),
+              if (error != null)
+                Text(
+                  error!,
+                  style: vazir(12.5, ctx.pal.danger, weight: FontWeight.w700),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
+            ),
+            BizButton(
+              label: 'افزودن واحد',
+              onPressed: () async {
+                final problem = await provider.addCustomUnit(name.text);
+                if (problem != null) {
+                  setLocal(() => error = problem);
+                  return;
+                }
+                if (makeDefault) {
+                  await provider.setDefaultUnit(name.text.trim());
+                }
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && mounted) {
+      showBizSnack(context, 'واحد «${name.text.trim()}» اضافه شد.');
+    }
+  }
+
+  /// مدیریت همه واحدها: انتخاب پیش‌فرض، افزودن و حذف سفارشی.
+  Future<void> _unitsSheet(BusinessSuiteProvider provider) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final pal = ctx.pal;
+          final current = ctx.watch<BusinessSuiteProvider>();
+          return Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * .9,
+            ),
+            decoration: BoxDecoration(
+              color: pal.background,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'مدیریت واحدهای شمارش',
+                          style: lalezar(20, pal.textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'بستن',
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: HugeIcon(
+                          icon: HugeIcons.strokeRoundedCancel01,
+                          color: pal.textMuted,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    'برای پیش‌فرض‌کردن هر واحد روی آن بزنید. واحدهای سفارشی قابل حذف‌اند.',
+                    style: vazir(12.5, pal.textSecondary),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final unit in current.units)
+                        _unitManageChip(current, unit),
+                      InkWell(
+                        onTap: () async {
+                          await _addUnitDialog(provider);
+                          setLocal(() {});
+                        },
+                        borderRadius: BorderRadius.circular(99),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: BizColors.lime.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: BizColors.limeDeep.withValues(alpha: .55),
+                            ),
+                          ),
+                          child: Text(
+                            '+ واحد سفارشی',
+                            style: vazir(
+                              12.5,
+                              BizColors.limeDeep,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _unitManageChip(BusinessSuiteProvider provider, String unit) {
+    final pal = context.pal;
+    final isDefault = unit == provider.defaultUnit;
+    final isCustom = provider.isCustomUnit(unit);
+    return InkWell(
+      onTap: () async {
+        await provider.setDefaultUnit(unit);
+        if (mounted) showBizSnack(context, 'واحد پیش‌فرض «$unit» شد.');
+      },
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: EdgeInsetsDirectional.fromSTEB(14, 8, isCustom ? 6 : 14, 8),
+        decoration: BoxDecoration(
+          color: isDefault ? BizColors.black : pal.surface,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: isDefault ? BizColors.black : pal.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              isDefault ? '$unit · پیش‌فرض' : unit,
+              style: vazir(
+                12.5,
+                isDefault ? BizColors.lime : pal.textPrimary,
+                weight: FontWeight.w700,
+              ),
+            ),
+            if (isCustom) ...[
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () async {
+                  await provider.removeCustomUnit(unit);
+                  if (mounted) {
+                    showBizSnack(context, 'واحد سفارشی «$unit» حذف شد.');
+                  }
+                },
+                borderRadius: BorderRadius.circular(99),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedDelete02,
+                    color: isDefault ? BizColors.lime : pal.danger,
+                    size: 14,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   /// گزارش ارزش انبار: به تفکیک پوشه و کالا + خروجی CSV.
