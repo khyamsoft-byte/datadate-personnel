@@ -61,22 +61,6 @@ class _QuotationsPageState extends State<QuotationsPage> {
 
     return BizScaffold(
       title: 'پیش‌فاکتورها',
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: BizColors.lime,
-        foregroundColor: BizColors.onLime,
-        onPressed: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const QuotationFormPage())),
-        icon: const HugeIcon(
-          icon: HugeIcons.strokeRoundedAdd01,
-          color: BizColors.onLime,
-          size: 20,
-        ),
-        label: Text(
-          'پیش‌فاکتور جدید',
-          style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
-        ),
-      ),
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(

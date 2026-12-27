@@ -53,7 +53,7 @@ const _folderChipIcons = <List<List<dynamic>>>[
 /// بارکد و هشدار حداقل؛ تب گردش انبار با ارزش کل و گردش‌ها.
 class InventoryPage extends StatefulWidget {
   const InventoryPage({super.key, this.initialTab = 0, this.autoAdd});
- final String? autoAdd;
+  final String? autoAdd;
 
   /// ۰ = کالاها، ۱ = گردش انبار.
   final int initialTab;
@@ -73,7 +73,17 @@ class _InventoryPageState extends State<InventoryPage> {
   _ProductSort _sort = _ProductSort.stock;
   StockMovementType? _movementFilter;
 
-  @override void initState(){super.initState(); if(widget.autoAdd!=null) WidgetsBinding.instance.addPostFrameCallback((_)=> widget.autoAdd=='movement' ? _pickProductForMovement(context.read<BusinessSuiteProvider>()) : _productForm());}
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoAdd != null)
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => widget.autoAdd == 'movement'
+            ? _pickProductForMovement(context.read<BusinessSuiteProvider>())
+            : _productForm(),
+      );
+  }
+
   @override
   void didUpdateWidget(InventoryPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -593,64 +603,6 @@ class _InventoryPageState extends State<InventoryPage> {
 
     return BizScaffold(
       title: _tab == 0 ? 'کالا و انبار' : 'گردش انبار',
-      // ثبت گردش فقط یک دکمه دارد (گلس، سمت راست) و در هدر تکرار نمی‌شود.
-      actions: _tab == 0
-          ? [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 4),
-                child: FilledButton.icon(
-                  onPressed: () => _productForm(),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: BizColors.lime,
-                    foregroundColor: BizColors.onLime,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  icon: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedAdd01,
-                    color: BizColors.onLime,
-                    size: 18,
-                  ),
-                  label: Text(
-                    'کالای جدید',
-                    style: vazir(
-                      13.5,
-                      BizColors.onLime,
-                      weight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ]
-          : const [],
-      // در راست‌چین، startFloat یعنی سمت راست صفحه.
-      floatingActionButtonLocation: _tab == 1
-          ? FloatingActionButtonLocation.startFloat
-          : null,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 92),
-        child: _tab == 0
-            ? FloatingActionButton.extended(
-                backgroundColor: BizColors.lime,
-                foregroundColor: BizColors.onLime,
-                onPressed: () => _productForm(),
-                icon: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedAdd01,
-                  color: BizColors.onLime,
-                  size: 20,
-                ),
-                label: Text(
-                  'کالای جدید',
-                  style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
-                ),
-              )
-            : _movementGlassButton(provider),
-      ),
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(
@@ -672,63 +624,6 @@ class _InventoryPageState extends State<InventoryPage> {
                   ..._movementsTab(provider, low),
               ],
             ),
-    );
-  }
-
-  /// تنها دکمهٔ «ثبت گردش»: قرص گلس لیکوئید سمت راست؛ نوع گردش داخل فرم انتخاب می‌شود.
-  Widget _movementGlassButton(BusinessSuiteProvider provider) {
-    return Semantics(
-      button: true,
-      label: 'ثبت گردش انبار',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _pickProductForMovement(provider),
-          borderRadius: BorderRadius.circular(99),
-          child: SizedBox(
-            width: 168,
-            child: GlassPanel(
-              radius: 99,
-              padding: const EdgeInsets.all(5),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: BizColors.black.withValues(alpha: .88),
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(
-                    color: BizColors.lime.withValues(alpha: .45),
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: const BoxDecoration(
-                        color: BizColors.lime,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(
-                        child: HugeIcon(
-                          icon: HugeIcons.strokeRoundedArrowUpDown,
-                          color: BizColors.onLime,
-                          size: 17,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Text(
-                      'ثبت گردش',
-                      style: vazir(14.5, Colors.white, weight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 

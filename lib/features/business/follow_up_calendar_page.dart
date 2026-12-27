@@ -154,7 +154,6 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
     return BizScaffold(
       title: 'پیگیری روزانه',
       actions: [
-        _addPill('پیگیری جدید', _addFollowUp),
         IconButton(
           tooltip: 'همه پیگیری‌ها',
           onPressed: () => context.push('/follow-ups'),
@@ -315,37 +314,6 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
                   ),
               ],
             ),
-    );
-  }
-
-  Widget _addPill(String label, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(99),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFD2F47E), Color(0xFF9DBE3F)],
-          ),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedAdd01,
-              color: BizColors.onLime,
-              size: 15,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: vazir(12, BizColors.onLime, weight: FontWeight.w800),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

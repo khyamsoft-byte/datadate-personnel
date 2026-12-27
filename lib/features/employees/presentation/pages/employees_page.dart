@@ -7,7 +7,7 @@ import '../../../../app/theme/app_palette.dart';
 import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/jalali.dart';
-import '../../../../data/mock/app_database.dart';
+import '../../../../data/local/app_database.dart';
 import '../../../../data/models/employee.dart';
 import '../../../business/business_provider.dart';
 import '../../../business/widgets.dart';
@@ -117,28 +117,6 @@ class _EmployeesPageState extends State<EmployeesPage> {
 
     return BizScaffold(
       title: 'پرسنل',
-      actions: [
-        FilledButton.icon(
-          onPressed: () => context.push('/employees/new'),
-          style: FilledButton.styleFrom(
-            backgroundColor: BizColors.lime,
-            foregroundColor: BizColors.onLime,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(99),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          ),
-          icon: const HugeIcon(
-            icon: HugeIcons.strokeRoundedAdd01,
-            color: BizColors.onLime,
-            size: 18,
-          ),
-          label: Text(
-            'افزودن پرسنل',
-            style: vazir(13.5, BizColors.onLime, weight: FontWeight.w800),
-          ),
-        ),
-      ],
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
         children: [

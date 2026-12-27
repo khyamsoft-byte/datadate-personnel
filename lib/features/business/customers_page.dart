@@ -376,28 +376,6 @@ class _CustomersPageState extends State<CustomersPage> {
 
     return BizScaffold(
       title: 'مشتریان',
-      actions: [
-        FilledButton.icon(
-          onPressed: () => showCustomerFormDialog(context),
-          style: FilledButton.styleFrom(
-            backgroundColor: BizColors.lime,
-            foregroundColor: BizColors.onLime,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(99),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          ),
-          icon: const HugeIcon(
-            icon: HugeIcons.strokeRoundedAdd01,
-            color: BizColors.onLime,
-            size: 18,
-          ),
-          label: Text(
-            'مشتری جدید',
-            style: vazir(13, BizColors.onLime, weight: FontWeight.w800),
-          ),
-        ),
-      ],
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(

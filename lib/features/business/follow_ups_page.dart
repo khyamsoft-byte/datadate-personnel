@@ -322,16 +322,6 @@ class _FollowUpsPageState extends State<FollowUpsPage> {
           ),
         ),
       ],
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 92),
-        child: FloatingActionButton.extended(
-          onPressed: () => _edit(),
-          backgroundColor: BizColors.black,
-          foregroundColor: BizColors.lime,
-          icon: const HugeIcon(icon: HugeIcons.strokeRoundedAdd01, size: 20),
-          label: const Text('پیگیری جدید'),
-        ),
-      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 140),
         children: [

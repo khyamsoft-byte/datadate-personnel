@@ -37,11 +37,19 @@ class CalendarPage extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          HugeIcon(icon: HugeIcons.strokeRoundedMessage01, size: 13, color: pal.textMuted),
+          HugeIcon(
+            icon: HugeIcons.strokeRoundedMessage01,
+            size: 13,
+            color: pal.textMuted,
+          ),
           const SizedBox(width: 4),
           Text(
             'موجودی: ${FaNum.ofInt(sms.stats?.credit ?? 0)} پیامک',
-            style: TextStyle(fontSize: 10.5, color: pal.textSecondary, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 10.5,
+              color: pal.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -54,8 +62,10 @@ class CalendarPage extends StatelessWidget {
         children: [
           CalendarHeader(
             title: switch (provider.view) {
-              CalendarView.monthly => '${provider.anchor.monthName} ${FaNum.ofInt(provider.anchor.year)}',
-              CalendarView.weekly => 'هفته ${provider.weekDays.first.short} تا ${provider.weekDays.last.short}',
+              CalendarView.monthly =>
+                '${provider.anchor.monthName} ${FaNum.ofInt(provider.anchor.year)}',
+              CalendarView.weekly =>
+                'هفته ${provider.weekDays.first.short} تا ${provider.weekDays.last.short}',
               CalendarView.daily => provider.selected.relativeLabel(),
             },
             onPrevious: provider.previous,
@@ -80,13 +90,23 @@ class CalendarPage extends StatelessWidget {
           const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              ChoiceChip(label: const Text('همه خدمات'), selected: provider.serviceId == null, onSelected: (_) => provider.setService(null)),
-              for (final service in provider.services) ...[
-                const SizedBox(width: 6),
-                ChoiceChip(label: Text(service.title), selected: provider.serviceId == service.id, onSelected: (_) => provider.setService(service.id)),
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('همه خدمات'),
+                  selected: provider.serviceId == null,
+                  onSelected: (_) => provider.setService(null),
+                ),
+                for (final service in provider.services) ...[
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: Text(service.title),
+                    selected: provider.serviceId == service.id,
+                    onSelected: (_) => provider.setService(service.id),
+                  ),
+                ],
               ],
-            ]),
+            ),
           ),
           const SizedBox(height: 8),
           DropdownButtonHideUnderline(
@@ -96,11 +116,21 @@ class CalendarPage extends StatelessWidget {
               isDense: true,
               dropdownColor: pal.surfaceAlt,
               style: TextStyle(fontSize: 11.5, color: pal.textPrimary),
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedHome01, size: 16, color: pal.textMuted),
+              icon: HugeIcon(
+                icon: HugeIcons.strokeRoundedHome01,
+                size: 16,
+                color: pal.textMuted,
+              ),
               items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('فیلتر پرسنل: همه متخصصان')),
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('فیلتر پرسنل: همه متخصصان'),
+                ),
                 for (final employee in provider.employees)
-                  DropdownMenuItem<String?>(value: employee.id, child: Text(employee.fullName)),
+                  DropdownMenuItem<String?>(
+                    value: employee.id,
+                    child: Text(employee.fullName),
+                  ),
               ],
               onChanged: provider.setEmployee,
             ),
@@ -115,42 +145,37 @@ class CalendarPage extends StatelessWidget {
       icon: HugeIcons.strokeRoundedCalendar03,
       actions: [
         if (isDesktop) smsPill,
-        SoftButton(label: 'بازآوری', icon: HugeIcons.strokeRoundedRefresh, onTap: provider.load),
-        SolidButton(
-          label: 'نوبت جدید',
-          icon: HugeIcons.strokeRoundedAdd01,
-          height: 42,
-          onPressed: () => context.push('/appointments/new'),
+        SoftButton(
+          label: 'بازآوری',
+          icon: HugeIcons.strokeRoundedRefresh,
+          onTap: provider.load,
         ),
       ],
       mobileActions: [
-        CircleIconButton(icon: HugeIcons.strokeRoundedRefresh, size: 38, onTap: provider.load),
+        CircleIconButton(
+          icon: HugeIcons.strokeRoundedRefresh,
+          size: 38,
+          onTap: provider.load,
+        ),
       ],
       showBackButton: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!isDesktop) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: SolidButton(
-                    label: 'نوبت جدید',
-                    icon: HugeIcons.strokeRoundedAdd01,
-                    gradient: true,
-                    height: 52,
-                    onPressed: () => context.push('/appointments/new'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
           if (isDesktop)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 5, child: Column(children: [controls, const SizedBox(height: 12), _MonthOrDayView(provider: provider)])),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    children: [
+                      controls,
+                      const SizedBox(height: 12),
+                      _MonthOrDayView(provider: provider),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(flex: 4, child: _AgendaView(provider: provider)),
               ],
@@ -187,7 +212,10 @@ class _MonthOrDayView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (provider.view == CalendarView.daily) {
-      final slots = provider.slotsFor(provider.selected, employee: provider.employeeId);
+      final slots = provider.slotsFor(
+        provider.selected,
+        employee: provider.employeeId,
+      );
       return AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,25 +255,32 @@ class _AgendaView extends StatelessWidget {
     final days = provider.view == CalendarView.weekly
         ? provider.weekDays
         : provider.view == CalendarView.daily
-            ? [provider.selected]
-            : [for (var i = 0; i < provider.selected.monthLength; i++) JalaliDate(provider.anchor.year, provider.anchor.month, i + 1)];
+        ? [provider.selected]
+        : [
+            for (var i = 0; i < provider.selected.monthLength; i++)
+              JalaliDate(provider.anchor.year, provider.anchor.month, i + 1),
+          ];
 
-    final withAppointments = days.where((d) => provider.appointmentsOn(d).isNotEmpty).toList();
+    final withAppointments = days
+        .where((d) => provider.appointmentsOn(d).isNotEmpty)
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          title: provider.view == CalendarView.monthly ? 'نوبت‌های ${provider.anchor.monthName}' : 'نوبت‌های هفته',
-          subtitle: '${FaNum.ofInt(provider.appointments.length)} نوبت در بازه نمایش',
-          actionLabel: 'نوبت جدید',
-          onAction: () => context.push('/appointments/new'),
+          title: provider.view == CalendarView.monthly
+              ? 'نوبت‌های ${provider.anchor.monthName}'
+              : 'نوبت‌های هفته',
+          subtitle:
+              '${FaNum.ofInt(provider.appointments.length)} نوبت در بازه نمایش',
         ),
         const SizedBox(height: 10),
         if (withAppointments.isEmpty)
           const EmptyState(
             title: 'نوبتی در این بازه ثبت نشده',
-            description: 'برای ثبت نوبت جدید از دکمه بالا استفاده کنید.',
+            description:
+                'برای ثبت نوبت جدید از دکمهٔ + پایین صفحه استفاده کنید.',
             compact: true,
           )
         else
@@ -254,8 +289,12 @@ class _AgendaView extends StatelessWidget {
               date: date,
               appointments: provider.appointmentsOn(date),
               onAdd: () => context.push('/appointments/new'),
-              onBroadcast: () => AppToast.show(context, 'ارسال پیام همگانی در فاز بعدی فعال می‌شود'),
-              onTapAppointment: (appointment) => context.push('/appointments/${appointment.id}'),
+              onBroadcast: () => AppToast.show(
+                context,
+                'ارسال پیام همگانی در فاز بعدی فعال می‌شود',
+              ),
+              onTapAppointment: (appointment) =>
+                  context.push('/appointments/${appointment.id}'),
             ),
             const SizedBox(height: 10),
           ],
@@ -272,13 +311,16 @@ class _AgendaView extends StatelessWidget {
                     style: TextStyle(fontSize: 11.5, color: pal.textMuted),
                   )
                 else
-                  for (final appointment in provider.appointmentsOn(provider.selected))
+                  for (final appointment in provider.appointmentsOn(
+                    provider.selected,
+                  ))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: AppointmentTile(
                         appointment: appointment,
                         dense: true,
-                        onTap: () => context.push('/appointments/${appointment.id}'),
+                        onTap: () =>
+                            context.push('/appointments/${appointment.id}'),
                       ),
                     ),
               ],

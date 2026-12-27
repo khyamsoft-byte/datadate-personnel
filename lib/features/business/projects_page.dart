@@ -9,7 +9,7 @@ import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/jalali.dart';
 import '../../core/widgets/jalali_picker.dart';
-import '../../data/mock/app_database.dart';
+import '../../data/local/app_database.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
 import 'invoice_form_page.dart';
@@ -233,12 +233,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
     return BizScaffold(
       title: 'پروژه‌ها',
       actions: [
-        _addPill('پروژه جدید', () async {
-          final project = await showProjectFormDialog(context);
-          if (project != null && context.mounted) {
-            context.push('/projects/${project.id}');
-          }
-        }),
         IconButton(
           tooltip: 'خروجی CSV گزارش پروژه‌ها',
           onPressed: provider.projects.isEmpty
@@ -395,39 +389,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   /// قرص لایم افزودن در هدر (مطابق کانسپت؛ دکمه + وسط هم همین فرم را باز می‌کند).
-  Widget _addPill(String label, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(99),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFD2F47E), Color(0xFF9DBE3F)],
-            ),
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const HugeIcon(
-                icon: HugeIcons.strokeRoundedAdd01,
-                color: BizColors.onLime,
-                size: 15,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: vazir(12, BizColors.onLime, weight: FontWeight.w800),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   /// باکس گلس داخل هیروی مشکی (درآمد/مواد/پرسنل).
   Widget _heroGlassBox(String label, num value, List<List<dynamic>> icon) {

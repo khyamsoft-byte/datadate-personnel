@@ -51,11 +51,19 @@ class _CustomersPageState extends State<CustomersPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          HugeIcon(icon: HugeIcons.strokeRoundedMessage01, size: 13, color: pal.textMuted),
+          HugeIcon(
+            icon: HugeIcons.strokeRoundedMessage01,
+            size: 13,
+            color: pal.textMuted,
+          ),
           const SizedBox(width: 4),
           Text(
             'موجودی: ${FaNum.ofInt(sms.stats?.credit ?? 0)} پیامک',
-            style: TextStyle(fontSize: 10.5, color: pal.textSecondary, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 10.5,
+              color: pal.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -67,105 +75,126 @@ class _CustomersPageState extends State<CustomersPage> {
       icon: HugeIcons.strokeRoundedUserGroup,
       actions: [
         if (isDesktop) smsPill,
-        SoftButton(label: 'بازآوری', icon: HugeIcons.strokeRoundedRefresh, onTap: provider.load),
-        SolidButton(
-          label: 'افزودن مشتری',
-          icon: HugeIcons.strokeRoundedUserAdd01,
-          height: 42,
-          onPressed: () => context.push('/customers/new'),
+        SoftButton(
+          label: 'بازآوری',
+          icon: HugeIcons.strokeRoundedRefresh,
+          onTap: provider.load,
         ),
       ],
       mobileActions: [
-        CircleIconButton(icon: HugeIcons.strokeRoundedRefresh, size: 38, onTap: provider.load),
-        CircleIconButton(icon: HugeIcons.strokeRoundedUserAdd01, size: 38, onTap: () => context.push('/customers/new')),
+        CircleIconButton(
+          icon: HugeIcons.strokeRoundedRefresh,
+          size: 38,
+          onTap: provider.load,
+        ),
       ],
       child: provider.loading
           ? const LoadingState(kind: SkeletonKind.customers)
           : Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SearchField(
-            controller: _searchController,
-            hint: 'جست‌وجو نام یا شماره...',
-            accentBorder: true,
-            onChanged: provider.search,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: SolidButton(
-                  label: 'پیام همگانی',
-                  icon: HugeIcons.strokeRoundedMessage01,
-                  color: pal.purple,
-                  height: 50,
-                  onPressed: () => AppToast.show(context, 'ارسال پیام همگانی در فاز بعدی فعال می‌شود'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SolidButton(
-                  label: 'افزودن مشتری',
-                  icon: HugeIcons.strokeRoundedUserAdd01,
-                  gradient: true,
-                  height: 50,
-                  onPressed: () => context.push('/customers/new'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (provider.loadNotice != null)
-            OfflineDataNotice(message: provider.loadNotice!),
-          if (provider.items.isEmpty && provider.loadNotice != null)
-            ErrorStateView(description: provider.loadNotice, onRetry: provider.load)
-          else if (provider.items.isEmpty)
-            const EmptyState(
-              title: 'مشتری‌ای یافت نشد',
-              description: 'شماره یا نام دیگری را جست‌وجو کنید یا مشتری جدید اضافه کنید.',
-              icon: HugeIcons.strokeRoundedUserSearch01,
-            )
-          else ...[
-            for (final customer in provider.items) ...[
-              _CustomerCard(
-                customer: customer,
-                onTap: () => context.push('/customers/${customer.id}'),
-                onContact: () => context.push('/customers/${customer.id}'),
-              ),
-              const SizedBox(height: 10),
-            ],
-            PaginationBar(
-              page: provider.pageNumber,
-              totalPages: provider.page.totalPages,
-              totalItems: provider.page.total,
-              pageSize: provider.page.pageSize,
-              onPageChanged: provider.goToPage,
-            ),
-          ],
-          const SizedBox(height: 12),
-          AppCard(
-            color: pal.surfaceAlt.withValues(alpha: 0.4),
-            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                HugeIcon(icon: HugeIcons.strokeRoundedInformationCircle, size: 15, color: pal.primaryBright),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'شاخص پایبندی مشتری بر اساس حضور، لغو و عدم حضور محاسبه می‌شود.',
-                    style: TextStyle(fontSize: 10.5, color: pal.textMuted, height: 1.7),
+                SearchField(
+                  controller: _searchController,
+                  hint: 'جست‌وجو نام یا شماره...',
+                  accentBorder: true,
+                  onChanged: provider.search,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SolidButton(
+                        label: 'پیام همگانی',
+                        icon: HugeIcons.strokeRoundedMessage01,
+                        color: pal.purple,
+                        height: 50,
+                        onPressed: () => AppToast.show(
+                          context,
+                          'ارسال پیام همگانی در فاز بعدی فعال می‌شود',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SolidButton(
+                        label: 'افزودن مشتری',
+                        icon: HugeIcons.strokeRoundedUserAdd01,
+                        gradient: true,
+                        height: 50,
+                        onPressed: () => context.push('/customers/new'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (provider.loadNotice != null)
+                  OfflineDataNotice(message: provider.loadNotice!),
+                if (provider.items.isEmpty && provider.loadNotice != null)
+                  ErrorStateView(
+                    description: provider.loadNotice,
+                    onRetry: provider.load,
+                  )
+                else if (provider.items.isEmpty)
+                  const EmptyState(
+                    title: 'مشتری‌ای یافت نشد',
+                    description:
+                        'شماره یا نام دیگری را جست‌وجو کنید یا مشتری جدید اضافه کنید.',
+                    icon: HugeIcons.strokeRoundedUserSearch01,
+                  )
+                else ...[
+                  for (final customer in provider.items) ...[
+                    _CustomerCard(
+                      customer: customer,
+                      onTap: () => context.push('/customers/${customer.id}'),
+                      onContact: () =>
+                          context.push('/customers/${customer.id}'),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  PaginationBar(
+                    page: provider.pageNumber,
+                    totalPages: provider.page.totalPages,
+                    totalItems: provider.page.total,
+                    pageSize: provider.page.pageSize,
+                    onPageChanged: provider.goToPage,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                AppCard(
+                  color: pal.surfaceAlt.withValues(alpha: 0.4),
+                  child: Row(
+                    children: [
+                      HugeIcon(
+                        icon: HugeIcons.strokeRoundedInformationCircle,
+                        size: 15,
+                        color: pal.primaryBright,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'شاخص پایبندی مشتری بر اساس حضور، لغو و عدم حضور محاسبه می‌شود.',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: pal.textMuted,
+                            height: 1.7,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
 
 class _CustomerCard extends StatelessWidget {
-  const _CustomerCard({required this.customer, required this.onTap, this.onContact});
+  const _CustomerCard({
+    required this.customer,
+    required this.onTap,
+    this.onContact,
+  });
 
   final Customer customer;
   final VoidCallback onTap;
@@ -174,8 +203,13 @@ class _CustomerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
-    final accent = [pal.primary, pal.success, pal.purple, pal.info, pal.warning][
-        customer.fullName.hashCode.abs() % 5];
+    final accent = [
+      pal.primary,
+      pal.success,
+      pal.purple,
+      pal.info,
+      pal.warning,
+    ][customer.fullName.hashCode.abs() % 5];
     final lastVisit = customer.lastVisitAt == null
         ? 'ندارد'
         : Fmt.jalaliDate(customer.lastVisitAt!);
@@ -197,7 +231,11 @@ class _CustomerCard extends StatelessWidget {
             ),
             child: Text(
               customer.initials,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -207,7 +245,11 @@ class _CustomerCard extends StatelessWidget {
               children: [
                 Text(
                   customer.fullName,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.textPrimary),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: pal.textPrimary,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -215,7 +257,11 @@ class _CustomerCard extends StatelessWidget {
                 Text(
                   Fmt.phone(customer.phone),
                   textDirection: TextDirection.rtl,
-                  style: TextStyle(fontSize: 11.5, color: pal.textSecondary, letterSpacing: 0.3),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: pal.textSecondary,
+                    letterSpacing: 0.3,
+                  ),
                 ),
               ],
             ),
@@ -251,7 +297,11 @@ class _CustomerCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: accent.withValues(alpha: 0.3)),
               ),
-              child: HugeIcon(icon: HugeIcons.strokeRoundedUser, size: 20, color: accent),
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedUser,
+                size: 20,
+                color: accent,
+              ),
             ),
           ),
         ],

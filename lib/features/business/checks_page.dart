@@ -276,7 +276,6 @@ class _ChecksPageState extends State<ChecksPage> {
 
     return BizScaffold(
       title: 'چک‌ها',
-      actions: [_addPill('چک جدید', _createCheck)],
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(
@@ -468,37 +467,6 @@ class _ChecksPageState extends State<ChecksPage> {
       CheckStatus.bounced => pal.danger,
       CheckStatus.transferred => pal.textSecondary,
     };
-  }
-
-  Widget _addPill(String label, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(99),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFD2F47E), Color(0xFF9DBE3F)],
-          ),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedAdd01,
-              color: BizColors.onLime,
-              size: 15,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: vazir(12, BizColors.onLime, weight: FontWeight.w800),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   List<List<dynamic>> _statusIcon(CheckStatus status) => switch (status) {
