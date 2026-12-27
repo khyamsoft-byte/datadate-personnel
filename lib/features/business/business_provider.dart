@@ -44,6 +44,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kLastBackup = 'biz_last_backup';
   static const _kApiKey = 'biz_ai_api_key';
   static const _kFollowUps = 'biz_follow_ups';
+  static const _kProductFolders = 'biz_product_folders';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
@@ -68,6 +69,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   DateTime? lastBackupAt;
   bool hasApiKey = false;
   List<CustomerFollowUp> followUps = [];
+  List<ProductFolder> productFolders = [];
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
@@ -135,6 +137,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
     )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     followUps = _decodeList(p.getString(_kFollowUps), CustomerFollowUp.fromJson)
       ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    productFolders = _decodeList(
+      p.getString(_kProductFolders),
+      ProductFolder.fromJson,
+    )..sort((a, b) => a.name.compareTo(b.name));
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
     try {
@@ -198,6 +204,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
   Future<void> _persistMovements() => _save(
     _kStockMovements,
     jsonEncode(stockMovements.map((e) => e.toJson()).toList()),
+  );
+  Future<void> _persistProductFolders() => _save(
+    _kProductFolders,
+    jsonEncode(productFolders.map((e) => e.toJson()).toList()),
   );
 
   // ---------------------------------------------------------- اشتراک و دسترسی
@@ -733,6 +743,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
     'projects': projects.map((e) => e.toJson()).toList(),
     'checks': checks.map((e) => e.toJson()).toList(),
     'followUps': followUps.map((e) => e.toJson()).toList(),
+    'inventory': inventory.map((e) => e.toJson()).toList(),
+    'stockMovements': stockMovements.map((e) => e.toJson()).toList(),
+    'productFolders': productFolders.map((e) => e.toJson()).toList(),
+    'quotations': quotations.map((e) => e.toJson()).toList(),
     'payrollAdjustments': payrollAdjustments.values
         .map((e) => e.toJson())
         .toList(),
@@ -789,6 +803,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     inventory = list('inventory', InventoryItem.fromJson);
     stockMovements = list('stockMovements', StockMovement.fromJson);
     followUps = list('followUps', CustomerFollowUp.fromJson);
+    productFolders = list('productFolders', ProductFolder.fromJson);
     payrollAdjustments = {
       for (final a in list('payrollAdjustments', PayrollAdjustment.fromJson))
         a.employeeId: a,
@@ -818,6 +833,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     await _persistInventory();
     await _persistMovements();
     await _persistFollowUps();
+    await _persistProductFolders();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kCheckReminderDays, checkReminderDays);
     await _save(_kPlan, plan.name);
@@ -1148,6 +1164,78 @@ class BusinessSuiteProvider extends ChangeNotifier {
     return null;
   }
 
+  List<InventoryItem> get activeInventory =>
+      inventory.where((e) => !e.archived).toList();
+  List<InventoryItem> get archivedInventory =>
+      inventory.where((e) => e.archived).toList();
+
+  ProductFolder? folderById(String? id) {
+    if (id == null) return null;
+    for (final f in productFolders) {
+      if (f.id == id) return f;
+    }
+    return null;
+  }
+
+  String folderName(String? id) => folderById(id)?.name ?? 'بدون پوشه';
+
+  int productCountInFolder(String? folderId) =>
+      inventory.where((e) => e.folderId == folderId).length;
+
+  /// نام پوشه تکراری است؟ (بدون در نظر گرفتن خود پوشه در ویرایش)
+  bool folderNameExists(String name, {String? excludeId}) =>
+      productFolders.any(
+        (f) => f.id != excludeId && f.name.trim() == name.trim(),
+      );
+
+  Future<ProductFolder> addProductFolder(String name) async {
+    final folder = ProductFolder(id: newId(), name: name.trim());
+    productFolders = [...productFolders, folder]
+      ..sort((a, b) => a.name.compareTo(b.name));
+    await _persistProductFolders();
+    notifyListeners();
+    return folder;
+  }
+
+  Future<void> renameProductFolder(String id, String name) async {
+    productFolders = [
+      for (final f in productFolders)
+        f.id == id ? f.copyWith(name: name.trim()) : f,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    await _persistProductFolders();
+    notifyListeners();
+  }
+
+  /// حذف پوشه؛ کالاهای آن «بدون پوشه» می‌شوند و حذف نمی‌شوند.
+  Future<void> deleteProductFolder(String id) async {
+    productFolders = productFolders.where((f) => f.id != id).toList();
+    inventory = [
+      for (final e in inventory)
+        e.folderId == id ? e.copyWith(clearFolder: true) : e,
+    ];
+    await _persistProductFolders();
+    await _persistInventory();
+    notifyListeners();
+  }
+
+  /// بارکد تکراری است؟ (بدون در نظر گرفتن خود کالا در ویرایش)
+  bool barcodeExists(String barcode, {String? excludeId}) {
+    final code = barcode.trim();
+    if (code.isEmpty) return false;
+    return inventory.any(
+      (e) => e.id != excludeId && e.displayBarcode.trim() == code,
+    );
+  }
+
+  Future<void> setProductArchived(String id, bool archived) async {
+    inventory = [
+      for (final e in inventory)
+        e.id == id ? e.copyWith(archived: archived) : e,
+    ];
+    await _persistInventory();
+    notifyListeners();
+  }
+
   Future<void> addInventoryItem(InventoryItem item) async {
     inventory = [...inventory, item]..sort((a, b) => a.name.compareTo(b.name));
     if (item.stockQty != 0) {
@@ -1217,9 +1305,11 @@ class BusinessSuiteProvider extends ChangeNotifier {
   List<InventoryItem> get lowStockItems =>
       inventory.where((e) => e.isLowStock).toList();
   num get inventoryPurchaseValue =>
-      inventory.fold<num>(0, (s, e) => s + e.purchaseValue);
+      activeInventory.fold<num>(0, (s, e) => s + e.purchaseValue);
   num get inventorySaleValue =>
-      inventory.fold<num>(0, (s, e) => s + e.saleValue);
+      activeInventory.fold<num>(0, (s, e) => s + e.saleValue);
+  double get totalStockQty =>
+      activeInventory.fold<double>(0, (s, e) => s + e.stockQty);
 
   String csvInventory() => _csv([
     [

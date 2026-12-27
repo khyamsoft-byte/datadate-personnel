@@ -35,7 +35,7 @@ const List<NavDestination> appDestinations = [
   NavDestination(label: 'پیگیری مشتری‌ها', icon: HugeIcons.strokeRoundedCustomerSupport, route: '/follow-ups'),
   NavDestination(label: 'پروژه‌ها', icon: HugeIcons.strokeRoundedFolder01, route: '/projects'),
   NavDestination(label: 'چک‌ها', icon: HugeIcons.strokeRoundedCheckmarkBadge01, route: '/checks'),
-  NavDestination(label: 'انبارداری', icon: HugeIcons.strokeRoundedPackage, route: '/inventory'),
+  NavDestination(label: 'کالا و انبارداری', icon: HugeIcons.strokeRoundedPackage, route: '/inventory'),
   NavDestination(label: 'گزارش‌ها', icon: HugeIcons.strokeRoundedChartLineData01, route: '/business-reports'),
   NavDestination(label: 'فعالیت‌ها', icon: HugeIcons.strokeRoundedActivity01, route: '/activity'),
   NavDestination(label: 'دستیار هوش مصنوعی', icon: HugeIcons.strokeRoundedSparkles, route: '/ai'),

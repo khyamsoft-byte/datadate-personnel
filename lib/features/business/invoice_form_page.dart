@@ -632,10 +632,10 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
 
   Future<void> _pickFromInventory() async {
     final provider = context.read<BusinessSuiteProvider>();
-    if (provider.inventory.isEmpty) {
+    if (provider.activeInventory.isEmpty) {
       showBizSnack(
         context,
-        'انبار خالی است؛ ابتدا در بخش کالا و انبارداری کالا ثبت کنید.',
+        'کالای فعالی در انبار نیست؛ ابتدا در بخش کالا و انبارداری کالا ثبت کنید.',
         error: true,
       );
       return;
@@ -646,8 +646,15 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
-          final visible = provider.inventory
-              .where((i) => query.isEmpty || i.name.contains(query))
+          final visible = provider.activeInventory
+              .where(
+                (i) =>
+                    query.isEmpty ||
+                    i.name.contains(query) ||
+                    FaNum.toLatin(i.displayBarcode).contains(
+                      FaNum.toLatin(query),
+                    ),
+              )
               .toList();
           return SafeArea(
             child: Padding(
@@ -665,7 +672,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                     onChanged: (v) => setLocal(() => query = v.trim()),
                     style: vazir(14, ctx.pal.textPrimary),
                     decoration: InputDecoration(
-                      hintText: 'جستجوی کالا…',
+                      hintText: 'جستجو در نام کالا یا بارکد…',
                       hintStyle: vazir(13, ctx.pal.textMuted),
                       filled: true,
                       fillColor: ctx.pal.surface,

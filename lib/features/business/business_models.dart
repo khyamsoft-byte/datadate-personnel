@@ -1575,12 +1575,52 @@ class Quotation {
   );
 }
 
-// ---------------------------------------------------------------- انبارداری
+// ---------------------------------------------------------------- کالا و انبارداری
+/// پوشهٔ کالا برای دسته‌بندی (مثل مواد اولیه، بسته‌بندی، محصول نهایی).
+class ProductFolder {
+  ProductFolder({required this.id, required this.name, DateTime? createdAt})
+    : createdAt = createdAt ?? DateTime.now();
+
+  final String id, name;
+  final DateTime createdAt;
+
+  ProductFolder copyWith({String? name}) =>
+      ProductFolder(id: id, name: name ?? this.name, createdAt: createdAt);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory ProductFolder.fromJson(Map<String, dynamic> j) => ProductFolder(
+    id: j['id'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
+  );
+}
+
+/// سطح موجودی کالا نسبت به حداقل هشدار.
+enum StockLevel {
+  /// به حداقل رسیده یا کمتر (قرمز).
+  low,
+
+  /// نزدیک حداقل (کهربایی).
+  near,
+
+  /// موجودی کافی (سبز).
+  ok,
+}
+
 class InventoryItem {
   const InventoryItem({
     required this.id,
     required this.name,
     this.sku = '',
+    this.barcode = '',
+    this.folderId,
+    this.description = '',
+    this.archived = false,
     this.stockQty = 0,
     this.unit = 'عدد',
     this.purchasePrice = 0,
@@ -1588,17 +1628,35 @@ class InventoryItem {
     this.minStock = 0,
   });
 
-  final String id, name, sku, unit;
+  final String id, name, sku, barcode, description, unit;
+  final String? folderId;
+  final bool archived;
   final double stockQty, minStock;
   final num purchasePrice, salePrice;
 
-  bool get isLowStock => stockQty <= minStock;
+  /// بارکد نمایشی؛ برای داده‌های قدیمی از SKU خوانده می‌شود.
+  String get displayBarcode => barcode.isNotEmpty ? barcode : sku;
+
+  bool get isLowStock => !archived && stockQty <= minStock;
+
+  StockLevel get stockLevel {
+    if (stockQty <= minStock) return StockLevel.low;
+    final margin = minStock * 0.5 > 2 ? minStock * 0.5 : 2.0;
+    if (stockQty <= minStock + margin) return StockLevel.near;
+    return StockLevel.ok;
+  }
+
   num get purchaseValue => stockQty * purchasePrice;
   num get saleValue => stockQty * salePrice;
 
   InventoryItem copyWith({
     String? name,
     String? sku,
+    String? barcode,
+    String? folderId,
+    bool clearFolder = false,
+    String? description,
+    bool? archived,
     double? stockQty,
     String? unit,
     num? purchasePrice,
@@ -1608,6 +1666,10 @@ class InventoryItem {
     id: id,
     name: name ?? this.name,
     sku: sku ?? this.sku,
+    barcode: barcode ?? this.barcode,
+    folderId: clearFolder ? null : (folderId ?? this.folderId),
+    description: description ?? this.description,
+    archived: archived ?? this.archived,
     stockQty: stockQty ?? this.stockQty,
     unit: unit ?? this.unit,
     purchasePrice: purchasePrice ?? this.purchasePrice,
@@ -1619,6 +1681,10 @@ class InventoryItem {
     'id': id,
     'name': name,
     'sku': sku,
+    'barcode': barcode,
+    'folderId': folderId,
+    'description': description,
+    'archived': archived,
     'stockQty': stockQty,
     'unit': unit,
     'purchasePrice': purchasePrice,
@@ -1630,6 +1696,10 @@ class InventoryItem {
     id: j['id'] as String? ?? '',
     name: j['name'] as String? ?? '',
     sku: j['sku'] as String? ?? '',
+    barcode: j['barcode'] as String? ?? j['sku'] as String? ?? '',
+    folderId: j['folderId'] as String?,
+    description: j['description'] as String? ?? '',
+    archived: j['archived'] as bool? ?? false,
     stockQty: (j['stockQty'] as num?)?.toDouble() ?? 0,
     unit: j['unit'] as String? ?? 'عدد',
     purchasePrice: j['purchasePrice'] as num? ?? 0,
