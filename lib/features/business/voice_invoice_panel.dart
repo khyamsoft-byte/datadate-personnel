@@ -8,6 +8,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/fa_num.dart';
+import '../../core/widgets/thinking_orb.dart';
 import '../../core/utils/formatters.dart';
 import 'ai_service.dart';
 import 'business_models.dart';
@@ -484,6 +485,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
             ),
           ),
           const SizedBox(height: 10),
+          if (_parsing)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Center(
+                child: ThinkingOrb(
+                  state: ThinkingOrbState.composing,
+                  size: 64,
+                ),
+              ),
+            ),
           BizButton(
             label: _parsing ? 'در حال ساختن پیش‌نمایش…' : 'ساختن پیش‌نمایش',
             icon: HugeIcons.strokeRoundedSparkles,
@@ -1072,16 +1083,32 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                 color: Colors.black.withValues(alpha: .55),
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Text(
-                _recording
-                    ? (estimated
-                          ? 'در حال شنیدن… (سطح صدا تخمینی است)'
-                          : 'در حال شنیدن… برای توقف، دکمهٔ توقف را بزنید.')
-                    : (_recognizer.supported
-                          ? 'برای شروع ضبط، میکروفون را بزنید.'
-                          : 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بالا بنویسید.'),
-                style: vazir(11, Colors.white.withValues(alpha: .92)),
-                textAlign: TextAlign.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_recording) ...[
+                    ThinkingOrb(
+                      state: ThinkingOrbState.listening,
+                      size: 20,
+                      dark: true,
+                      level: _level,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      _recording
+                          ? (estimated
+                                ? 'در حال شنیدن… (سطح صدا تخمینی است)'
+                                : 'در حال شنیدن… برای توقف، دکمهٔ توقف را بزنید.')
+                          : (_recognizer.supported
+                                ? 'برای شروع ضبط، میکروفون را بزنید.'
+                                : 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بالا بنویسید.'),
+                      style: vazir(11, Colors.white.withValues(alpha: .92)),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

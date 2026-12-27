@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
+import '../../core/widgets/thinking_orb.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/local/app_database.dart';
 import 'ai_service.dart';
@@ -366,13 +367,9 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
-                      color: BizColors.limeDeep,
-                    ),
+                  const ThinkingOrb(
+                    state: ThinkingOrbState.searching,
+                    size: 36,
                   ),
                   const SizedBox(width: 10),
                   Text(
