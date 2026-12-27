@@ -854,6 +854,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<String?>(
+                              isExpanded: true,
                               initialValue: _staffId,
                               decoration: _dropdownDecoration(
                                 'پرسنل مرتبط (پورسانت)',
@@ -881,6 +882,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: DropdownButtonFormField<String?>(
+                                isExpanded: true,
                                 initialValue: _projectId,
                                 decoration: _dropdownDecoration('پروژه مرتبط'),
                                 style: vazir(14, pal.textPrimary),

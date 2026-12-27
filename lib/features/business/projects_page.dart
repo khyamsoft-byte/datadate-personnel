@@ -184,7 +184,7 @@ class ProjectsPage extends StatefulWidget {
 
 /// فیلترهای صفحه پروژه‌ها مطابق کانسپت مرحله ۵.
 enum _ProjectFilter {
-  all('همه پروژه‌ها', HugeIcons.strokeRoundedBriefcase01),
+  all('همه', HugeIcons.strokeRoundedBriefcase01),
   active('در حال اجرا', HugeIcons.strokeRoundedChartLineData01),
   done('تمام‌شده', HugeIcons.strokeRoundedCheckmarkCircle02),
   topProfit('سودآورترین', HugeIcons.strokeRoundedBarChart);
@@ -233,6 +233,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
     return BizScaffold(
       title: 'پروژه‌ها',
       actions: [
+        _addPill('پروژه جدید', () async {
+          final project = await showProjectFormDialog(context);
+          if (project != null && context.mounted) {
+            context.push('/projects/${project.id}');
+          }
+        }),
         IconButton(
           tooltip: 'خروجی CSV گزارش پروژه‌ها',
           onPressed: provider.projects.isEmpty
@@ -249,25 +255,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
           ),
         ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: BizColors.lime,
-        foregroundColor: BizColors.onLime,
-        onPressed: () async {
-          final project = await showProjectFormDialog(context);
-          if (project != null && context.mounted) {
-            context.push('/projects/${project.id}');
-          }
-        },
-        icon: const HugeIcon(
-          icon: HugeIcons.strokeRoundedAdd01,
-          color: BizColors.onLime,
-          size: 20,
-        ),
-        label: Text(
-          'پروژه جدید',
-          style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
-        ),
-      ),
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(
@@ -277,8 +264,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   title: 'سود خالص پروژه‌ها',
                   subtitle:
                       '${FaNum.ofInt(provider.projects.length)} پروژه · '
-                      '${FaNum.ofInt(provider.activeProjectsCount)} در حال اجرا · '
-                      'سود = درآمد فاکتورها − مواد − پرسنل − هزینه‌های دیگر',
+                      '${FaNum.ofInt(provider.activeProjectsCount)} در حال اجرا',
                   trailing: const Biz3dIcon('dashboard', size: 76),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -343,8 +329,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
                   child: Row(
                     children: [
                       for (final f in _ProjectFilter.values) ...[
@@ -407,6 +394,41 @@ class _ProjectsPageState extends State<ProjectsPage> {
     );
   }
 
+  /// قرص لایم افزودن در هدر (مطابق کانسپت؛ دکمه + وسط هم همین فرم را باز می‌کند).
+  Widget _addPill(String label, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(99),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFD2F47E), Color(0xFF9DBE3F)],
+            ),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const HugeIcon(
+                icon: HugeIcons.strokeRoundedAdd01,
+                color: BizColors.onLime,
+                size: 15,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: vazir(12, BizColors.onLime, weight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// باکس گلس داخل هیروی مشکی (درآمد/مواد/پرسنل).
   Widget _heroGlassBox(String label, num value, List<List<dynamic>> icon) {
     return Expanded(
@@ -422,11 +444,14 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 HugeIcon(icon: icon, color: BizColors.lime, size: 15),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                    ),
                   ),
                 ),
               ],
@@ -502,8 +527,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
                           'شروع ${JalaliDate.fromDateTime(project.startAt).short}',
                           if (project.endAt != null)
                             'پایان ${JalaliDate.fromDateTime(project.endAt!).short}',
+                          project.status.label,
                         ].join(' · '),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: vazir(11.5, pal.textSecondary),
                       ),
@@ -523,14 +549,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
                       )
                     else
                       BizChip(
-                        label: 'حاشیه سود ${Fmt.percent(f.marginPercent)}',
+                        label:
+                            'حاشیه سود ${FaNum.convert(f.marginPercent.toStringAsFixed(1).replaceAll('.', '٫'))}٪',
                         color: marginColor,
                       ),
-                    const SizedBox(height: 5),
-                    BizChip(
-                      label: project.status.label,
-                      color: projectStatusColor(context, project.status),
-                    ),
                   ],
                 ),
               ],

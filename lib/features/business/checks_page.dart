@@ -67,6 +67,7 @@ class _ChecksPageState extends State<ChecksPage> {
                 Wrap(
                   spacing: 6,
                   children: [
+                    const SizedBox(width: 8),
                     for (final d in CheckDirection.values)
                       BizChip(
                         label: 'چک ${d.label}',
@@ -275,20 +276,7 @@ class _ChecksPageState extends State<ChecksPage> {
 
     return BizScaffold(
       title: 'چک‌ها',
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: BizColors.lime,
-        foregroundColor: BizColors.onLime,
-        onPressed: _createCheck,
-        icon: const HugeIcon(
-          icon: HugeIcons.strokeRoundedAdd01,
-          color: BizColors.onLime,
-          size: 20,
-        ),
-        label: Text(
-          'چک جدید',
-          style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
-        ),
-      ),
+      actions: [_addPill('چک جدید', _createCheck)],
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(
@@ -336,6 +324,107 @@ class _ChecksPageState extends State<ChecksPage> {
                 ),
                 const SizedBox(height: 14),
                 _reminderBanner(provider),
+                const SizedBox(height: 14),
+                TextField(
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  style: vazir(14, pal.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'جستجو: مشتری، بانک یا شماره چک',
+                    hintStyle: vazir(13, pal.textMuted),
+                    prefixIcon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedSearch01,
+                      color: pal.textMuted,
+                      size: 20,
+                    ),
+                    filled: true,
+                    fillColor: pal.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: pal.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: pal.border),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      BizChip(
+                        label: 'همه',
+                        icon: HugeIcons.strokeRoundedMoney01,
+                        color: pal.textSecondary,
+                        selected:
+                            _direction == null &&
+                            _status == null &&
+                            !_onlyUpcoming,
+                        onTap: () => setState(() {
+                          _direction = null;
+                          _status = null;
+                          _onlyUpcoming = false;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      for (final d in CheckDirection.values) ...[
+                        BizChip(
+                          label: d.label,
+                          icon: d == CheckDirection.received
+                              ? HugeIcons.strokeRoundedMoneyReceive01
+                              : HugeIcons.strokeRoundedMoneySend01,
+                          color: BizColors.limeDeep,
+                          selected: _direction == d,
+                          onTap: () => setState(
+                            () => _direction = _direction == d ? null : d,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      for (final s in CheckStatus.values) ...[
+                        BizChip(
+                          label: s.label,
+                          icon: _statusIcon(s),
+                          color: _statusColor(s),
+                          selected: _status == s,
+                          onTap: () =>
+                              setState(() => _status = _status == s ? null : s),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      BizChip(
+                        label: 'نزدیک سررسید',
+                        icon: HugeIcons.strokeRoundedNotification01,
+                        color: pal.warning,
+                        selected: _onlyUpcoming,
+                        onTap: () =>
+                            setState(() => _onlyUpcoming = !_onlyUpcoming),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (visible.isEmpty)
+                  BizEmptyState(
+                    icon3d: 'license',
+                    title: provider.checks.isEmpty
+                        ? 'هنوز چکی ثبت نشده'
+                        : 'چکی با این فیلترها نیست',
+                    message: provider.checks.isEmpty
+                        ? 'چک دریافتی یا پرداختی را با سررسید شمسی ثبت کنید تا یادآوری بگیرید.'
+                        : 'فیلترها را تغییر دهید.',
+                    actionLabel: provider.checks.isEmpty ? 'ثبت چک' : null,
+                    onAction: provider.checks.isEmpty ? _createCheck : null,
+                  )
+                else
+                  for (var i = 0; i < visible.length; i++) ...[
+                    StaggeredEntrance(
+                      index: i,
+                      child: _checkCard(visible[i], provider),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                 const SectionTitle('یادآوری سررسید'),
                 BizCard(
                   glass: true,
@@ -366,101 +455,6 @@ class _ChecksPageState extends State<ChecksPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  onChanged: (v) => setState(() => _query = v.trim()),
-                  style: vazir(14, pal.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'جستجو: مشتری، بانک یا شماره چک',
-                    hintStyle: vazir(13, pal.textMuted),
-                    prefixIcon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedSearch01,
-                      color: pal.textMuted,
-                      size: 20,
-                    ),
-                    filled: true,
-                    fillColor: pal.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: pal.border),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    BizChip(
-                      label: 'همه',
-                      icon: HugeIcons.strokeRoundedMoney01,
-                      color: pal.textSecondary,
-                      selected:
-                          _direction == null &&
-                          _status == null &&
-                          !_onlyUpcoming,
-                      onTap: () => setState(() {
-                        _direction = null;
-                        _status = null;
-                        _onlyUpcoming = false;
-                      }),
-                    ),
-                    for (final d in CheckDirection.values)
-                      BizChip(
-                        label: d.label,
-                        icon: d == CheckDirection.received
-                            ? HugeIcons.strokeRoundedMoneyReceive01
-                            : HugeIcons.strokeRoundedMoneySend01,
-                        color: BizColors.limeDeep,
-                        selected: _direction == d,
-                        onTap: () => setState(
-                          () => _direction = _direction == d ? null : d,
-                        ),
-                      ),
-                    for (final s in CheckStatus.values)
-                      BizChip(
-                        label: s.label,
-                        icon: _statusIcon(s),
-                        color: _statusColor(s),
-                        selected: _status == s,
-                        onTap: () =>
-                            setState(() => _status = _status == s ? null : s),
-                      ),
-                    BizChip(
-                      label: 'نزدیک سررسید',
-                      icon: HugeIcons.strokeRoundedNotification01,
-                      color: pal.warning,
-                      selected: _onlyUpcoming,
-                      onTap: () =>
-                          setState(() => _onlyUpcoming = !_onlyUpcoming),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (visible.isEmpty)
-                  BizEmptyState(
-                    icon3d: 'license',
-                    title: provider.checks.isEmpty
-                        ? 'هنوز چکی ثبت نشده'
-                        : 'چکی با این فیلترها نیست',
-                    message: provider.checks.isEmpty
-                        ? 'چک دریافتی یا پرداختی را با سررسید شمسی ثبت کنید تا یادآوری بگیرید.'
-                        : 'فیلترها را تغییر دهید.',
-                    actionLabel: provider.checks.isEmpty ? 'ثبت چک' : null,
-                    onAction: provider.checks.isEmpty ? _createCheck : null,
-                  )
-                else
-                  for (var i = 0; i < visible.length; i++) ...[
-                    StaggeredEntrance(
-                      index: i,
-                      child: _checkCard(visible[i], provider),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
               ],
             ),
     );
@@ -474,6 +468,37 @@ class _ChecksPageState extends State<ChecksPage> {
       CheckStatus.bounced => pal.danger,
       CheckStatus.transferred => pal.textSecondary,
     };
+  }
+
+  Widget _addPill(String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFD2F47E), Color(0xFF9DBE3F)],
+          ),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedAdd01,
+              color: BizColors.onLime,
+              size: 15,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: vazir(12, BizColors.onLime, weight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   List<List<dynamic>> _statusIcon(CheckStatus status) => switch (status) {
@@ -507,11 +532,14 @@ class _ChecksPageState extends State<ChecksPage> {
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                    ),
                   ),
                 ),
               ],
@@ -587,7 +615,7 @@ class _ChecksPageState extends State<ChecksPage> {
               ),
             ],
           ),
-          for (final c in [...overdue, ...thisWeek].take(4))
+          for (final c in [...overdue, ...thisWeek].take(3))
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(

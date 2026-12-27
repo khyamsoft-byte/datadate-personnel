@@ -154,6 +154,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
     return BizScaffold(
       title: 'پیگیری روزانه',
       actions: [
+        _addPill('پیگیری جدید', _addFollowUp),
         IconButton(
           tooltip: 'همه پیگیری‌ها',
           onPressed: () => context.push('/follow-ups'),
@@ -164,20 +165,6 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
           ),
         ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: BizColors.lime,
-        foregroundColor: BizColors.onLime,
-        onPressed: _addFollowUp,
-        icon: const HugeIcon(
-          icon: HugeIcons.strokeRoundedAdd01,
-          color: BizColors.onLime,
-          size: 20,
-        ),
-        label: Text(
-          'پیگیری جدید',
-          style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
-        ),
-      ),
       body: !provider.loaded
           ? const BizSkeletonList()
           : ListView(
@@ -185,15 +172,14 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
               children: [
                 BizHero(
                   title: 'خلاصه ${_visibleMonth.monthName}‌ماه',
-                  subtitle: 'تقویم شمسی سررسیدها و پیگیری‌ها',
-                  trailing: const Biz3dIcon('shifts', size: 76),
+                  trailing: const Biz3dIcon('attendance', size: 70),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
                         '${FaNum.ofInt(monthFollowUps.length)} پیگیری · '
                         '${FaNum.ofInt(monthInvoiceDues.length)} سررسید فاکتور',
-                        style: lalezar(25, BizColors.lime),
+                        style: lalezar(23, BizColors.lime),
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -331,6 +317,37 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
     );
   }
 
+  Widget _addPill(String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFD2F47E), Color(0xFF9DBE3F)],
+          ),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedAdd01,
+              color: BizColors.onLime,
+              size: 15,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: vazir(12, BizColors.onLime, weight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _heroGlassBox(
     String label,
     String value,
@@ -354,11 +371,14 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: vazir(10.5, Colors.white.withValues(alpha: .65)),
+                    ),
                   ),
                 ),
               ],
@@ -519,7 +539,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
     JalaliDate? day,
     JalaliDate today,
   ) {
-    if (day == null) return const Expanded(child: SizedBox(height: 52));
+    if (day == null) return const Expanded(child: SizedBox(height: 43));
     final pal = context.pal;
     final selected = day.sameDay(_selected);
     final isToday = day.sameDay(today);
@@ -532,7 +552,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
           onTap: () => setState(() => _selected = day),
           borderRadius: BorderRadius.circular(14),
           child: Container(
-            height: 47,
+            height: 38,
             decoration: BoxDecoration(
               color: selected
                   ? BizColors.black
