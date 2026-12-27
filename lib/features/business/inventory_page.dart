@@ -20,6 +20,35 @@ enum _ProductSort {
   final String label;
 }
 
+/// آیکون اختصاصی هر نوع گردش انبار (HugeIcons).
+List<List<dynamic>> _movementIcon(StockMovementType type) => switch (type) {
+  StockMovementType.inStock => HugeIcons.strokeRoundedArrowDownToLine,
+  StockMovementType.outStock => HugeIcons.strokeRoundedArrowUpFromLine,
+  StockMovementType.purchase => HugeIcons.strokeRoundedShoppingCart01,
+  StockMovementType.sale => HugeIcons.strokeRoundedStore01,
+  StockMovementType.projectUse => HugeIcons.strokeRoundedFactory01,
+  StockMovementType.adjustment => HugeIcons.strokeRoundedSettings01,
+};
+
+/// آیکون اختصاصی هر وضعیت موجودی.
+List<List<dynamic>> _stockIcon(StockLevel level) => switch (level) {
+  StockLevel.low => HugeIcons.strokeRoundedAlert02,
+  StockLevel.near => HugeIcons.strokeRoundedAlertCircle,
+  StockLevel.ok => HugeIcons.strokeRoundedCheckmarkCircle02,
+};
+
+/// آیکون اختصاصی چیپ هر پوشه (به‌ترتیب پوشه‌ها می‌چرخد تا هر چیپ نشان خودش را داشته باشد).
+const _folderChipIcons = <List<List<dynamic>>>[
+  HugeIcons.strokeRoundedFolder01,
+  HugeIcons.strokeRoundedBox,
+  HugeIcons.strokeRoundedPackage,
+  HugeIcons.strokeRoundedLayers01,
+  HugeIcons.strokeRoundedTag01,
+  HugeIcons.strokeRoundedWarehouse,
+  HugeIcons.strokeRoundedArchive01,
+  HugeIcons.strokeRoundedFolderCheck,
+];
+
 /// کالا و انبارداری (مرحلهٔ ۳): تب کالاها با پوشه‌بندی، فعال/بایگانی،
 /// بارکد و هشدار حداقل؛ تب گردش انبار با ارزش کل و گردش‌ها.
 class InventoryPage extends StatefulWidget {
@@ -464,6 +493,7 @@ class _InventoryPageState extends State<InventoryPage> {
                   ])
                     BizChip(
                       label: t.label,
+                      icon: _movementIcon(t),
                       color: BizColors.limeDeep,
                       selected: type == t,
                       onTap: () => setLocal(() => type = t),
@@ -561,49 +591,63 @@ class _InventoryPageState extends State<InventoryPage> {
 
     return BizScaffold(
       title: _tab == 0 ? 'کالا و انبار' : 'گردش انبار',
-      actions: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 4),
-          child: FilledButton.icon(
-            onPressed: () =>
-                _tab == 0 ? _productForm() : _pickProductForMovement(provider),
-            style: FilledButton.styleFrom(
-              backgroundColor: BizColors.lime,
-              foregroundColor: BizColors.onLime,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(99),
+      // ثبت گردش فقط یک دکمه دارد (گلس، سمت راست) و در هدر تکرار نمی‌شود.
+      actions: _tab == 0
+          ? [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 4),
+                child: FilledButton.icon(
+                  onPressed: () => _productForm(),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BizColors.lime,
+                    foregroundColor: BizColors.onLime,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                  icon: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedAdd01,
+                    color: BizColors.onLime,
+                    size: 18,
+                  ),
+                  label: Text(
+                    'کالای جدید',
+                    style: vazir(
+                      13.5,
+                      BizColors.onLime,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ),
-            ),
-            icon: const HugeIcon(
-              icon: HugeIcons.strokeRoundedAdd01,
-              color: BizColors.onLime,
-              size: 18,
-            ),
-            label: Text(
-              _tab == 0 ? 'کالای جدید' : 'ثبت گردش',
-              style: vazir(13.5, BizColors.onLime, weight: FontWeight.w800),
-            ),
-          ),
-        ),
-      ],
+            ]
+          : const [],
+      // در راست‌چین، startFloat یعنی سمت راست صفحه.
+      floatingActionButtonLocation: _tab == 1
+          ? FloatingActionButtonLocation.startFloat
+          : null,
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 92),
-        child: FloatingActionButton.extended(
-          backgroundColor: BizColors.lime,
-          foregroundColor: BizColors.onLime,
-          onPressed: () =>
-              _tab == 0 ? _productForm() : _pickProductForMovement(provider),
-          icon: const HugeIcon(
-            icon: HugeIcons.strokeRoundedAdd01,
-            color: BizColors.onLime,
-            size: 20,
-          ),
-          label: Text(
-            _tab == 0 ? 'کالای جدید' : 'ثبت گردش',
-            style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
-          ),
-        ),
+        child: _tab == 0
+            ? FloatingActionButton.extended(
+                backgroundColor: BizColors.lime,
+                foregroundColor: BizColors.onLime,
+                onPressed: () => _productForm(),
+                icon: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  color: BizColors.onLime,
+                  size: 20,
+                ),
+                label: Text(
+                  'کالای جدید',
+                  style: vazir(14, BizColors.onLime, weight: FontWeight.w800),
+                ),
+              )
+            : _movementGlassButton(provider),
       ),
       body: !provider.loaded
           ? const BizSkeletonList()
@@ -626,6 +670,63 @@ class _InventoryPageState extends State<InventoryPage> {
                   ..._movementsTab(provider, low),
               ],
             ),
+    );
+  }
+
+  /// تنها دکمهٔ «ثبت گردش»: قرص گلس لیکوئید سمت راست؛ نوع گردش داخل فرم انتخاب می‌شود.
+  Widget _movementGlassButton(BusinessSuiteProvider provider) {
+    return Semantics(
+      button: true,
+      label: 'ثبت گردش انبار',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _pickProductForMovement(provider),
+          borderRadius: BorderRadius.circular(99),
+          child: SizedBox(
+            width: 168,
+            child: GlassPanel(
+              radius: 99,
+              padding: const EdgeInsets.all(5),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: BizColors.black.withValues(alpha: .88),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                    color: BizColors.lime.withValues(alpha: .45),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: const BoxDecoration(
+                        color: BizColors.lime,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedArrowUpDown,
+                          color: BizColors.onLime,
+                          size: 17,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Text(
+                      'ثبت گردش',
+                      style: vazir(14.5, Colors.white, weight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -759,19 +860,23 @@ class _InventoryPageState extends State<InventoryPage> {
         children: [
           _folderChip(
             label: 'همه پوشه‌ها',
+            icon: HugeIcons.strokeRoundedLayers01,
             selected: _folderFilter == null,
             onTap: () => setState(() => _folderFilter = null),
           ),
-          for (final folder in provider.productFolders)
+          for (var i = 0; i < provider.productFolders.length; i++)
             _folderChip(
-              label: folder.name,
-              selected: _folderFilter == folder.id,
-              onTap: () => setState(() => _folderFilter = folder.id),
-              onEdit: () => _folderForm(folder),
+              label: provider.productFolders[i].name,
+              icon: _folderChipIcons[i % _folderChipIcons.length],
+              selected: _folderFilter == provider.productFolders[i].id,
+              onTap: () =>
+                  setState(() => _folderFilter = provider.productFolders[i].id),
+              onEdit: () => _folderForm(provider.productFolders[i]),
             ),
           if (hasUnfiled && provider.productFolders.isNotEmpty)
             _folderChip(
               label: 'بدون پوشه',
+              icon: HugeIcons.strokeRoundedFolder02,
               selected: _folderFilter == '',
               onTap: () => setState(() => _folderFilter = ''),
             ),
@@ -787,9 +892,24 @@ class _InventoryPageState extends State<InventoryPage> {
                   color: BizColors.limeDeep.withValues(alpha: .55),
                 ),
               ),
-              child: Text(
-                '+ پوشه جدید',
-                style: vazir(12.5, BizColors.limeDeep, weight: FontWeight.w800),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const HugeIcon(
+                    icon: HugeIcons.strokeRoundedFolderAdd,
+                    color: BizColors.limeDeep,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'پوشه جدید',
+                    style: vazir(
+                      12.5,
+                      BizColors.limeDeep,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -821,14 +941,10 @@ class _InventoryPageState extends State<InventoryPage> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Center(
-                    child: Text(
-                      '!',
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedAlert02,
+                      color: Colors.white,
+                      size: 17,
                     ),
                   ),
                 ),
@@ -874,9 +990,24 @@ class _InventoryPageState extends State<InventoryPage> {
               borderRadius: BorderRadius.circular(99),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  'مرتب‌سازی: ${_sort.label}',
-                  style: vazir(12, BizColors.limeDeep, weight: FontWeight.w800),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedArrowUpDown,
+                      color: BizColors.limeDeep,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'مرتب‌سازی: ${_sort.label}',
+                      style: vazir(
+                        12,
+                        BizColors.limeDeep,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -946,6 +1077,7 @@ class _InventoryPageState extends State<InventoryPage> {
     required bool selected,
     required VoidCallback onTap,
     VoidCallback? onEdit,
+    List<List<dynamic>>? icon,
   }) {
     final pal = context.pal;
     return InkWell(
@@ -966,6 +1098,14 @@ class _InventoryPageState extends State<InventoryPage> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (icon != null) ...[
+              HugeIcon(
+                icon: icon,
+                size: 16,
+                color: selected ? BizColors.lime : BizColors.limeDeep,
+              ),
+              const SizedBox(width: 6),
+            ],
             Text(
               label,
               style: vazir(
@@ -997,7 +1137,12 @@ class _InventoryPageState extends State<InventoryPage> {
 
   Widget _activeArchivedTabs(BusinessSuiteProvider provider) {
     final pal = context.pal;
-    Widget tab(bool archived, String label, int count) {
+    Widget tab(
+      bool archived,
+      String label,
+      int count,
+      List<List<dynamic>> icon,
+    ) {
       final selected = _archivedTab == archived;
       return Expanded(
         child: InkWell(
@@ -1023,14 +1168,25 @@ class _InventoryPageState extends State<InventoryPage> {
                     ]
                   : null,
             ),
-            child: Text(
-              '$label (${FaNum.ofInt(count)})',
-              textAlign: TextAlign.center,
-              style: vazir(
-                13,
-                selected ? pal.textPrimary : pal.textSecondary,
-                weight: FontWeight.w800,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                HugeIcon(
+                  icon: icon,
+                  size: 17,
+                  color: selected ? BizColors.limeDeep : pal.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$label (${FaNum.ofInt(count)})',
+                  textAlign: TextAlign.center,
+                  style: vazir(
+                    13,
+                    selected ? pal.textPrimary : pal.textSecondary,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1045,8 +1201,18 @@ class _InventoryPageState extends State<InventoryPage> {
       ),
       child: Row(
         children: [
-          tab(false, 'فعال', provider.activeInventory.length),
-          tab(true, 'بایگانی‌شده', provider.archivedInventory.length),
+          tab(
+            false,
+            'فعال',
+            provider.activeInventory.length,
+            HugeIcons.strokeRoundedCheckmarkCircle02,
+          ),
+          tab(
+            true,
+            'بایگانی‌شده',
+            provider.archivedInventory.length,
+            HugeIcons.strokeRoundedArchive01,
+          ),
         ],
       ),
     );
@@ -1139,9 +1305,20 @@ class _InventoryPageState extends State<InventoryPage> {
                       color: chipBg,
                       borderRadius: BorderRadius.circular(99),
                     ),
-                    child: Text(
-                      'موجودی ${FaNum.convert(amountText(item.stockQty))} ${item.unit}',
-                      style: vazir(11.5, chipFg, weight: FontWeight.w800),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        HugeIcon(
+                          icon: _stockIcon(item.stockLevel),
+                          size: 14,
+                          color: chipFg,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'موجودی ${FaNum.convert(amountText(item.stockQty))} ${item.unit}',
+                          style: vazir(11.5, chipFg, weight: FontWeight.w800),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -1168,17 +1345,22 @@ class _InventoryPageState extends State<InventoryPage> {
             children: [
               BizChip(
                 label: 'ویرایش',
+                icon: HugeIcons.strokeRoundedEdit02,
                 color: BizColors.limeDeep,
                 onTap: () => _productForm(item),
               ),
               if (!item.archived)
                 BizChip(
                   label: 'ورود/خروج',
+                  icon: HugeIcons.strokeRoundedArrowUpDown,
                   color: pal.info,
                   onTap: () => _adjust(item),
                 ),
               BizChip(
                 label: item.archived ? 'فعال‌سازی' : 'بایگانی',
+                icon: item.archived
+                    ? HugeIcons.strokeRoundedArchiveRestore
+                    : HugeIcons.strokeRoundedArchive01,
                 color: pal.warning,
                 onTap: () async {
                   await provider.setProductArchived(item.id, !item.archived);
@@ -1194,6 +1376,7 @@ class _InventoryPageState extends State<InventoryPage> {
               ),
               BizChip(
                 label: 'حذف',
+                icon: HugeIcons.strokeRoundedDelete02,
                 color: pal.danger,
                 onTap: () => _confirmDelete(item),
               ),
@@ -1325,6 +1508,7 @@ class _InventoryPageState extends State<InventoryPage> {
         children: [
           _folderChip(
             label: 'همه گردش‌ها',
+            icon: HugeIcons.strokeRoundedArrowLeftRight,
             selected: _movementFilter == null,
             onTap: () => setState(() => _movementFilter = null),
           ),
@@ -1337,6 +1521,7 @@ class _InventoryPageState extends State<InventoryPage> {
           ])
             _folderChip(
               label: t.label,
+              icon: _movementIcon(t),
               selected: _movementFilter == t,
               onTap: () => setState(() => _movementFilter = t),
             ),
@@ -1488,6 +1673,9 @@ class _InventoryPageState extends State<InventoryPage> {
               children: [
                 for (final unit in preview)
                   _folderChip(
+                    icon: unit == provider.defaultUnit
+                        ? HugeIcons.strokeRoundedTick02
+                        : HugeIcons.strokeRoundedRuler,
                     label: unit == provider.defaultUnit
                         ? '$unit · پیش‌فرض'
                         : unit,
@@ -1687,13 +1875,24 @@ class _InventoryPageState extends State<InventoryPage> {
                               color: BizColors.limeDeep.withValues(alpha: .55),
                             ),
                           ),
-                          child: Text(
-                            '+ واحد سفارشی',
-                            style: vazir(
-                              12.5,
-                              BizColors.limeDeep,
-                              weight: FontWeight.w800,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const HugeIcon(
+                                icon: HugeIcons.strokeRoundedAdd01,
+                                color: BizColors.limeDeep,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'واحد سفارشی',
+                                style: vazir(
+                                  12.5,
+                                  BizColors.limeDeep,
+                                  weight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1728,6 +1927,14 @@ class _InventoryPageState extends State<InventoryPage> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            HugeIcon(
+              icon: isDefault
+                  ? HugeIcons.strokeRoundedTick02
+                  : HugeIcons.strokeRoundedRuler,
+              size: 15,
+              color: isDefault ? BizColors.lime : BizColors.limeDeep,
+            ),
+            const SizedBox(width: 5),
             Text(
               isDefault ? '$unit · پیش‌فرض' : unit,
               style: vazir(
@@ -1949,9 +2156,7 @@ class _InventoryPageState extends State<InventoryPage> {
             ),
             child: Center(
               child: HugeIcon(
-                icon: isOut
-                    ? HugeIcons.strokeRoundedLogout03
-                    : HugeIcons.strokeRoundedLogin03,
+                icon: _movementIcon(movement.type),
                 color: isOut ? pal.danger : BizColors.limeDeep,
                 size: 19,
               ),

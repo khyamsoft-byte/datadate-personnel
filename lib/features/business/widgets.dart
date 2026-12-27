@@ -197,12 +197,14 @@ class BizScaffold extends StatelessWidget {
     required this.body,
     this.actions = const [],
     this.floatingActionButton,
+    this.floatingActionButtonLocation,
   });
 
   final String title;
   final Widget body;
   final List<Widget> actions;
   final Widget? floatingActionButton;
+  final FloatingActionButtonLocation? floatingActionButtonLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +212,7 @@ class BizScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: pal.background,
       floatingActionButton: floatingActionButton,
+      floatingActionButtonLocation: floatingActionButtonLocation,
       body: SafeArea(
         child: Column(
           children: [
@@ -305,12 +308,16 @@ class BizChip extends StatelessWidget {
     required this.color,
     this.selected = false,
     this.onTap,
+    this.icon,
   });
 
   final String label;
   final Color color;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// آیکون اختصاصی چیپ (HugeIcons).
+  final List<List<dynamic>>? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -324,13 +331,30 @@ class BizChip extends StatelessWidget {
           color: selected ? BizColors.lime : color.withValues(alpha: .4),
         ),
       ),
-      child: Text(
-        label,
-        style: vazir(
-          12,
-          selected ? BizColors.onLime : (pal.isDark ? color : pal.textPrimary),
-          weight: FontWeight.w700,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            HugeIcon(
+              icon: icon!,
+              size: 15,
+              color: selected
+                  ? BizColors.onLime
+                  : (pal.isDark ? color : pal.textPrimary),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: vazir(
+              12,
+              selected
+                  ? BizColors.onLime
+                  : (pal.isDark ? color : pal.textPrimary),
+              weight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
     if (onTap == null) return chip;
