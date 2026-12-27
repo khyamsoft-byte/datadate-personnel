@@ -14,6 +14,7 @@ import '../../../../data/models/employee.dart';
 import '../../../../data/models/business_settings.dart';
 import '../../../../data/models/enums.dart';
 import '../providers/settings_provider.dart';
+import '../../../../core/widgets/jalali_picker.dart';
 
 /// تنظیمات پیشرفته: شیفت‌های کاری و تعطیلات هفتگی — بازسازی تصویر مرجع.
 class AdvancedSettingsPage extends StatefulWidget {
@@ -222,7 +223,7 @@ class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
   }
 
   Future<void> _addScheduleException() async {
-    final picked = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime(2024), lastDate: DateTime(2035), helpText: 'انتخاب تاریخ محدودیت');
+    final picked = await showJalaliDateTimePicker(context, initial: DateTime.now(), first: DateTime(2024), last: DateTime(2035), title: 'انتخاب تاریخ محدودیت');
     if (picked == null || !mounted) return;
     final dateKey = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
     final closed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(

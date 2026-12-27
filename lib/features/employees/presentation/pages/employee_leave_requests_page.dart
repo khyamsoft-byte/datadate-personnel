@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_buttons.dart';
 import '../../../../core/widgets/feedback.dart';
 import '../../../../data/local/app_database.dart';
 import '../../../../data/models/employee_schedule.dart';
+import '../../../../core/widgets/jalali_picker.dart';
 
 class EmployeeLeaveRequestsPage extends StatelessWidget {
  const EmployeeLeaveRequestsPage({super.key,required this.employeeId});
@@ -56,9 +57,9 @@ class EmployeeLeaveRequestsPage extends StatelessWidget {
  static String _date(DateTime d)=>d.year.toString()+'/'+d.month.toString().padLeft(2,'0')+'/'+d.day.toString().padLeft(2,'0');
  static Future<void> _request(BuildContext context,AppDatabase db,String id) async {
   final now=DateTime.now();final note=TextEditingController();EmployeeLeaveType type=EmployeeLeaveType.daily;
-  final start=await showDatePicker(context:context,initialDate:now,firstDate:now,lastDate:now.add(const Duration(days:365)));
+  final start=await showJalaliDateTimePicker(context,initial:now,first:now,last:now.add(const Duration(days:365)),title:'تاریخ شروع مرخصی');
   if(start==null||!context.mounted){note.dispose();return;}
-  final end=await showDatePicker(context:context,initialDate:start,firstDate:start,lastDate:now.add(const Duration(days:365)));
+  final end=await showJalaliDateTimePicker(context,initial:start,first:start,last:now.add(const Duration(days:365)),title:'تاریخ پایان مرخصی');
   if(end==null||!context.mounted){note.dispose();return;}
   final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setState)=>AlertDialog(
    title:const Text('ثبت درخواست مرخصی'),

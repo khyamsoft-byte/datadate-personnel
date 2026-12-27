@@ -16,6 +16,7 @@ import '../../../../data/models/employee.dart';
 import '../../../../data/models/employee_schedule.dart';
 import '../../../../data/models/enums.dart';
 import '../providers/employees_provider.dart';
+import '../../../../core/widgets/jalali_picker.dart';
 
 class EmployeeSchedulePage extends StatefulWidget {
   const EmployeeSchedulePage({super.key, required this.employeeId});
@@ -74,7 +75,7 @@ class _EmployeeSchedulePageState extends State<EmployeeSchedulePage> {
   }
 
   Future<void> _addException(Employee employee) async {
-    final date = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now().add(const Duration(days: 730)));
+    final date = await showJalaliDateTimePicker(context, initial: DateTime.now(), first: DateTime.now().subtract(const Duration(days: 365)), last: DateTime.now().add(const Duration(days: 730)));
     if (date == null || !mounted) return;
     var closed = true;
     var title = 'تعطیلی اختصاصی';
@@ -109,9 +110,9 @@ class _EmployeeSchedulePageState extends State<EmployeeSchedulePage> {
   }
 
   Future<void> _addLeave(Employee employee) async {
-    final startDate = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now().add(const Duration(days: 730)));
+    final startDate = await showJalaliDateTimePicker(context, initial: DateTime.now(), first: DateTime.now().subtract(const Duration(days: 365)), last: DateTime.now().add(const Duration(days: 730)));
     if (startDate == null || !mounted) return;
-    final endDate = await showDatePicker(context: context, initialDate: startDate, firstDate: startDate, lastDate: DateTime.now().add(const Duration(days: 730)));
+    final endDate = await showJalaliDateTimePicker(context, initial: startDate, first: startDate, last: DateTime.now().add(const Duration(days: 730)), title: 'تاریخ پایان مرخصی');
     if (endDate == null || !mounted) return;
     var type = EmployeeLeaveType.daily;
     var description = '';

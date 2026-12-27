@@ -13,6 +13,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_inputs.dart';
 import '../../../../core/widgets/app_page.dart';
 import '../../../../core/widgets/feedback.dart';
+import '../../../../core/widgets/jalali_picker.dart';
 import '../../../../data/models/employee.dart';
 import '../../../../data/models/service.dart';
 import '../../../../data/models/enums.dart';
@@ -306,13 +307,7 @@ class _EmployeeFormPageState extends State<EmployeeFormPage> {
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () async {
-                      final selected = await showDatePicker(
-                        context: context,
-                        initialDate: _startedAt ?? DateTime.now(),
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime.now(),
-                        helpText: 'تاریخ شروع همکاری',
-                      );
+                      final selected = await showJalaliDateTimePicker(context, initial: _startedAt ?? DateTime.now(), first: DateTime(2000), last: DateTime.now(), title: 'تاریخ شروع همکاری');
                       if (selected != null && mounted) setState(() => _startedAt = selected);
                     },
                     icon: const HugeIcon(icon: HugeIcons.strokeRoundedCalendar03),

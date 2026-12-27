@@ -11,6 +11,7 @@ import 'business_provider.dart';
 import 'customers_page.dart' show showCustomerFormDialog;
 import 'invoice_letterhead.dart';
 import 'invoice_pdf.dart';
+import '../../core/widgets/jalali_picker.dart';
 import 'widgets.dart';
 
 Color quotationStatusColor(BuildContext context, QuotationStatus status) {
@@ -475,17 +476,7 @@ class _QuotationFormPageState extends State<QuotationFormPage> {
                   icon: HugeIcons.strokeRoundedCalendar03,
                   expand: true,
                   onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate:
-                          _validUntil ??
-                          DateTime.now().add(const Duration(days: 14)),
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2100),
-                      helpText: 'تاریخ اعتبار پیش‌فاکتور',
-                      cancelText: 'لغو',
-                      confirmText: 'تأیید',
-                    );
+                    final picked = await showJalaliDateTimePicker(context, initial: _validUntil ?? DateTime.now().add(const Duration(days: 14)), first: DateTime(2020), last: DateTime(2100), title: 'تاریخ اعتبار پیش‌فاکتور');
                     if (picked != null && mounted) {
                       setState(() => _validUntil = picked);
                     }

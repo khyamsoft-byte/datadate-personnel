@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:hugeicons/hugeicons.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../app/theme/app_tokens.dart';
-import '../utils/fa_num.dart';
 import '../utils/formatters.dart';
 import '../utils/jalali.dart';
 import 'feedback.dart';
+import 'jalali_wheel_picker.dart';
 
-/// انتخابگر تاریخ شمسی (بدون هیچ نمایش تاریخ میلادی).
+/// انتخابگر تاریخ شمسی با چرخ گلس لیکوئید روز/ماه/سال
+/// (بدون دراپ‌داون و بدون نمایش تاریخ میلادی).
 Future<JalaliDate?> showJalaliDatePicker(
   BuildContext context, {
   JalaliDate? initial,
@@ -16,143 +16,31 @@ Future<JalaliDate?> showJalaliDatePicker(
   JalaliDate? maxDate,
   String title = 'انتخاب تاریخ',
 }) {
-  return showAppSheet<JalaliDate>(
+  return showJalaliWheelPicker(
     context,
+    initial: initial ?? JalaliDate.today(),
     title: title,
-    useRootNavigator: true,
-    bottomOffset: MediaQuery.sizeOf(context).width < 900 ? 112 : 0,
-    child: _JalaliPickerBody(initial: initial, minDate: minDate, maxDate: maxDate),
+    minDate: minDate,
+    maxDate: maxDate,
   );
 }
 
-class _JalaliPickerBody extends StatefulWidget {
-  const _JalaliPickerBody({this.initial, this.minDate, this.maxDate});
-
-  final JalaliDate? initial;
-  final JalaliDate? minDate;
-  final JalaliDate? maxDate;
-
-  @override
-  State<_JalaliPickerBody> createState() => _JalaliPickerBodyState();
-}
-
-class _JalaliPickerBodyState extends State<_JalaliPickerBody> {
-  late JalaliDate _visible;
-  late JalaliDate _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.initial ?? JalaliDate.today();
-    _visible = _selected;
-  }
-
-  bool _enabled(JalaliDate date) {
-    if (widget.minDate != null && date.isBefore(widget.minDate!)) return false;
-    if (widget.maxDate != null && date.isAfter(widget.maxDate!)) return false;
-    return true;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = context.pal;
-    final first = JalaliDate(_visible.year, _visible.month, 1);
-    final leading = first.weekday;
-    final days = first.monthLength;
-    final cells = <JalaliDate?>[
-      for (var i = 0; i < leading; i++) null,
-      for (var d = 1; d <= days; d++) JalaliDate(first.year, first.month, d),
-    ];
-    final today = JalaliDate.today();
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            IconButton(
-              onPressed: () => setState(() => _visible = _visible.addMonths(-1)),
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: pal.textSecondary),
-            ),
-            Expanded(
-              child: Text(
-                '${_visible.monthName} ${FaNum.ofInt(_visible.year)}',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: pal.textPrimary),
-              ),
-            ),
-            IconButton(
-              onPressed: () => setState(() => _visible = _visible.addMonths(1)),
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, color: pal.textSecondary),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            for (final name in JalaliDate.weekdayShortNames)
-              Expanded(
-                child: Center(
-                  child: Text(name, style: TextStyle(fontSize: 11, color: pal.textMuted)),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: ((cells.length / 7).ceil()) * 7,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 7,
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            childAspectRatio: 1,
-          ),
-          itemBuilder: (context, index) {
-            if (index >= cells.length) return const SizedBox.shrink();
-            final date = cells[index];
-            if (date == null) return const SizedBox.shrink();
-            final isSelected = date.sameDay(_selected);
-            final isToday = date.sameDay(today);
-            final enabled = _enabled(date);
-            return GestureDetector(
-              onTap: enabled ? () => setState(() => _selected = date) : null,
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isSelected ? pal.primary : (isToday ? pal.surfaceAlt : Colors.transparent),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isSelected ? pal.primary : (isToday ? pal.primary.withValues(alpha: 0.5) : pal.border),
-                  ),
-                ),
-                child: Text(
-                  FaNum.ofInt(date.day),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: !enabled
-                        ? pal.textMuted.withValues(alpha: 0.4)
-                        : (isSelected ? Colors.white : pal.textPrimary),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          height: 46,
-          child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(_selected),
-            child: Text('تأیید ${_selected.long}'),
-          ),
-        ),
-      ],
-    );
-  }
+/// همان چرخ جلالی برای جاهایی که خروجی DateTime لازم است.
+Future<DateTime?> showJalaliDateTimePicker(
+  BuildContext context, {
+  DateTime? initial,
+  DateTime? first,
+  DateTime? last,
+  String title = 'انتخاب تاریخ',
+}) async {
+  final picked = await showJalaliDatePicker(
+    context,
+    initial: initial == null ? null : JalaliDate.fromDateTime(initial),
+    minDate: first == null ? null : JalaliDate.fromDateTime(first),
+    maxDate: last == null ? null : JalaliDate.fromDateTime(last),
+    title: title,
+  );
+  return picked?.toDateTime();
 }
 
 /// انتخاب ساعت از خانه‌های زمانی موجود.
