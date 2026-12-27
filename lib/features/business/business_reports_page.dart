@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ import 'business_provider.dart';
 import 'invoice_pdf.dart';
 import 'widgets.dart';
 
-/// گزارش‌های کسب‌وکار: فروش، حقوق، حضور؛ نمودار میله‌ای متحرک و خروجی CSV.
+/// گزارش‌های کسب‌وکار: فروش، حقوق، حضور؛ نمودار میله‌ای متحرک و خروجی CSV و Excel (xlsx).
 class BusinessReportsPage extends StatelessWidget {
   const BusinessReportsPage({super.key});
 
@@ -37,14 +38,14 @@ class BusinessReportsPage extends StatelessWidget {
           children: [
             const BizHero(
               title: 'گزارش‌های پیشرفته',
-              subtitle: 'در پلن حرفه‌ای و سازمانی فعال است.',
+              subtitle: 'با لایسنس سالانه یا دورهٔ آزمایشی فعال است.',
               trailing: Biz3dIcon('reports', size: 88),
             ),
             BizEmptyState(
               icon3d: 'license',
-              title: 'این بخش در پلن پایه قفل است',
+              title: 'گزارش‌ها هنوز فعال نشده‌اند',
               message:
-                  'با دوره آزمایشی رایگان یا پلن حرفه‌ای، گزارش فروش، حقوق و حضور و خروجی CSV باز می‌شود.',
+                  'با دورهٔ آزمایشی یا لایسنس سالانه، گزارش فروش، حقوق و حضور و خروجی CSV و Excel باز می‌شود.',
               actionLabel: 'مشاهده پلن‌ها',
               onAction: () => context.push('/subscription'),
             ),
@@ -262,42 +263,101 @@ class BusinessReportsPage extends StatelessWidget {
               ],
             ),
           ),
-          const SectionTitle('خروجی CSV'),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              BizButton(
-                label: 'CSV فاکتورها',
-                icon: HugeIcons.strokeRoundedDownload04,
-                onPressed: () => shareTextFile(
-                  'invoices.csv',
-                  provider.csvInvoices(),
-                  subject: 'گزارش فاکتورها',
+          const SectionTitle('خروجی گزارش‌ها (CSV و Excel)'),
+          BizCard(
+            child: Column(
+              children: [
+                _exportRow(
+                  context,
+                  title: 'فاکتورها',
+                  csvName: 'invoices.csv',
+                  csv: provider.csvInvoices,
+                  xlsxName: 'invoices.xlsx',
+                  xlsx: provider.xlsxInvoices,
                 ),
-              ),
-              BizButton(
-                label: 'CSV حضور و غیاب',
-                icon: HugeIcons.strokeRoundedDownload04,
-                dark: true,
-                onPressed: () => shareTextFile(
-                  'attendance.csv',
-                  provider.csvAttendance(),
-                  subject: 'گزارش حضور و غیاب',
+                _exportRow(
+                  context,
+                  title: 'حضور و غیاب',
+                  csvName: 'attendance.csv',
+                  csv: provider.csvAttendance,
+                  xlsxName: 'attendance.xlsx',
+                  xlsx: provider.xlsxAttendance,
                 ),
-              ),
-              BizButton(
-                label: 'CSV حقوق',
-                icon: HugeIcons.strokeRoundedDownload04,
-                onPressed: () => shareTextFile(
-                  'payroll.csv',
-                  provider.csvPayroll([
+                _exportRow(
+                  context,
+                  title: 'حقوق و پورسانت',
+                  csvName: 'payroll.csv',
+                  csv: () => provider.csvPayroll([
                     for (final e in employees) (id: e.id, name: e.fullName),
                   ]),
-                  subject: 'گزارش حقوق',
+                  xlsxName: 'payroll.xlsx',
+                  xlsx: () => provider.xlsxPayroll([
+                    for (final e in employees) (id: e.id, name: e.fullName),
+                  ]),
                 ),
-              ),
-            ],
+                _exportRow(
+                  context,
+                  title: 'پروژه‌ها و سود',
+                  csvName: 'projects.csv',
+                  csv: provider.csvProjectsReport,
+                  xlsxName: 'projects.xlsx',
+                  xlsx: provider.xlsxProjectsReport,
+                ),
+                _exportRow(
+                  context,
+                  title: 'کالا و انبارداری',
+                  csvName: 'inventory.csv',
+                  csv: provider.csvInventory,
+                  xlsxName: 'inventory.xlsx',
+                  xlsx: provider.xlsxInventory,
+                  last: true,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _exportRow(
+    BuildContext context, {
+    required String title,
+    required String csvName,
+    required String Function() csv,
+    required String xlsxName,
+    required List<int> Function() xlsx,
+    bool last = false,
+  }) {
+    final pal = context.pal;
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: vazir(13.5, pal.textPrimary, weight: FontWeight.w800),
+            ),
+          ),
+          BizButton(
+            label: 'CSV',
+            icon: HugeIcons.strokeRoundedDownload04,
+            dark: true,
+            onPressed: () =>
+                shareTextFile(csvName, csv(), subject: 'گزارش $title'),
+          ),
+          const SizedBox(width: 8),
+          BizButton(
+            label: 'Excel',
+            icon: HugeIcons.strokeRoundedFileSpreadsheet,
+            onPressed: () => shareBytesFile(
+              xlsxName,
+              Uint8List.fromList(xlsx()),
+              mimeType:
+                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              subject: 'گزارش $title',
+            ),
           ),
         ],
       ),

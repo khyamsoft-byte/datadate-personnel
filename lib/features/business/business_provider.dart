@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -1319,10 +1320,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
   int get activeProjectsCount =>
       projects.where((p) => p.status == ProjectStatus.active).length;
 
-  /// گزارش CSV همه پروژه‌ها به ترتیب سود (رتبه‌بندی سود).
-  String csvProjectsReport() {
+  /// ردیف‌های گزارش همه پروژه‌ها به ترتیب سود (رتبه‌بندی سود).
+  List<List<Object?>> rowsProjectsReport() {
     final ranking = projectProfitRanking;
-    return _csv([
+    return [
       [
         'رتبه',
         'پروژه',
@@ -1361,8 +1362,12 @@ class BusinessSuiteProvider extends ChangeNotifier {
         totalProjectsProfit.round(),
         '',
       ],
-    ]);
+    ];
   }
+
+  String csvProjectsReport() => _csv(rowsProjectsReport());
+  Uint8List xlsxProjectsReport() =>
+      buildXlsx(rowsProjectsReport(), sheetName: 'پروژه‌ها');
 
   String csvProject(BizProject project) {
     final f = projectFinance(project);
@@ -1965,7 +1970,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     return rows;
   }
 
-  String csvInventory() => _csv([
+  List<List<Object?>> rowsInventory() => [
     [
       'نام',
       'بارکد',
@@ -2020,7 +2025,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
       '',
       inventorySaleValue.round(),
     ],
-  ]);
+  ];
 
   /// گزارش ارزش انبار: جمع به تفکیک پوشه + ارزش هر کالا.
   String csvInventoryValueReport() => _csv([
@@ -2060,7 +2065,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static String _csv(List<List<Object?>> rows) =>
       '\uFEFF${rows.map((r) => r.map(_csvCell).join(',')).join('\n')}';
 
-  String csvInvoices() => _csv([
+  List<List<Object?>> rowsInvoices() => [
     [
       'شماره',
       'مشتری',
@@ -2086,9 +2091,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
         i.paidAmount.round(),
         i.remaining.round(),
       ],
-  ]);
+  ];
 
-  String csvAttendance() => _csv([
+  List<List<Object?>> rowsAttendance() => [
     [
       'پرسنل',
       'ورود',
@@ -2108,30 +2113,43 @@ class BusinessSuiteProvider extends ChangeNotifier {
         e.workedMinutes,
         e.method,
       ],
-  ]);
+  ];
 
-  String csvPayroll(List<({String id, String name})> employees) => _csv([
-    [
-      'پرسنل',
-      'حقوق پایه',
-      'فروش پرداخت‌شده',
-      'پورسانت',
-      'پاداش',
-      'کسورات',
-      'خالص پرداختی',
-    ],
-    for (final emp in employees)
-      () {
-        final r = payrollResultFor(emp.id);
-        return [
-          emp.name,
-          r.baseSalary.round(),
-          r.sales.round(),
-          r.commission.round(),
-          r.bonus.round(),
-          r.deductions.round(),
-          r.net.round(),
-        ];
-      }(),
-  ]);
+  List<List<Object?>> rowsPayroll(List<({String id, String name})> employees) =>
+      [
+        [
+          'پرسنل',
+          'حقوق پایه',
+          'فروش پرداخت‌شده',
+          'پورسانت',
+          'پاداش',
+          'کسورات',
+          'خالص پرداختی',
+        ],
+        for (final emp in employees)
+          () {
+            final r = payrollResultFor(emp.id);
+            return [
+              emp.name,
+              r.baseSalary.round(),
+              r.sales.round(),
+              r.commission.round(),
+              r.bonus.round(),
+              r.deductions.round(),
+              r.net.round(),
+            ];
+          }(),
+      ];
+
+  String csvInventory() => _csv(rowsInventory());
+  Uint8List xlsxInventory() => buildXlsx(rowsInventory(), sheetName: 'انبار');
+  String csvInvoices() => _csv(rowsInvoices());
+  Uint8List xlsxInvoices() => buildXlsx(rowsInvoices(), sheetName: 'فاکتورها');
+  String csvAttendance() => _csv(rowsAttendance());
+  Uint8List xlsxAttendance() =>
+      buildXlsx(rowsAttendance(), sheetName: 'حضور و غیاب');
+  String csvPayroll(List<({String id, String name})> employees) =>
+      _csv(rowsPayroll(employees));
+  Uint8List xlsxPayroll(List<({String id, String name})> employees) =>
+      buildXlsx(rowsPayroll(employees), sheetName: 'حقوق');
 }

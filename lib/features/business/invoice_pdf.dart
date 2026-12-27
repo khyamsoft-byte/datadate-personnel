@@ -771,6 +771,18 @@ Future<void> shareTextFile(
   ], subject: subject ?? fileName);
 }
 
+/// اشتراک‌گذاری فایل بایتی (Excel و مانند آن) با نوع MIME درست.
+Future<void> shareBytesFile(
+  String fileName,
+  Uint8List bytes, {
+  required String mimeType,
+  String? subject,
+}) async {
+  await Share.shareXFiles([
+    XFile.fromData(bytes, name: fileName, mimeType: mimeType),
+  ], subject: subject ?? fileName);
+}
+
 Future<void> sharePdfBytes(
   String fileName,
   Uint8List bytes,

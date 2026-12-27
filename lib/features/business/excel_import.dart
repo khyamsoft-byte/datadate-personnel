@@ -443,22 +443,40 @@ String _xmlEscape(String s) => s
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
-/// ساخت قالب نمونهٔ xlsx معتبر (شیت با سطر سرستون فارسی).
-Uint8List templateXlsx(ImportKind kind) {
-  final fields = importFieldsFor(kind);
-  final cells = StringBuffer();
-  for (var i = 0; i < fields.length; i++) {
-    var col = '';
-    var n = i + 1;
-    while (n > 0) {
-      final r = (n - 1) % 26;
-      col = String.fromCharCode(65 + r) + col;
-      n = (n - 1) ~/ 26;
-    }
-    cells.write(
-      '<c r="${col}1" t="inlineStr"><is><t>${_xmlEscape(fields[i].label)}</t></is></c>',
-    );
+String _columnName(int index) {
+  var col = '';
+  var n = index + 1;
+  while (n > 0) {
+    final r = (n - 1) % 26;
+    col = String.fromCharCode(65 + r) + col;
+    n = (n - 1) ~/ 26;
   }
+  return col;
+}
+
+/// ساخت فایل Excel واقعی (xlsx) از ردیف‌های گزارش: عددها سلول عددی،
+/// متن‌ها رشتهٔ درون‌خطی، شیت راست‌چین و سطر سرستون ثابت.
+Uint8List buildXlsx(List<List<Object?>> rows, {String sheetName = 'گزارش'}) {
+  final sheet = StringBuffer();
+  for (var r = 0; r < rows.length; r++) {
+    sheet.write('<row r="${r + 1}">');
+    for (var c = 0; c < rows[r].length; c++) {
+      final value = rows[r][c];
+      if (value == null || value == '') continue;
+      final ref = '${_columnName(c)}${r + 1}';
+      if (value is num) {
+        sheet.write('<c r="$ref"><v>$value</v></c>');
+      } else {
+        sheet.write(
+          '<c r="$ref" t="inlineStr"><is><t>${_xmlEscape('$value')}</t></is></c>',
+        );
+      }
+    }
+    sheet.write('</row>');
+  }
+  final safeSheet = _xmlEscape(
+    sheetName,
+  ).replaceAll(RegExp(r'[\[\]:*?/\\]'), ' ');
   final files = <String, String>{
     '[Content_Types].xml':
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -477,7 +495,7 @@ Uint8List templateXlsx(ImportKind kind) {
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        '<sheets><sheet name="$safeSheet" sheetId="1" r:id="rId1"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels':
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -486,8 +504,10 @@ Uint8List templateXlsx(ImportKind kind) {
     'xl/worksheets/sheet1.xml':
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews>'
-        '<sheetData><row r="1">$cells</row></sheetData></worksheet>',
+        '<sheetViews><sheetView workbookViewId="0" rightToLeft="1">'
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+        '</sheetView></sheetViews>'
+        '<sheetData>$sheet</sheetData></worksheet>',
   };
   final archive = Archive();
   files.forEach((name, content) {
@@ -495,4 +515,12 @@ Uint8List templateXlsx(ImportKind kind) {
     archive.addFile(ArchiveFile(name, bytes.length, bytes));
   });
   return Uint8List.fromList(ZipEncoder().encode(archive));
+}
+
+/// ساخت قالب نمونهٔ xlsx معتبر (شیت با سطر سرستون فارسی).
+Uint8List templateXlsx(ImportKind kind) {
+  final fields = importFieldsFor(kind);
+  return buildXlsx([
+    [for (final f in fields) f.label],
+  ], sheetName: kind.label);
 }
