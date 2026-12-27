@@ -1,0 +1,1220 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'business_models.dart';
+
+enum BackupSchedule {
+  off('خاموش'),
+  daily('روزانه'),
+  weekly('هفتگی');
+
+  const BackupSchedule(this.label);
+  final String label;
+
+  static BackupSchedule fromKey(String? k) =>
+      values.firstWhere((s) => s.name == k, orElse: () => BackupSchedule.off);
+}
+
+/// وضعیت ماژول کسب‌وکار؛ ذخیره‌سازی محلی JSON در SharedPreferences.
+/// کلید API هوش مصنوعی فقط در flutter_secure_storage نگهداری می‌شود.
+class BusinessSuiteProvider extends ChangeNotifier {
+  BusinessSuiteProvider() {
+    load();
+  }
+
+  static const _kInvoices = 'biz_invoices';
+  static const _kAttendance = 'biz_attendance';
+  static const _kRequests = 'biz_requests';
+  static const _kPlan = 'biz_plan';
+  static const _kTrial = 'biz_trial_start';
+  static const _kAi = 'biz_ai_settings';
+  static const _kProfile = 'biz_profile';
+  static const _kPayroll = 'biz_payroll';
+  static const _kCustomers = 'biz_customers';
+  static const _kProjects = 'biz_projects';
+  static const _kChecks = 'biz_checks';
+  static const _kCheckReminderDays = 'biz_check_reminder_days';
+  static const _kQuotations = 'biz_quotations';
+  static const _kInventory = 'biz_inventory';
+  static const _kStockMovements = 'biz_stock_movements';
+  static const _kBackupSchedule = 'biz_backup_schedule';
+  static const _kLastBackup = 'biz_last_backup';
+  static const _kApiKey = 'biz_ai_api_key';
+
+  final FlutterSecureStorage _secure = const FlutterSecureStorage();
+
+  bool loaded = false;
+  List<Invoice> invoices = [];
+  List<AttendanceEntry> attendance = [];
+  List<ShiftRequest> requests = [];
+  SubscriptionPlan plan = SubscriptionPlan.basic;
+  DateTime? trialStartedAt;
+  AiSettings aiSettings = const AiSettings();
+  BusinessProfile profile = const BusinessProfile();
+  Map<String, PayrollAdjustment> payrollAdjustments = {};
+  List<BizCustomer> customers = [];
+  List<BizProject> projects = [];
+  List<BizCheck> checks = [];
+  int checkReminderDays = 3;
+  List<Quotation> quotations = [];
+  List<InventoryItem> inventory = [];
+  List<StockMovement> stockMovements = [];
+  BackupSchedule backupSchedule = BackupSchedule.off;
+  DateTime? lastBackupAt;
+  bool hasApiKey = false;
+
+  static String newId() =>
+      '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
+
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    invoices = _decodeList(p.getString(_kInvoices), Invoice.fromJson)
+      ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+    attendance = _decodeList(
+      p.getString(_kAttendance),
+      AttendanceEntry.fromJson,
+    )..sort((a, b) => b.checkIn.compareTo(a.checkIn));
+    requests = _decodeList(p.getString(_kRequests), ShiftRequest.fromJson)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    plan = SubscriptionPlan.fromKey(p.getString(_kPlan));
+    trialStartedAt = DateTime.tryParse(p.getString(_kTrial) ?? '');
+    final aiRaw = p.getString(_kAi);
+    if (aiRaw != null) {
+      try {
+        aiSettings = AiSettings.fromJson(
+          Map<String, dynamic>.from(jsonDecode(aiRaw) as Map),
+        );
+      } catch (_) {}
+    }
+    final profileRaw = p.getString(_kProfile);
+    if (profileRaw != null) {
+      try {
+        profile = BusinessProfile.fromJson(
+          Map<String, dynamic>.from(jsonDecode(profileRaw) as Map),
+        );
+      } catch (_) {}
+    }
+    payrollAdjustments = {};
+    for (final adj in _decodeList(
+      p.getString(_kPayroll),
+      PayrollAdjustment.fromJson,
+    )) {
+      payrollAdjustments[adj.employeeId] = adj;
+    }
+    customers = _decodeList(p.getString(_kCustomers), BizCustomer.fromJson)
+      ..sort((a, b) => a.name.compareTo(b.name));
+    projects = _decodeList(p.getString(_kProjects), BizProject.fromJson)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    checks = _decodeList(p.getString(_kChecks), BizCheck.fromJson)
+      ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+    checkReminderDays = p.getInt(_kCheckReminderDays) ?? 3;
+    quotations = _decodeList(p.getString(_kQuotations), Quotation.fromJson)
+      ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+    inventory = _decodeList(p.getString(_kInventory), InventoryItem.fromJson)
+      ..sort((a, b) => a.name.compareTo(b.name));
+    stockMovements = _decodeList(
+      p.getString(_kStockMovements),
+      StockMovement.fromJson,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
+    lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
+    try {
+      hasApiKey = (await _secure.read(key: _kApiKey))?.isNotEmpty ?? false;
+    } catch (_) {
+      hasApiKey = false;
+    }
+    loaded = true;
+    notifyListeners();
+  }
+
+  List<T> _decodeList<T>(
+    String? raw,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _save(String key, Object? value) async {
+    final p = await SharedPreferences.getInstance();
+    if (value == null) {
+      await p.remove(key);
+    } else if (value is String) {
+      await p.setString(key, value);
+    }
+  }
+
+  Future<void> _persistInvoices() =>
+      _save(_kInvoices, jsonEncode(invoices.map((e) => e.toJson()).toList()));
+  Future<void> _persistAttendance() => _save(
+    _kAttendance,
+    jsonEncode(attendance.map((e) => e.toJson()).toList()),
+  );
+  Future<void> _persistRequests() =>
+      _save(_kRequests, jsonEncode(requests.map((e) => e.toJson()).toList()));
+  Future<void> _persistPayroll() => _save(
+    _kPayroll,
+    jsonEncode(payrollAdjustments.values.map((e) => e.toJson()).toList()),
+  );
+  Future<void> _persistCustomers() =>
+      _save(_kCustomers, jsonEncode(customers.map((e) => e.toJson()).toList()));
+  Future<void> _persistProjects() =>
+      _save(_kProjects, jsonEncode(projects.map((e) => e.toJson()).toList()));
+  Future<void> _persistChecks() =>
+      _save(_kChecks, jsonEncode(checks.map((e) => e.toJson()).toList()));
+  Future<void> _persistQuotations() => _save(
+    _kQuotations,
+    jsonEncode(quotations.map((e) => e.toJson()).toList()),
+  );
+  Future<void> _persistInventory() =>
+      _save(_kInventory, jsonEncode(inventory.map((e) => e.toJson()).toList()));
+  Future<void> _persistMovements() => _save(
+    _kStockMovements,
+    jsonEncode(stockMovements.map((e) => e.toJson()).toList()),
+  );
+
+  // ---------------------------------------------------------- اشتراک و دسترسی
+  static const int trialDays = 14;
+
+  bool get isTrialActive {
+    final start = trialStartedAt;
+    if (start == null) return false;
+    return DateTime.now().difference(start).inDays < trialDays;
+  }
+
+  int get trialDaysLeft {
+    final start = trialStartedAt;
+    if (start == null) return 0;
+    final left = trialDays - DateTime.now().difference(start).inDays;
+    return left < 0 ? 0 : left;
+  }
+
+  bool get aiAllowed => plan.aiAllowed || isTrialActive;
+  bool get reportsAllowed => plan.reportsAllowed || isTrialActive;
+  bool get aiReady => aiAllowed && aiSettings.enabled;
+
+  Future<void> setPlan(SubscriptionPlan value) async {
+    plan = value;
+    await _save(_kPlan, value.name);
+    notifyListeners();
+  }
+
+  Future<void> startTrial() async {
+    if (trialStartedAt != null) return;
+    trialStartedAt = DateTime.now();
+    await _save(_kTrial, trialStartedAt!.toIso8601String());
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- پروفایل کسب‌وکار
+  Future<void> updateProfile(BusinessProfile value) async {
+    profile = value;
+    await _save(_kProfile, jsonEncode(value.toJson()));
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- فاکتورها
+  String nextInvoiceNumber() {
+    var max = 1000;
+    for (final inv in invoices) {
+      final n = int.tryParse(inv.number.replaceAll(RegExp(r'[^0-9]'), ''));
+      if (n != null && n >= max) max = n + 1;
+    }
+    return '$max';
+  }
+
+  Invoice? invoiceById(String id) {
+    for (final inv in invoices) {
+      if (inv.id == id) return inv;
+    }
+    return null;
+  }
+
+  Future<void> addInvoice(Invoice invoice) async {
+    invoices = [invoice, ...invoices];
+    await _persistInvoices();
+    notifyListeners();
+  }
+
+  Future<void> updateInvoice(Invoice invoice) async {
+    final i = invoices.indexWhere((e) => e.id == invoice.id);
+    final old = i < 0 ? null : invoices[i];
+    if (i < 0) {
+      invoices = [invoice, ...invoices];
+    } else {
+      invoices = [...invoices]..[i] = invoice;
+    }
+    await _persistInvoices();
+    await _applyStockDelta(
+      oldQty: _invoiceStockQty(old),
+      newQty: _invoiceStockQty(invoice),
+      reference: 'فاکتور ${invoice.number}',
+    );
+    notifyListeners();
+  }
+
+  Map<String, double> _invoiceStockQty(Invoice? invoice) {
+    final map = <String, double>{};
+    if (invoice == null) return map;
+    for (final item in invoice.items) {
+      final id = item.inventoryItemId;
+      if (id != null) map[id] = (map[id] ?? 0) + item.qty;
+    }
+    return map;
+  }
+
+  Map<String, double> _projectStockQty(BizProject? project) {
+    final map = <String, double>{};
+    if (project == null) return map;
+    for (final m in project.materials) {
+      final id = m.inventoryItemId;
+      if (id != null) {
+        map[id] = (map[id] ?? 0) + m.qty * (1 + m.wastePercent / 100);
+      }
+    }
+    return map;
+  }
+
+  /// کسر/برگشت موجودی بر اساس اختلاف مقدار قبلی و جدید.
+  Future<void> _applyStockDelta({
+    required Map<String, double> oldQty,
+    required Map<String, double> newQty,
+    required String reference,
+  }) async {
+    final ids = {...oldQty.keys, ...newQty.keys};
+    var changed = false;
+    for (final id in ids) {
+      final delta = (newQty[id] ?? 0) - (oldQty[id] ?? 0);
+      if (delta == 0) continue;
+      final index = inventory.indexWhere((e) => e.id == id);
+      if (index < 0) continue;
+      final item = inventory[index];
+      inventory = [...inventory]
+        ..[index] = item.copyWith(stockQty: item.stockQty - delta);
+      stockMovements = [
+        StockMovement(
+          id: newId(),
+          itemId: id,
+          itemName: item.name,
+          type: delta > 0
+              ? StockMovementType.outStock
+              : StockMovementType.inStock,
+          qty: delta.abs(),
+          reference: reference,
+          note: delta > 0 ? 'کسر خودکار موجودی' : 'برگشت موجودی',
+        ),
+        ...stockMovements,
+      ];
+      changed = true;
+    }
+    if (changed) {
+      await _persistInventory();
+      await _persistMovements();
+    }
+  }
+
+  Future<void> deleteInvoice(String id) async {
+    invoices = invoices.where((e) => e.id != id).toList();
+    await _persistInvoices();
+    notifyListeners();
+  }
+
+  Future<Invoice> duplicateInvoice(String id) async {
+    final src = invoiceById(id)!;
+    final copy = Invoice(
+      id: newId(),
+      number: nextInvoiceNumber(),
+      customerName: src.customerName,
+      customerPhone: src.customerPhone,
+      customerAddress: src.customerAddress,
+      customerNationalId: src.customerNationalId,
+      staffId: src.staffId,
+      customerId: src.customerId,
+      staffName: src.staffName,
+      items: src.items
+          .map(
+            (i) => InvoiceItem(
+              id: newId(),
+              name: i.name,
+              qty: i.qty,
+              unit: i.unit,
+              unitPrice: i.unitPrice,
+              discountPercent: i.discountPercent,
+              taxPercent: i.taxPercent,
+            ),
+          )
+          .toList(),
+      totalDiscount: src.totalDiscount,
+      shippingCost: src.shippingCost,
+      notes: src.notes,
+      paymentTerms: src.paymentTerms,
+      status: InvoiceStatus.draft,
+      issuedAt: DateTime.now(),
+      letterhead: src.letterhead,
+    );
+    await addInvoice(copy);
+    return copy;
+  }
+
+  Future<void> addPayment(String invoiceId, InvoicePayment payment) async {
+    final inv = invoiceById(invoiceId);
+    if (inv == null) return;
+    final payments = [...inv.payments, payment];
+    final paid = payments.fold<num>(0, (s, p) => s + p.amount);
+    final status = paid >= inv.grandTotal && inv.grandTotal > 0
+        ? InvoiceStatus.paid
+        : InvoiceStatus.partial;
+    await updateInvoice(inv.copyWith(payments: payments, status: status));
+  }
+
+  Future<void> removePayment(String invoiceId, String paymentId) async {
+    final inv = invoiceById(invoiceId);
+    if (inv == null) return;
+    final payments = inv.payments.where((p) => p.id != paymentId).toList();
+    final paid = payments.fold<num>(0, (s, p) => s + p.amount);
+    final status = paid <= 0
+        ? InvoiceStatus.unpaid
+        : (paid >= inv.grandTotal ? InvoiceStatus.paid : InvoiceStatus.partial);
+    await updateInvoice(inv.copyWith(payments: payments, status: status));
+  }
+
+  Future<void> markInvoicePaid(String invoiceId) async {
+    final inv = invoiceById(invoiceId);
+    if (inv == null || inv.remaining <= 0) return;
+    await addPayment(
+      invoiceId,
+      InvoicePayment(
+        id: newId(),
+        amount: inv.remaining,
+        date: DateTime.now(),
+        method: 'تسویه کامل',
+      ),
+    );
+  }
+
+  num get totalSales => invoices.fold<num>(0, (s, i) => s + i.grandTotal);
+  num get totalCollected => invoices.fold<num>(0, (s, i) => s + i.paidAmount);
+  num get totalReceivable => invoices.fold<num>(0, (s, i) => s + i.remaining);
+
+  /// فروش پرداخت‌شده منتسب به یک پرسنل (مبنای پورسانت).
+  num paidSalesForStaff(String staffId) => invoices
+      .where((i) => i.staffId == staffId)
+      .fold<num>(0, (s, i) => s + i.paidAmount);
+
+  num salesForStaff(String staffId) => invoices
+      .where((i) => i.staffId == staffId)
+      .fold<num>(0, (s, i) => s + i.grandTotal);
+
+  // ---------------------------------------------------------- مشتریان
+  BizCustomer? customerById(String? id) {
+    if (id == null) return null;
+    for (final c in customers) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  Future<void> addCustomer(BizCustomer customer) async {
+    customers = [...customers, customer]
+      ..sort((a, b) => a.name.compareTo(b.name));
+    await _persistCustomers();
+    notifyListeners();
+  }
+
+  Future<void> updateCustomer(BizCustomer customer) async {
+    final i = customers.indexWhere((c) => c.id == customer.id);
+    if (i < 0) {
+      await addCustomer(customer);
+      return;
+    }
+    customers = [...customers]..[i] = customer;
+    await _persistCustomers();
+    notifyListeners();
+  }
+
+  /// حذف مشتری؛ فاکتورها باقی می‌مانند ولی پیوند مشتری‌شان برداشته می‌شود.
+  Future<void> deleteCustomer(String id) async {
+    customers = customers.where((c) => c.id != id).toList();
+    invoices = invoices
+        .map(
+          (inv) =>
+              inv.customerId == id ? inv.copyWith(clearCustomer: true) : inv,
+        )
+        .toList();
+    await _persistCustomers();
+    await _persistInvoices();
+    notifyListeners();
+  }
+
+  List<Invoice> invoicesForCustomer(String customerId) {
+    final customer = customerById(customerId);
+    return invoices
+        .where(
+          (inv) =>
+              inv.customerId == customerId ||
+              (inv.customerId.isEmpty &&
+                  customer != null &&
+                  inv.customerName == customer.name),
+        )
+        .toList()
+      ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+  }
+
+  num customerTotalPurchased(String customerId) =>
+      invoicesForCustomer(customerId).fold<num>(0, (s, i) => s + i.grandTotal);
+
+  num customerBalance(String customerId) =>
+      invoicesForCustomer(customerId).fold<num>(0, (s, i) => s + i.remaining);
+
+  DateTime? customerLastVisit(String customerId) {
+    final list = invoicesForCustomer(customerId);
+    return list.isEmpty ? null : list.first.issuedAt;
+  }
+
+  // ---------------------------------------------------------- حضور و غیاب
+  List<AttendanceEntry> entriesForDay(DateTime day) => attendance
+      .where(
+        (e) =>
+            e.checkIn.year == day.year &&
+            e.checkIn.month == day.month &&
+            e.checkIn.day == day.day,
+      )
+      .toList();
+
+  List<AttendanceEntry> get todayEntries => entriesForDay(DateTime.now());
+
+  AttendanceEntry? openEntryFor(String employeeId) {
+    for (final e in attendance) {
+      if (e.employeeId == employeeId && e.isOpen) return e;
+    }
+    return null;
+  }
+
+  Future<AttendanceEntry> checkIn({
+    required String employeeId,
+    required String employeeName,
+    required int expectedStartMinutes,
+    required int expectedEndMinutes,
+    String method = 'دستی',
+    DateTime? at,
+  }) async {
+    final entry = AttendanceEntry(
+      id: newId(),
+      employeeId: employeeId,
+      employeeName: employeeName,
+      checkIn: at ?? DateTime.now(),
+      expectedStartMinutes: expectedStartMinutes,
+      expectedEndMinutes: expectedEndMinutes,
+      method: method,
+    );
+    attendance = [entry, ...attendance];
+    await _persistAttendance();
+    notifyListeners();
+    return entry;
+  }
+
+  Future<AttendanceEntry?> checkOut(String employeeId, {DateTime? at}) async {
+    final open = openEntryFor(employeeId);
+    if (open == null) return null;
+    final closed = open.copyWith(checkOut: at ?? DateTime.now());
+    attendance = attendance.map((e) => e.id == open.id ? closed : e).toList();
+    await _persistAttendance();
+    notifyListeners();
+    return closed;
+  }
+
+  Future<void> deleteAttendance(String id) async {
+    attendance = attendance.where((e) => e.id != id).toList();
+    await _persistAttendance();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- درخواست‌ها
+  List<ShiftRequest> get pendingRequests =>
+      requests.where((r) => r.status == RequestStatus.pending).toList();
+
+  Future<void> addRequest(ShiftRequest request) async {
+    requests = [request, ...requests];
+    await _persistRequests();
+    notifyListeners();
+  }
+
+  Future<void> setRequestStatus(String id, RequestStatus status) async {
+    requests = requests
+        .map((r) => r.id == id ? r.copyWith(status: status) : r)
+        .toList();
+    await _persistRequests();
+    notifyListeners();
+  }
+
+  Future<void> deleteRequest(String id) async {
+    requests = requests.where((r) => r.id != id).toList();
+    await _persistRequests();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- حقوق و پورسانت
+  PayrollAdjustment payrollFor(String employeeId) =>
+      payrollAdjustments[employeeId] ??
+      PayrollAdjustment(employeeId: employeeId);
+
+  Future<void> setPayrollAdjustment(PayrollAdjustment adjustment) async {
+    payrollAdjustments = {
+      ...payrollAdjustments,
+      adjustment.employeeId: adjustment,
+    };
+    await _persistPayroll();
+    notifyListeners();
+  }
+
+  PayrollResult calcPayroll({
+    required num baseSalary,
+    required num commissionRatePercent,
+    required num sales,
+    num bonus = 0,
+    num deductions = 0,
+  }) {
+    final commission = sales * commissionRatePercent / 100;
+    return PayrollResult(
+      baseSalary: baseSalary,
+      sales: sales,
+      commission: commission,
+      bonus: bonus,
+      deductions: deductions,
+      net: baseSalary + commission + bonus - deductions,
+    );
+  }
+
+  PayrollResult payrollResultFor(String employeeId, {num extraSales = 0}) {
+    final adj = payrollFor(employeeId);
+    return calcPayroll(
+      baseSalary: adj.baseSalary,
+      commissionRatePercent: adj.commissionRatePercent,
+      sales: paidSalesForStaff(employeeId) + extraSales,
+      bonus: adj.bonus,
+      deductions: adj.deductions,
+    );
+  }
+
+  // ---------------------------------------------------------- هوش مصنوعی
+  Future<void> setAiSettings(AiSettings value) async {
+    aiSettings = value;
+    await _save(_kAi, jsonEncode(value.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> saveApiKey(String key) async {
+    if (key.trim().isEmpty) {
+      await _secure.delete(key: _kApiKey);
+      hasApiKey = false;
+    } else {
+      await _secure.write(key: _kApiKey, value: key.trim());
+      hasApiKey = true;
+    }
+    notifyListeners();
+  }
+
+  Future<String?> readApiKey() async {
+    try {
+      return await _secure.read(key: _kApiKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------- پشتیبان‌گیری
+  Future<void> setBackupSchedule(BackupSchedule value) async {
+    backupSchedule = value;
+    await _save(_kBackupSchedule, value.name);
+    notifyListeners();
+  }
+
+  Future<void> markBackupDone([DateTime? at]) async {
+    lastBackupAt = at ?? DateTime.now();
+    await _save(_kLastBackup, lastBackupAt!.toIso8601String());
+    notifyListeners();
+  }
+
+  bool get backupDue {
+    if (backupSchedule == BackupSchedule.off) return false;
+    final last = lastBackupAt;
+    if (last == null) return true;
+    final days = backupSchedule == BackupSchedule.daily ? 1 : 7;
+    return DateTime.now().difference(last).inDays >= days;
+  }
+
+  Map<String, dynamic> exportData() => {
+    'invoices': invoices.map((e) => e.toJson()).toList(),
+    'attendance': attendance.map((e) => e.toJson()).toList(),
+    'requests': requests.map((e) => e.toJson()).toList(),
+    'subscription': {
+      'plan': plan.name,
+      'trialStartedAt': trialStartedAt?.toIso8601String(),
+    },
+    'businessProfile': profile.toJson(),
+    'customers': customers.map((e) => e.toJson()).toList(),
+    'projects': projects.map((e) => e.toJson()).toList(),
+    'checks': checks.map((e) => e.toJson()).toList(),
+    'payrollAdjustments': payrollAdjustments.values
+        .map((e) => e.toJson())
+        .toList(),
+    'settings': {
+      'ai': aiSettings.toJson(),
+      'backupSchedule': backupSchedule.name,
+      'checkReminderDays': checkReminderDays,
+      'lastBackupAt': lastBackupAt?.toIso8601String(),
+    },
+  };
+
+  String exportJson() => jsonEncode({
+    'schemaVersion': 1,
+    'createdAt': DateTime.now().toIso8601String(),
+    'app': 'datadate-personnel',
+    'data': exportData(),
+  });
+
+  /// بازیابی از JSON پشتیبان؛ داده فعلی جایگزین می‌شود. کلید API دست‌نخورده می‌ماند.
+  Future<void> importJson(String raw) async {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) {
+      throw const FormatException('فایل پشتیبان معتبر نیست.');
+    }
+    final root = Map<String, dynamic>.from(decoded);
+    final data = root['data'] is Map
+        ? Map<String, dynamic>.from(root['data'] as Map)
+        : root;
+    if (!data.containsKey('invoices') && !data.containsKey('businessProfile')) {
+      throw const FormatException('ساختار فایل پشتیبان شناخته نشد.');
+    }
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) f) =>
+        ((data[key] as List?) ?? const [])
+            .map((e) => f(Map<String, dynamic>.from(e as Map)))
+            .toList();
+
+    invoices = list('invoices', Invoice.fromJson);
+    attendance = list('attendance', AttendanceEntry.fromJson);
+    requests = list('requests', ShiftRequest.fromJson);
+    final sub = data['subscription'] is Map
+        ? Map<String, dynamic>.from(data['subscription'] as Map)
+        : const <String, dynamic>{};
+    plan = SubscriptionPlan.fromKey(sub['plan'] as String?);
+    trialStartedAt = DateTime.tryParse(sub['trialStartedAt'] as String? ?? '');
+    if (data['businessProfile'] is Map) {
+      profile = BusinessProfile.fromJson(
+        Map<String, dynamic>.from(data['businessProfile'] as Map),
+      );
+    }
+    customers = list('customers', BizCustomer.fromJson);
+    projects = list('projects', BizProject.fromJson);
+    checks = list('checks', BizCheck.fromJson);
+    quotations = list('quotations', Quotation.fromJson);
+    inventory = list('inventory', InventoryItem.fromJson);
+    stockMovements = list('stockMovements', StockMovement.fromJson);
+    payrollAdjustments = {
+      for (final a in list('payrollAdjustments', PayrollAdjustment.fromJson))
+        a.employeeId: a,
+    };
+    final settings = data['settings'] is Map
+        ? Map<String, dynamic>.from(data['settings'] as Map)
+        : const <String, dynamic>{};
+    if (settings['ai'] is Map) {
+      aiSettings = AiSettings.fromJson(
+        Map<String, dynamic>.from(settings['ai'] as Map),
+      );
+    }
+    backupSchedule = BackupSchedule.fromKey(
+      settings['backupSchedule'] as String?,
+    );
+    checkReminderDays = (settings['checkReminderDays'] as num?)?.toInt() ?? 3;
+    lastBackupAt = DateTime.tryParse(settings['lastBackupAt'] as String? ?? '');
+
+    await _persistInvoices();
+    await _persistAttendance();
+    await _persistRequests();
+    await _persistPayroll();
+    await _persistCustomers();
+    await _persistProjects();
+    await _persistChecks();
+    await _persistQuotations();
+    await _persistInventory();
+    await _persistMovements();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kCheckReminderDays, checkReminderDays);
+    await _save(_kPlan, plan.name);
+    await _save(_kTrial, trialStartedAt?.toIso8601String());
+    await _save(_kAi, jsonEncode(aiSettings.toJson()));
+    await _save(_kProfile, jsonEncode(profile.toJson()));
+    await _save(_kBackupSchedule, backupSchedule.name);
+    await _save(_kLastBackup, lastBackupAt?.toIso8601String());
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------- پروژه‌ها
+  BizProject? projectById(String? id) {
+    if (id == null) return null;
+    for (final project in projects) {
+      if (project.id == id) return project;
+    }
+    return null;
+  }
+
+  Future<void> addProject(BizProject project) async {
+    projects = [project, ...projects];
+    await _persistProjects();
+    notifyListeners();
+  }
+
+  Future<void> updateProject(BizProject project) async {
+    final i = projects.indexWhere((e) => e.id == project.id);
+    final old = i < 0 ? null : projects[i];
+    if (i < 0) {
+      projects = [project, ...projects];
+    } else {
+      projects = [...projects]..[i] = project;
+    }
+    await _persistProjects();
+    await _applyStockDelta(
+      oldQty: _projectStockQty(old),
+      newQty: _projectStockQty(project),
+      reference: 'پروژه ${project.name}',
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteProject(String id) async {
+    projects = projects.where((e) => e.id != id).toList();
+    invoices = invoices
+        .map(
+          (inv) => inv.projectId == id ? inv.copyWith(clearProject: true) : inv,
+        )
+        .toList();
+    await _persistProjects();
+    await _persistInvoices();
+    notifyListeners();
+  }
+
+  List<Invoice> invoicesForProject(String projectId) =>
+      invoices.where((i) => i.projectId == projectId).toList();
+
+  ProjectFinance projectFinance(BizProject project) {
+    final linked = invoicesForProject(project.id);
+    return ProjectFinance(
+      project: project,
+      income: linked.fold<num>(0, (s, i) => s + i.grandTotal),
+      collected: linked.fold<num>(0, (s, i) => s + i.paidAmount),
+    );
+  }
+
+  /// رتبه‌بندی سود پروژه‌ها برای داشبورد/گزارش.
+  List<ProjectFinance> get projectProfitRanking {
+    final list = projects.map(projectFinance).toList()
+      ..sort((a, b) => b.profit.compareTo(a.profit));
+    return list;
+  }
+
+  num get totalProjectsProfit =>
+      projectProfitRanking.fold<num>(0, (s, f) => s + f.profit);
+
+  String csvProject(BizProject project) {
+    final f = projectFinance(project);
+    return _csv([
+      ['پروژه', project.name],
+      ['مشتری', project.customerName],
+      ['وضعیت', project.status.label],
+      [],
+      ['نوع', 'شرح', 'جزئیات', 'مبلغ'],
+      for (final m in project.materials)
+        [
+          'مواد اولیه',
+          m.name,
+          '${m.qty} ${m.unit} × ${m.unitCost.round()} + ضایعات ${m.wastePercent}٪ (${m.supplier})',
+          m.totalCost.round(),
+        ],
+      for (final c in project.staffCosts)
+        [
+          'هزینه پرسنل',
+          c.staffName,
+          'ساعت ${c.hours} / روز ${c.days} × ${c.rate.round()} + سهم حقوق ${c.salaryShare.round()} + پورسانت ${c.commission.round()}',
+          c.totalCost.round(),
+        ],
+      for (final e in project.expenses)
+        ['هزینه دیگر', e.title, e.note, e.amount.round()],
+      for (final inv in invoicesForProject(project.id))
+        [
+          'درآمد (فاکتور)',
+          inv.number,
+          inv.customerName,
+          inv.grandTotal.round(),
+        ],
+      [],
+      ['جمع درآمد', '', '', f.income.round()],
+      ['جمع هزینه', '', '', project.totalCost.round()],
+      ['سود', '', '', f.profit.round()],
+      ['حاشیه سود٪', '', '', f.marginPercent.toStringAsFixed(1)],
+    ]);
+  }
+
+  // ---------------------------------------------------------- چک‌ها
+  Future<void> addCheck(BizCheck check) async {
+    checks = [...checks, check]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+    await _persistChecks();
+    notifyListeners();
+  }
+
+  Future<void> updateCheck(BizCheck check) async {
+    final i = checks.indexWhere((c) => c.id == check.id);
+    if (i < 0) {
+      await addCheck(check);
+      return;
+    }
+    checks = [...checks]..[i] = check;
+    await _persistChecks();
+    notifyListeners();
+  }
+
+  Future<void> setCheckStatus(String id, CheckStatus status) async {
+    checks = checks
+        .map((c) => c.id == id ? c.copyWith(status: status) : c)
+        .toList();
+    await _persistChecks();
+    notifyListeners();
+  }
+
+  Future<void> deleteCheck(String id) async {
+    checks = checks.where((c) => c.id != id).toList();
+    await _persistChecks();
+    notifyListeners();
+  }
+
+  Future<void> setCheckReminderDays(int days) async {
+    checkReminderDays = days.clamp(0, 60);
+    final p = await SharedPreferences.getInstance();
+    await p.setInt(_kCheckReminderDays, checkReminderDays);
+    notifyListeners();
+  }
+
+  /// چک‌های در انتظار با سررسید نزدیک/گذشته (مرکز اعلان درون‌برنامه‌ای).
+  List<BizCheck> get upcomingChecks =>
+      checks
+          .where(
+            (c) =>
+                c.status == CheckStatus.pending &&
+                c.daysUntilDue <= checkReminderDays,
+          )
+          .toList()
+        ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+
+  num get upcomingChecksTotal =>
+      upcomingChecks.fold<num>(0, (s, c) => s + c.amount);
+  num get overdueChecksTotal =>
+      checks.where((c) => c.isOverdue).fold<num>(0, (s, c) => s + c.amount);
+  num get pendingReceivedChecksTotal => checks
+      .where(
+        (c) =>
+            c.status == CheckStatus.pending &&
+            c.direction == CheckDirection.received,
+      )
+      .fold<num>(0, (s, c) => s + c.amount);
+  num get pendingIssuedChecksTotal => checks
+      .where(
+        (c) =>
+            c.status == CheckStatus.pending &&
+            c.direction == CheckDirection.issued,
+      )
+      .fold<num>(0, (s, c) => s + c.amount);
+
+  // ---------------------------------------------------------- پیش‌فاکتورها
+  String nextQuotationNumber() {
+    var max = 2000;
+    for (final q in quotations) {
+      final n = int.tryParse(q.number.replaceAll(RegExp(r'[^0-9]'), ''));
+      if (n != null && n >= max) max = n + 1;
+    }
+    return '$max';
+  }
+
+  Quotation? quotationById(String id) {
+    for (final q in quotations) {
+      if (q.id == id) return q;
+    }
+    return null;
+  }
+
+  Future<void> addQuotation(Quotation quotation) async {
+    quotations = [quotation, ...quotations];
+    await _persistQuotations();
+    notifyListeners();
+  }
+
+  Future<void> updateQuotation(Quotation quotation) async {
+    final i = quotations.indexWhere((e) => e.id == quotation.id);
+    if (i < 0) {
+      await addQuotation(quotation);
+      return;
+    }
+    quotations = [...quotations]..[i] = quotation;
+    await _persistQuotations();
+    notifyListeners();
+  }
+
+  Future<void> deleteQuotation(String id) async {
+    quotations = quotations.where((e) => e.id != id).toList();
+    await _persistQuotations();
+    notifyListeners();
+  }
+
+  /// تبدیل پیش‌فاکتور به فاکتور زیر همان مشتری و پذیرفته‌شدن پیش‌فاکتور.
+  Future<Invoice> convertQuotationToInvoice(String id) async {
+    final q = quotationById(id)!;
+    final invoice = Invoice(
+      id: newId(),
+      number: nextInvoiceNumber(),
+      customerId: q.customerId,
+      customerName: q.customerName,
+      customerPhone: q.customerPhone,
+      customerAddress: q.customerAddress,
+      items: q.items
+          .map(
+            (i) => InvoiceItem(
+              id: newId(),
+              name: i.name,
+              qty: i.qty,
+              unit: i.unit,
+              unitPrice: i.unitPrice,
+              discountPercent: i.discountPercent,
+              taxPercent: i.taxPercent,
+              inventoryItemId: i.inventoryItemId,
+            ),
+          )
+          .toList(),
+      totalDiscount: q.totalDiscount,
+      shippingCost: q.shippingCost,
+      notes: q.notes,
+      status: InvoiceStatus.unpaid,
+      issuedAt: DateTime.now(),
+      letterhead: q.letterhead,
+    );
+    await updateInvoice(invoice);
+    await updateQuotation(
+      q.copyWith(
+        status: QuotationStatus.accepted,
+        convertedInvoiceId: invoice.id,
+      ),
+    );
+    return invoice;
+  }
+
+  // ---------------------------------------------------------- انبارداری
+  InventoryItem? inventoryById(String? id) {
+    if (id == null) return null;
+    for (final item in inventory) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  Future<void> addInventoryItem(InventoryItem item) async {
+    inventory = [...inventory, item]..sort((a, b) => a.name.compareTo(b.name));
+    if (item.stockQty != 0) {
+      stockMovements = [
+        StockMovement(
+          id: newId(),
+          itemId: item.id,
+          itemName: item.name,
+          type: StockMovementType.inStock,
+          qty: item.stockQty,
+          note: 'موجودی اولیه',
+        ),
+        ...stockMovements,
+      ];
+      await _persistMovements();
+    }
+    await _persistInventory();
+    notifyListeners();
+  }
+
+  Future<void> updateInventoryItem(InventoryItem item) async {
+    final i = inventory.indexWhere((e) => e.id == item.id);
+    if (i < 0) {
+      await addInventoryItem(item);
+      return;
+    }
+    inventory = [...inventory]..[i] = item;
+    await _persistInventory();
+    notifyListeners();
+  }
+
+  Future<void> deleteInventoryItem(String id) async {
+    inventory = inventory.where((e) => e.id != id).toList();
+    await _persistInventory();
+    notifyListeners();
+  }
+
+  /// ورود/خروج دستی موجودی با ثبت گردش.
+  Future<void> adjustStock(
+    String itemId, {
+    required StockMovementType type,
+    required double qty,
+    String note = '',
+  }) async {
+    final index = inventory.indexWhere((e) => e.id == itemId);
+    if (index < 0 || qty <= 0) return;
+    final item = inventory[index];
+    final delta = type == StockMovementType.outStock ? -qty : qty;
+    inventory = [...inventory]
+      ..[index] = item.copyWith(stockQty: item.stockQty + delta);
+    stockMovements = [
+      StockMovement(
+        id: newId(),
+        itemId: itemId,
+        itemName: item.name,
+        type: type,
+        qty: qty,
+        note: note,
+      ),
+      ...stockMovements,
+    ];
+    await _persistInventory();
+    await _persistMovements();
+    notifyListeners();
+  }
+
+  List<InventoryItem> get lowStockItems =>
+      inventory.where((e) => e.isLowStock).toList();
+  num get inventoryPurchaseValue =>
+      inventory.fold<num>(0, (s, e) => s + e.purchaseValue);
+  num get inventorySaleValue =>
+      inventory.fold<num>(0, (s, e) => s + e.saleValue);
+
+  String csvInventory() => _csv([
+    [
+      'نام',
+      'کد کالا (SKU)',
+      'موجودی',
+      'واحد',
+      'قیمت خرید',
+      'قیمت فروش',
+      'حداقل موجودی',
+      'ارزش خرید',
+      'ارزش فروش',
+    ],
+    for (final e in inventory)
+      [
+        e.name,
+        e.sku,
+        e.stockQty,
+        e.unit,
+        e.purchasePrice.round(),
+        e.salePrice.round(),
+        e.minStock,
+        e.purchaseValue.round(),
+        e.saleValue.round(),
+      ],
+    [],
+    [
+      'جمع ارزش خرید',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      inventoryPurchaseValue.round(),
+      '',
+    ],
+    ['جمع ارزش فروش', '', '', '', '', '', '', '', inventorySaleValue.round()],
+  ]);
+
+  // ---------------------------------------------------------- خروجی CSV
+  static String _csvCell(Object? v) {
+    final s = '${v ?? ''}';
+    return s.contains(RegExp(r'[",\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
+  }
+
+  static String _csv(List<List<Object?>> rows) =>
+      '\uFEFF${rows.map((r) => r.map(_csvCell).join(',')).join('\n')}';
+
+  String csvInvoices() => _csv([
+    [
+      'شماره',
+      'مشتری',
+      'تلفن',
+      'پرسنل',
+      'تاریخ صدور',
+      'سررسید',
+      'وضعیت',
+      'جمع کل',
+      'پرداخت‌شده',
+      'مانده',
+    ],
+    for (final i in invoices)
+      [
+        i.number,
+        i.customerName,
+        i.customerPhone,
+        i.staffName,
+        i.issuedAt.toIso8601String().substring(0, 10),
+        i.dueAt?.toIso8601String().substring(0, 10) ?? '',
+        i.effectiveStatus.label,
+        i.grandTotal.round(),
+        i.paidAmount.round(),
+        i.remaining.round(),
+      ],
+  ]);
+
+  String csvAttendance() => _csv([
+    [
+      'پرسنل',
+      'ورود',
+      'خروج',
+      'تأخیر (دقیقه)',
+      'اضافه‌کاری (دقیقه)',
+      'کارکرد (دقیقه)',
+      'روش',
+    ],
+    for (final e in attendance)
+      [
+        e.employeeName,
+        e.checkIn.toIso8601String(),
+        e.checkOut?.toIso8601String() ?? '',
+        e.lateMinutes,
+        e.overtimeMinutes,
+        e.workedMinutes,
+        e.method,
+      ],
+  ]);
+
+  String csvPayroll(List<({String id, String name})> employees) => _csv([
+    [
+      'پرسنل',
+      'حقوق پایه',
+      'فروش پرداخت‌شده',
+      'پورسانت',
+      'پاداش',
+      'کسورات',
+      'خالص پرداختی',
+    ],
+    for (final emp in employees)
+      () {
+        final r = payrollResultFor(emp.id);
+        return [
+          emp.name,
+          r.baseSalary.round(),
+          r.sales.round(),
+          r.commission.round(),
+          r.bonus.round(),
+          r.deductions.round(),
+          r.net.round(),
+        ];
+      }(),
+  ]);
+}

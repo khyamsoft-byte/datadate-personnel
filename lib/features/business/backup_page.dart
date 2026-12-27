@@ -1,0 +1,472 @@
+import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/theme/app_palette.dart';
+import '../../core/utils/fa_num.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/jalali.dart';
+import 'backup_service.dart';
+import 'business_provider.dart';
+import 'image_picker_helper.dart';
+import 'invoice_pdf.dart';
+import 'widgets.dart';
+
+/// پشتیبان‌گیری گوگل درایو + خروجی/ورودی فایل JSON محلی.
+class BackupPage extends StatefulWidget {
+  const BackupPage({super.key});
+
+  @override
+  State<BackupPage> createState() => _BackupPageState();
+}
+
+class _BackupPageState extends State<BackupPage> {
+  final _service = BackupService.instance;
+  List<DriveBackupFile> _backups = [];
+  bool _busy = false;
+  bool _checking = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    await _service.signInSilently();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (_service.isConnected) {
+      await _refreshList();
+      await _maybeAutoBackup();
+    }
+  }
+
+  Future<void> _maybeAutoBackup() async {
+    final provider = context.read<BusinessSuiteProvider>();
+    if (!provider.backupDue || !_service.isConnected) return;
+    try {
+      await _service.uploadBackup(provider.exportJson());
+      await provider.markBackupDone();
+      if (mounted) {
+        showBizSnack(context, 'پشتیبان‌گیری خودکار انجام شد.');
+        await _refreshList();
+      }
+    } catch (_) {
+      // پشتیبان خودکار بی‌صداست؛ خطا در تلاش دستی نمایش داده می‌شود.
+    }
+  }
+
+  Future<void> _refreshList() async {
+    if (!_service.isConnected) return;
+    try {
+      final list = await _service.listBackups();
+      if (mounted) {
+        setState(() {
+          _backups = list;
+          _error = null;
+        });
+      }
+    } on BackupException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on BackupException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = 'عملیات انجام نشد؛ اینترنت را بررسی و دوباره تلاش کنید.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore(DriveBackupFile file) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('بازیابی پشتیبان', style: lalezar(18, ctx.pal.textPrimary)),
+        content: Text(
+          'داده‌های فعلی این دستگاه با پشتیبان «${file.name}» جایگزین می‌شود. ادامه می‌دهید؟',
+          style: vazir(13.5, ctx.pal.textPrimary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
+          ),
+          BizButton(
+            label: 'بازیابی و جایگزینی',
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _run(() async {
+      final json = await _service.downloadBackup(file.id);
+      await context.read<BusinessSuiteProvider>().importJson(json);
+      if (mounted) showBizSnack(context, 'پشتیبان بازیابی شد.');
+    });
+  }
+
+  Future<void> _importFromPaste() async {
+    final controller = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'ورود فایل پشتیبان',
+          style: lalezar(18, ctx.pal.textPrimary),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'متن JSON پشتیبان را بچسبانید؛ داده فعلی جایگزین می‌شود.',
+              style: vazir(12.5, ctx.pal.textSecondary),
+            ),
+            const SizedBox(height: 10),
+            BizTextField(
+              controller: controller,
+              label: 'متن JSON',
+              maxLines: 6,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
+          ),
+          BizButton(
+            label: 'بازیابی',
+            onPressed: () => Navigator.pop(ctx, controller.text),
+          ),
+        ],
+      ),
+    );
+    if (text == null || text.trim().isEmpty || !mounted) return;
+    await _importJson(text);
+  }
+
+  Future<void> _importJson(String text) async {
+    await _run(() async {
+      try {
+        await context.read<BusinessSuiteProvider>().importJson(text.trim());
+      } on FormatException catch (e) {
+        throw BackupException(e.message);
+      }
+      if (mounted) showBizSnack(context, 'پشتیبان محلی بازیابی شد.');
+    });
+  }
+
+  String _sizeLabel(int? bytes) {
+    if (bytes == null) return 'حجم نامشخص';
+    if (bytes < 1024) return '${FaNum.ofInt(bytes)} بایت';
+    return '${FaNum.convert((bytes / 1024).toStringAsFixed(1).replaceAll('.', '٫'))} کیلوبایت';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final provider = context.watch<BusinessSuiteProvider>();
+    final connected = _service.isConnected;
+
+    return BizScaffold(
+      title: 'پشتیبان‌گیری',
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        children: [
+          const BizHero(
+            title: 'پشتیبان امن در گوگل درایو',
+            subtitle: 'فاکتورها، حضور، درخواست‌ها، اشتراک و تنظیمات',
+            trailing: Biz3dIcon('backup', size: 88),
+          ),
+          const SizedBox(height: 14),
+          if (_checking)
+            const BizSkeletonList(count: 2)
+          else ...[
+            BizCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      HugeIcon(
+                        icon: connected
+                            ? HugeIcons.strokeRoundedCheckmarkCircle02
+                            : HugeIcons.strokeRoundedLock,
+                        color: connected ? pal.success : pal.warning,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              connected ? 'متصل به گوگل درایو' : 'متصل نیستید',
+                              style: vazir(
+                                14.5,
+                                pal.textPrimary,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
+                            if (connected)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: LtrText(
+                                  _service.email ?? '',
+                                  style: vazir(12.5, pal.textSecondary),
+                                ),
+                              )
+                            else
+                              Text(
+                                'برای پشتیبان‌گیری ابری، حساب گوگل را متصل کنید.',
+                                style: vazir(12.5, pal.textSecondary),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  if (!connected)
+                    BizButton(
+                      label: 'اتصال حساب گوگل',
+                      icon: HugeIcons.strokeRoundedLogin03,
+                      expand: true,
+                      onPressed: _busy
+                          ? null
+                          : () => _run(() async {
+                              await _service.connect();
+                              if (mounted) setState(() {});
+                              await _refreshList();
+                              await _maybeAutoBackup();
+                            }),
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: BizButton(
+                            label: 'پشتیبان‌گیری اکنون',
+                            icon: HugeIcons.strokeRoundedUpload04,
+                            expand: true,
+                            onPressed: _busy
+                                ? null
+                                : () => _run(() async {
+                                    await _service.uploadBackup(
+                                      provider.exportJson(),
+                                    );
+                                    await provider.markBackupDone();
+                                    await _refreshList();
+                                    if (mounted) {
+                                      showBizSnack(
+                                        context,
+                                        'پشتیبان در درایو ذخیره شد.',
+                                      );
+                                    }
+                                  }),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        BizButton(
+                          label: 'قطع اتصال',
+                          icon: HugeIcons.strokeRoundedLogout03,
+                          dark: true,
+                          onPressed: _busy
+                              ? null
+                              : () => _run(() async {
+                                  await _service.disconnect();
+                                  if (mounted) {
+                                    setState(() => _backups = []);
+                                  }
+                                }),
+                        ),
+                      ],
+                    ),
+                  if (provider.lastBackupAt != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        'آخرین پشتیبان: ${Fmt.jalaliDateTime(provider.lastBackupAt!)}',
+                        style: vazir(12.5, pal.textSecondary),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SectionTitle('پشتیبان‌گیری خودکار'),
+            BizCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final schedule in BackupSchedule.values)
+                        BizChip(
+                          label: schedule.label,
+                          color: BizColors.limeDeep,
+                          selected: provider.backupSchedule == schedule,
+                          onTap: () => provider.setBackupSchedule(schedule),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'هنگام باز شدن برنامه، اگر موعد پشتیبان رسیده و حساب متصل باشد، پشتیبان به‌صورت خودکار گرفته می‌شود.',
+                    style: vazir(12, pal.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              BizErrorRetry(message: _error!, onRetry: _refreshList),
+            ],
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: CircularProgressIndicator(color: BizColors.limeDeep),
+                ),
+              ),
+            const SectionTitle('پشتیبان‌های درایو'),
+            if (!connected)
+              const BizEmptyState(
+                icon3d: 'backup',
+                title: 'برای دیدن پشتیبان‌ها متصل شوید',
+                message:
+                    'پشتیبان‌ها در پوشه پنهان برنامه در گوگل درایو شما نگهداری می‌شوند.',
+              )
+            else if (_backups.isEmpty)
+              const BizEmptyState(
+                icon3d: 'backup',
+                title: 'هنوز پشتیبانی در درایو نیست',
+                message: 'با دکمه «پشتیبان‌گیری اکنون» اولین نسخه را بسازید.',
+              )
+            else
+              for (final file in _backups)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: BizCard(
+                    child: Row(
+                      children: [
+                        const Biz3dIcon('backup', size: 52),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                file.name,
+                                style: vazir(
+                                  12.5,
+                                  pal.textPrimary,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                '${file.modifiedTime == null ? '' : Fmt.jalaliDateTime(file.modifiedTime!)} | ${_sizeLabel(file.sizeBytes)}',
+                                style: vazir(12, pal.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        BizChip(
+                          label: 'بازیابی',
+                          color: BizColors.limeDeep,
+                          onTap: _busy ? null : () => _restore(file),
+                        ),
+                        IconButton(
+                          tooltip: 'حذف پشتیبان',
+                          onPressed: _busy
+                              ? null
+                              : () => _run(() async {
+                                  await _service.deleteBackup(file.id);
+                                  await _refreshList();
+                                  if (mounted) {
+                                    showBizSnack(context, 'پشتیبان حذف شد.');
+                                  }
+                                }),
+                          icon: HugeIcon(
+                            icon: HugeIcons.strokeRoundedDelete02,
+                            color: pal.danger,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            const SectionTitle('فایل محلی JSON'),
+            BizCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      BizButton(
+                        label: 'خروجی فایل پشتیبان',
+                        icon: HugeIcons.strokeRoundedDownload04,
+                        onPressed: () => shareTextFile(
+                          BackupService.backupFileName(),
+                          provider.exportJson(),
+                          mimeType: 'application/json',
+                          subject: 'پشتیبان دیتادیت',
+                        ),
+                      ),
+                      BizButton(
+                        label: 'ورود با چسباندن JSON',
+                        icon: HugeIcons.strokeRoundedUpload04,
+                        dark: true,
+                        onPressed: _busy ? null : _importFromPaste,
+                      ),
+                      if (imagePickSupported)
+                        BizButton(
+                          label: 'انتخاب فایل JSON',
+                          icon: HugeIcons.strokeRoundedFileDownload,
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  final text = await pickTextFile();
+                                  if (text != null && mounted) {
+                                    await _importJson(text);
+                                  }
+                                },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'رمزگذاری پشتیبان با رمز عبور در نسخه بعدی اضافه می‌شود؛ در این نسخه فایل پشتیبان رمزگذاری نمی‌شود، پس آن را در جای امن نگه دارید. '
+                    'تاریخ امروز: ${JalaliDate.today().long}',
+                    style: vazir(12, pal.warning),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

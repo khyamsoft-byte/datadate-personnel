@@ -1,0 +1,311 @@
+import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/theme/app_palette.dart';
+import '../../data/mock/app_database.dart';
+import '../../core/responsive/app_shell.dart';
+import '../../core/widgets/app_buttons.dart';
+import '../../core/widgets/badges.dart';
+import '../../features/activity_logs/presentation/pages/activity_logs_page.dart';
+import '../../features/appointments/presentation/pages/appointment_details_page.dart';
+import '../../features/appointments/presentation/pages/appointment_form_page.dart';
+import '../../features/appointments/presentation/pages/appointments_page.dart';
+import '../../features/booking/presentation/pages/booking_flow_page.dart';
+import '../../features/booking/presentation/pages/booking_manage_page.dart';
+import '../../features/calendar/presentation/pages/calendar_page.dart';
+import '../../features/customers/presentation/pages/customer_form_page.dart';
+import '../../features/customers/presentation/pages/customer_profile_page.dart';
+import '../../features/customers/presentation/pages/customers_page.dart';
+import '../../features/dashboard/presentation/pages/dashboard_page.dart';
+import '../../features/employees/presentation/pages/employee_form_page.dart';
+import '../../features/employees/presentation/pages/employee_finance_page.dart';
+import '../../features/employees/presentation/pages/employee_wallet_page.dart';
+import '../../features/employees/presentation/pages/employee_analytics_page.dart';
+import '../../features/employees/presentation/pages/employee_attendance_page.dart';
+import '../../features/employees/presentation/pages/employee_leave_requests_page.dart';
+import '../../features/employees/presentation/pages/employee_notices_page.dart';
+import '../../features/employees/presentation/pages/employee_profile_page.dart';
+import '../../features/employees/presentation/pages/employee_schedule_page.dart';
+import '../../features/employees/presentation/pages/employees_page.dart';
+import '../../features/reports/presentation/pages/reports_page.dart';
+import '../../features/search/presentation/pages/global_search_page.dart';
+import '../../data/repositories/global_search_repository.dart';
+import '../../features/services/presentation/pages/service_form_page.dart';
+import '../../features/services/presentation/pages/service_details_page.dart';
+import '../../features/services/presentation/pages/services_page.dart';
+import '../../features/settings/presentation/pages/advanced_settings_page.dart';
+import '../../features/settings/presentation/pages/appearance_settings_page.dart';
+import '../../features/settings/presentation/pages/booking_rules_page.dart';
+import '../../features/settings/presentation/pages/business_settings_page.dart';
+import '../../features/settings/presentation/pages/location_settings_page.dart';
+import '../../features/settings/presentation/pages/notifications_page.dart';
+import '../../features/settings/presentation/pages/permissions_page.dart';
+import '../../features/settings/presentation/pages/public_link_page.dart';
+import '../../features/settings/presentation/pages/settings_page.dart';
+import '../../features/sms/presentation/pages/sms_monitor_page.dart';
+import '../../features/sms/presentation/pages/sms_settings_page.dart';
+import '../../features/sms/presentation/pages/sms_templates_page.dart';
+
+import '../../features/business/ai_assistant_page.dart';
+import '../../features/business/attendance_hub_page.dart';
+import '../../features/business/backup_page.dart';
+import '../../features/business/business_profile_page.dart';
+import '../../features/business/business_reports_page.dart';
+import '../../features/business/checks_page.dart';
+import '../../features/business/customers_page.dart' as biz;
+import '../../features/business/inventory_page.dart';
+import '../../features/business/leave_page.dart';
+import '../../features/business/invoice_form_page.dart';
+import '../../features/business/invoice_history_page.dart';
+import '../../features/business/invoices_page.dart';
+import '../../features/business/payroll_hub_page.dart';
+import '../../features/business/projects_page.dart';
+import '../../features/business/quotations_page.dart';
+import '../../features/business/shifts_page.dart';
+import '../../features/business/subscription_page.dart';
+import '../../features/cloud/auth_page.dart';
+import '../../features/cloud/cloud_settings_page.dart';
+import '../../features/cloud/license_page.dart' as lic;
+import '../../features/onboarding/help_center_page.dart';
+
+final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+CustomTransitionPage<void> _softPage(Widget child) => CustomTransitionPage<void>(
+  child: child,
+  transitionDuration: const Duration(milliseconds: 380),
+  reverseTransitionDuration: const Duration(milliseconds: 300),
+  transitionsBuilder: (context, animation, secondary, child) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return FadeTransition(opacity: curved, child: SlideTransition(
+      position: Tween(begin: const Offset(-0.035, 0.012), end: Offset.zero).animate(curved),
+      child: ScaleTransition(scale: Tween(begin: 0.985, end: 1.0).animate(curved), child: child),
+    ));
+  },
+);
+
+/// مسیرهای برنامه؛ ناوبری مستقل از منطق کسب‌وکار.
+GoRouter buildRouter(AppDatabase database) {
+  return GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/dashboard',
+    refreshListenable: database,
+    redirect: (context, state) => database.canOpenRoute(state.uri.path) ? null : '/access-denied',
+    routes: [
+      ShellRoute(
+        builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
+        routes: [
+          GoRoute(path: '/dashboard', pageBuilder: (context, state) => _softPage(const DashboardPage())),
+          GoRoute(
+            path: '/my-wallet',
+            builder: (context, state) {
+              final employeeId = database.currentAccessAccount.employeeId;
+              return employeeId == null
+                  ? const Scaffold(body: Center(child: Text('حساب پرسنلی فعال نیست.')))
+                  : EmployeeWalletPage(employeeId: employeeId);
+            },
+          ),
+          GoRoute(path: '/search', builder: (context, state) => const GlobalSearchPage()),
+          GoRoute(
+            path: '/search/result',
+            builder: (context, state) {
+              final result = state.extra;
+              return result is GlobalSearchResult
+                  ? GlobalSearchResultDetailsPage(result: result)
+                  : const GlobalSearchPage();
+            },
+          ),
+          GoRoute(
+            path: '/appointments',
+            pageBuilder: (context, state) => _softPage(const AppointmentsPage()),
+            routes: [
+              GoRoute(path: 'new', builder: (context, state) => const AppointmentFormPage()),
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => AppointmentDetailsPage(appointmentId: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => AppointmentFormPage(appointmentId: state.pathParameters['id']),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(path: '/calendar', pageBuilder: (context, state) => _softPage(const CalendarPage())),
+          GoRoute(
+            path: '/customers',
+            pageBuilder: (context, state) => _softPage(const CustomersPage()),
+            routes: [
+              GoRoute(path: 'new', builder: (context, state) => const CustomerFormPage()),
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => CustomerProfilePage(customerId: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => CustomerFormPage(customerId: state.pathParameters['id']),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/services',
+            pageBuilder: (context, state) => _softPage(const ServicesPage()),
+            routes: [
+              GoRoute(path: 'new', builder: (context, state) => const ServiceFormPage()),
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => ServiceDetailsPage(serviceId: state.pathParameters['id']!),
+                routes: [GoRoute(path: 'edit', builder: (context, state) => ServiceFormPage(serviceId: state.pathParameters['id']))],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/employees',
+            pageBuilder: (context, state) => _softPage(const EmployeesPage()),
+            routes: [
+              GoRoute(path: 'new', builder: (context, state) => const EmployeeFormPage()),
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => EmployeeProfilePage(employeeId: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => EmployeeFormPage(employeeId: state.pathParameters['id']),
+                  ),
+                  GoRoute(path: 'finance', builder: (context, state) => EmployeeFinancePage(employeeId: state.pathParameters['id']!)),
+                  GoRoute(path: 'wallet', builder: (context, state) => EmployeeWalletPage(employeeId: state.pathParameters['id']!)),
+                  GoRoute(path: 'schedule', builder: (context, state) => EmployeeSchedulePage(employeeId: state.pathParameters['id']!)),
+                  GoRoute(path: 'analytics', builder: (context, state) => EmployeeAnalyticsPage(employeeId: state.pathParameters['id']!)),
+                  GoRoute(path: 'attendance', builder: (context, state) => EmployeeAttendancePage(employeeId: state.pathParameters['id']!)),
+                  GoRoute(path: 'leaves', builder: (context, state) => EmployeeLeaveRequestsPage(employeeId: state.pathParameters['id']!)),
+                  GoRoute(path: 'notices', builder: (context, state) => EmployeeNoticesPage(employeeId: state.pathParameters['id']!)),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/sms',
+            pageBuilder: (context, state) => _softPage(const SmsMonitorPage()),
+            routes: [
+              GoRoute(path: 'settings', builder: (context, state) => const SmsSettingsPage()),
+              GoRoute(path: 'templates', builder: (context, state) => const SmsTemplatesPage()),
+            ],
+          ),
+          GoRoute(path: '/reports', pageBuilder: (context, state) => _softPage(const ReportsPage()), routes: [
+            GoRoute(path: 'personnel', builder: (context, state) => const EmployeeAnalyticsPage()),
+          ]),
+          GoRoute(path: '/activity', pageBuilder: (context, state) => _softPage(const ActivityLogsPage())),
+          GoRoute(path: '/invoices', pageBuilder: (c, st) => _softPage(const InvoicesPage()), routes: [
+            GoRoute(path: 'new', builder: (c, st) => InvoiceFormPage(initialCustomerId: st.uri.queryParameters['customerId'])),
+            GoRoute(path: ':id/edit', builder: (c, st) => InvoiceFormPage(invoiceId: st.pathParameters['id'])),
+          ]),
+          GoRoute(path: '/invoice-history', pageBuilder: (c, st) => _softPage(const InvoiceHistoryPage())),
+          GoRoute(path: '/business-profile', pageBuilder: (c, st) => _softPage(const BusinessProfilePage())),
+          GoRoute(path: '/business-customers', pageBuilder: (c, st) => _softPage(const biz.CustomersPage()), routes: [
+            GoRoute(path: ':id', builder: (c, st) => biz.CustomerDetailPage(customerId: st.pathParameters['id']!)),
+          ]),
+          GoRoute(path: '/attendance', pageBuilder: (c, st) => _softPage(const AttendanceHubPage())),
+          GoRoute(path: '/leave', pageBuilder: (c, st) => _softPage(const LeavePage())),
+          GoRoute(path: '/shifts', pageBuilder: (c, st) => _softPage(const ShiftsPage())),
+          GoRoute(path: '/payroll', pageBuilder: (c, st) => _softPage(const PayrollHubPage())),
+          GoRoute(path: '/ai', pageBuilder: (c, st) => _softPage(const AiAssistantPage())),
+          GoRoute(path: '/subscription', pageBuilder: (c, st) => _softPage(const SubscriptionPage())),
+          GoRoute(path: '/business-reports', pageBuilder: (c, st) => _softPage(const BusinessReportsPage())),
+          GoRoute(path: '/backup', pageBuilder: (c, st) => _softPage(const BackupPage())),
+          GoRoute(path: '/projects', pageBuilder: (c, st) => _softPage(const ProjectsPage()), routes: [
+            GoRoute(path: ':id', builder: (c, st) => ProjectDetailPage(projectId: st.pathParameters['id']!)),
+          ]),
+          GoRoute(path: '/checks', pageBuilder: (c, st) => _softPage(const ChecksPage())),
+          GoRoute(path: '/quotations', pageBuilder: (c, st) => _softPage(const QuotationsPage())),
+          GoRoute(path: '/inventory', pageBuilder: (c, st) => _softPage(const InventoryPage())),
+          GoRoute(path: '/cloud-settings', pageBuilder: (c, st) => _softPage(const CloudSettingsPage())),
+          GoRoute(path: '/license', pageBuilder: (c, st) => _softPage(const lic.LicensePage())),
+          GoRoute(path: '/auth', pageBuilder: (c, st) => _softPage(const AuthPage())),
+          GoRoute(path: '/help', pageBuilder: (c, st) => _softPage(const HelpCenterPage())),
+          GoRoute(
+            path: '/settings',
+            pageBuilder: (context, state) => _softPage(const SettingsPage()),
+            routes: [
+              GoRoute(path: 'business', builder: (context, state) => const BusinessSettingsPage()),
+              GoRoute(path: 'hours', builder: (context, state) => const AdvancedSettingsPage()),
+              GoRoute(path: 'rules', builder: (context, state) => const BookingRulesPage()),
+              GoRoute(path: 'location', builder: (context, state) => const LocationSettingsPage()),
+              GoRoute(path: 'appearance', builder: (context, state) => const AppearanceSettingsPage()),
+              GoRoute(path: 'permissions', builder: (context, state) => const PermissionsPage()),
+              GoRoute(path: 'notifications', builder: (context, state) => const NotificationsPage()),
+              GoRoute(path: 'link', builder: (context, state) => const PublicLinkPage()),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/access-denied',
+        builder: (context, state) => Scaffold(
+          backgroundColor: context.pal.background,
+          body: Center(child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(padding: const EdgeInsets.all(24), child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HugeIcon(icon: HugeIcons.strokeRoundedLock, size: 58, color: context.pal.primaryBright),
+                const SizedBox(height: 16),
+                Text('دسترسی به این بخش مجاز نیست', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.pal.textPrimary)),
+                const SizedBox(height: 8),
+                Text('نقش فعال شما اجازه مشاهده یا انجام این عملیات را ندارد. اگر به این بخش نیاز دارید، از مدیر کسب‌وکار بخواهید دسترسی نقش شما را بررسی کند.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: context.pal.textMuted)),
+                const SizedBox(height: 18),
+                DropdownButtonFormField<String>(
+                  value: database.currentAccessAccount.id,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'حساب کاربری'),
+                  items: database.accessAccounts.map((account) => DropdownMenuItem(value: account.id, child: Text(account.name))).toList(),
+                  onChanged: (id) { if (id != null) { database.switchMockAccount(id); context.go('/dashboard'); } },
+                ),
+                const SizedBox(height: 12),
+                SolidButton(label: 'بازگشت به پیشخوان', icon: HugeIcons.strokeRoundedDashboardSquare01, gradient: true, onPressed: () => context.go('/dashboard')),
+              ],
+            )),
+          )),
+        ),
+      ),
+      // تجربه مشتری (بدون پوسته مدیریتی)
+      GoRoute(path: '/book', builder: (context, state) => const BookingFlowPage()),
+      GoRoute(path: '/book/manage', builder: (context, state) => const BookingManagePage()),
+    ],
+    errorBuilder: (context, state) => Scaffold(
+      backgroundColor: context.pal.background,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconTile(icon: HugeIcons.strokeRoundedSearch01, color: context.pal.primaryBright, size: 66, radius: 22),
+              const SizedBox(height: 18),
+              Text(
+                'صفحه مورد نظر یافت نشد',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: context.pal.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'آدرس «${state.uri.path}» در سامانه وجود ندارد.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: context.pal.textMuted),
+              ),
+              const SizedBox(height: 20),
+              SolidButton(
+                label: 'بازگشت به پیشخوان',
+                icon: HugeIcons.strokeRoundedDashboardSquare01,
+                gradient: true,
+                onPressed: () => context.go('/dashboard'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}

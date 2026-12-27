@@ -1,0 +1,839 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import '../../app/theme/app_palette.dart';
+import '../../core/utils/fa_num.dart';
+import '../../core/utils/formatters.dart';
+
+/// رنگ‌های ثابت برند ماژول کسب‌وکار.
+class BizColors {
+  const BizColors._();
+  static const black = Color(0xFF141416);
+  static const lime = Color(0xFFBFE35C);
+  static const limeDeep = Color(0xFF8FB83A);
+  static const onLime = Color(0xFF1A2405);
+}
+
+TextStyle lalezar(double size, Color color, {double height = 1.2}) => TextStyle(
+  fontFamily: 'Lalezar',
+  fontSize: size,
+  color: color,
+  height: height,
+);
+
+TextStyle vazir(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+  double height = 1.5,
+}) => TextStyle(
+  fontFamily: 'Vazirmatn',
+  fontSize: size,
+  color: color,
+  fontWeight: weight,
+  height: height,
+);
+
+/// تجزیه عدد از ورودی فارسی/لاتین (جداکننده هزارگان و ٫ هم پذیرفته می‌شود).
+num parseAmount(String raw) {
+  final cleaned = FaNum.toLatin(
+    raw,
+  ).replaceAll(RegExp(r'[,٬\s]'), '').replaceAll('٫', '.');
+  return num.tryParse(cleaned) ?? 0;
+}
+
+String amountText(num value) =>
+    value == value.roundToDouble() ? '${value.round()}' : '$value';
+
+void showBizSnack(BuildContext context, String message, {bool error = false}) {
+  final pal = context.pal;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(message, style: vazir(13, Colors.white)),
+      backgroundColor: error ? pal.danger : BizColors.black,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+  );
+}
+
+/// پنل شیشه‌ای با liquid_glass_widgets؛ در صورت نبود لایه والد، لایه خودش را می‌سازد.
+class GlassPanel extends StatelessWidget {
+  const GlassPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 22,
+    this.margin,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  final EdgeInsets? margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin,
+      child: GlassContainer(
+        useOwnLayer: true,
+        padding: padding,
+        shape: LiquidRoundedSuperellipse(borderRadius: radius),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// کارت ساده هماهنگ با پالت (برای لیست‌های بلند، سبک‌تر از شیشه).
+class BizCard extends StatelessWidget {
+  const BizCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+    this.radius = 20,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final VoidCallback? onTap;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final card = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: pal.border),
+      ),
+      child: child,
+    );
+    if (onTap == null) return card;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(radius),
+      child: card,
+    );
+  }
+}
+
+/// هدر مشکی با تأکید لایم برای بالای صفحات.
+class BizHero extends StatelessWidget {
+  const BizHero({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.child,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      decoration: BoxDecoration(
+        color: BizColors.black,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: BizColors.lime,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: lalezar(24, Colors.white)),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: vazir(12.5, Colors.white.withValues(alpha: .65)),
+                      ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          if (child != null) ...[const SizedBox(height: 16), child!],
+        ],
+      ),
+    );
+  }
+}
+
+/// اسکلت صفحه: پس‌زمینه پالت، هدر با دکمه بازگشت و عنوان لاله‌زار.
+class BizScaffold extends StatelessWidget {
+  const BizScaffold({
+    super.key,
+    required this.title,
+    required this.body,
+    this.actions = const [],
+    this.floatingActionButton,
+  });
+
+  final String title;
+  final Widget body;
+  final List<Widget> actions;
+  final Widget? floatingActionButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Scaffold(
+      backgroundColor: pal.background,
+      floatingActionButton: floatingActionButton,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(
+                children: [
+                  if (context.canPop())
+                    IconButton(
+                      onPressed: () => context.pop(),
+                      icon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowRight01,
+                        color: pal.textPrimary,
+                        size: 22,
+                      ),
+                    ),
+                  Expanded(
+                    child: Text(title, style: lalezar(22, pal.textPrimary)),
+                  ),
+                  ...actions,
+                ],
+              ),
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.action});
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 20,
+            decoration: BoxDecoration(
+              color: BizColors.lime,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: lalezar(17, context.pal.textPrimary)),
+          ),
+          ?action,
+        ],
+      ),
+    );
+  }
+}
+
+/// شمارنده متحرک با ارقام فارسی.
+class CounterText extends StatelessWidget {
+  const CounterText({
+    super.key,
+    required this.value,
+    this.money = false,
+    this.style,
+  });
+
+  final num value;
+  final bool money;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value.toDouble()),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, _) => Text(
+        money ? Fmt.money(v) : FaNum.ofInt(v.round()),
+        style: style ?? lalezar(20, context.pal.textPrimary),
+      ),
+    );
+  }
+}
+
+class BizChip extends StatelessWidget {
+  const BizChip({
+    super.key,
+    required this.label,
+    required this.color,
+    this.selected = false,
+    this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: selected ? BizColors.lime : color.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: selected ? BizColors.lime : color.withValues(alpha: .4),
+        ),
+      ),
+      child: Text(
+        label,
+        style: vazir(
+          12,
+          selected ? BizColors.onLime : (pal.isDark ? color : pal.textPrimary),
+          weight: FontWeight.w700,
+        ),
+      ),
+    );
+    if (onTap == null) return chip;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: chip,
+    );
+  }
+}
+
+class BizButton extends StatelessWidget {
+  const BizButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.dark = false,
+    this.expand = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final List<List<dynamic>>? icon;
+  final bool dark;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = dark ? BizColors.lime : BizColors.onLime;
+    final button = FilledButton.icon(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: dark ? BizColors.black : BizColors.lime,
+        foregroundColor: fg,
+        disabledBackgroundColor: context.pal.border,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      icon: icon == null
+          ? const SizedBox.shrink()
+          : HugeIcon(icon: icon!, color: fg, size: 19),
+      label: Text(label, style: vazir(14, fg, weight: FontWeight.w800)),
+    );
+    return expand ? SizedBox(width: double.infinity, child: button) : button;
+  }
+}
+
+class BizTextField extends StatelessWidget {
+  const BizTextField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.hint,
+    this.keyboardType,
+    this.maxLines = 1,
+    this.onChanged,
+    this.suffix,
+    this.obscure = false,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String? hint;
+  final TextInputType? keyboardType;
+  final int maxLines;
+  final ValueChanged<String>? onChanged;
+  final String? suffix;
+  final bool obscure;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        obscureText: obscure,
+        onChanged: onChanged,
+        style: vazir(14, pal.textPrimary),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          suffixText: suffix,
+          labelStyle: vazir(13, pal.textSecondary),
+          hintStyle: vazir(13, pal.textMuted),
+          suffixStyle: vazir(12, pal.textMuted),
+          filled: true,
+          fillColor: pal.surface,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: pal.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: pal.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: BizColors.limeDeep, width: 1.6),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// وضعیت خالی با تصویر SVG درون‌خطی (مشکی/لایم).
+class EmptyStateSvg extends StatelessWidget {
+  const EmptyStateSvg({
+    super.key,
+    required this.title,
+    this.message,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String? message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  static const _svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 160">
+  <rect x="45" y="18" width="130" height="124" rx="18" fill="#141416"/>
+  <rect x="45" y="18" width="130" height="30" rx="15" fill="#BFE35C"/>
+  <circle cx="70" cy="33" r="7" fill="#141416"/>
+  <rect x="86" y="28" width="58" height="10" rx="5" fill="#141416" opacity="0.55"/>
+  <rect x="65" y="66" width="90" height="9" rx="4.5" fill="#FFFFFF" opacity="0.85"/>
+  <rect x="65" y="86" width="66" height="9" rx="4.5" fill="#FFFFFF" opacity="0.45"/>
+  <rect x="65" y="106" width="78" height="9" rx="4.5" fill="#BFE35C" opacity="0.9"/>
+  <circle cx="168" cy="122" r="24" fill="#BFE35C"/>
+  <path d="M168 110v24M156 122h24" stroke="#141416" stroke-width="6" stroke-linecap="round"/>
+</svg>''';
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SvgPicture.string(_svg, width: 190, height: 138),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: lalezar(19, pal.textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            if (message != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                message!,
+                style: vazir(13, pal.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 16),
+              BizButton(
+                label: actionLabel!,
+                icon: HugeIcons.strokeRoundedAdd01,
+                onPressed: onAction,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// تصویر از data URL/base64 یا لینک http؛ در صورت نامعتبر بودن null.
+ImageProvider? bizImageProvider(String? source) {
+  if (source == null || source.trim().isEmpty) return null;
+  final s = source.trim();
+  if (s.startsWith('http://') || s.startsWith('https://'))
+    return NetworkImage(s);
+  final bytes = bizImageBytes(s);
+  return bytes == null ? null : MemoryImage(bytes);
+}
+
+Uint8List? bizImageBytes(String? source) {
+  if (source == null || source.trim().isEmpty) return null;
+  var s = source.trim();
+  final comma = s.indexOf(',');
+  if (s.startsWith('data:') && comma >= 0) s = s.substring(comma + 1);
+  try {
+    return base64Decode(s);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// محو شیشه‌ای ساده برای روی هدرهای تیره.
+class FrostedBox extends StatelessWidget {
+  const FrostedBox({super.key, required this.child, this.radius = 18});
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .1),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: Colors.white.withValues(alpha: .18)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// آیکون سه‌بعدی برند (assets/icons3d) برای هدرها و حالت‌های خالی.
+class Biz3dIcon extends StatelessWidget {
+  const Biz3dIcon(this.name, {super.key, this.size = 84});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/icons3d/$name.png',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+  );
+}
+
+/// حالت خالی طراحی‌شده با آیکون سه‌بعدی + عنوان/توضیح فارسی + اقدام.
+class BizEmptyState extends StatelessWidget {
+  const BizEmptyState({
+    super.key,
+    required this.icon3d,
+    required this.title,
+    this.message,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String icon3d, title;
+  final String? message, actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Biz3dIcon(icon3d, size: 96),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: lalezar(19, pal.textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            if (message != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                message!,
+                style: vazir(13, pal.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 16),
+              BizButton(
+                label: actionLabel!,
+                icon: HugeIcons.strokeRoundedAdd01,
+                onPressed: onAction,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// اسکلتون بارگذاری لیست‌ها.
+class BizSkeletonList extends StatelessWidget {
+  const BizSkeletonList({super.key, this.count = 4});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: count,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, _) => Container(
+        height: 92,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: pal.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: pal.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _bar(pal, 140, 16),
+            const SizedBox(height: 10),
+            _bar(pal, 220, 12),
+            const SizedBox(height: 8),
+            _bar(pal, 90, 12),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(AppPalette pal, double width, double height) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: pal.border.withValues(alpha: .55),
+      borderRadius: BorderRadius.circular(99),
+    ),
+  );
+}
+
+/// خطای فارسی دوستانه با دکمه تلاش مجدد.
+class BizErrorRetry extends StatelessWidget {
+  const BizErrorRetry({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.title = 'مشکلی پیش آمد',
+  });
+
+  final String title, message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return BizCard(
+      child: Row(
+        children: [
+          HugeIcon(
+            icon: HugeIcons.strokeRoundedAlert02,
+            color: pal.danger,
+            size: 26,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: vazir(14, pal.textPrimary, weight: FontWeight.w800),
+                ),
+                Text(message, style: vazir(12.5, pal.textSecondary)),
+              ],
+            ),
+          ),
+          BizButton(
+            label: 'تلاش مجدد',
+            icon: HugeIcons.strokeRoundedRefresh,
+            onPressed: onRetry,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// بنر اطلاع‌رسانی آفلاین/محلی بودن داده‌ها.
+class BizOfflineBanner extends StatelessWidget {
+  const BizOfflineBanner({super.key, this.message});
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: BizColors.black,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: BizColors.lime.withValues(alpha: .5)),
+      ),
+      child: Row(
+        children: [
+          const HugeIcon(
+            icon: HugeIcons.strokeRoundedWifiOff01,
+            color: BizColors.lime,
+            size: 19,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message ??
+                  'داده‌های این بخش روی همین دستگاه ذخیره می‌شود و بدون اینترنت هم در دسترس است.',
+              style: vazir(12, Colors.white.withValues(alpha: .85)),
+            ),
+          ),
+          Text(
+            'آفلاین',
+            style: vazir(11, BizColors.lime, weight: FontWeight.w800),
+          ),
+          const SizedBox(width: 2),
+          Text('', style: vazir(1, pal.textMuted)),
+        ],
+      ),
+    );
+  }
+}
+
+/// ورود پلکانی کارت‌ها/ردیف‌ها؛ فقط transform و opacity، با احترام به
+/// تنظیم کاهش حرکت سیستم (MediaQuery.disableAnimations).
+class StaggeredEntrance extends StatelessWidget {
+  const StaggeredEntrance({
+    super.key,
+    required this.index,
+    required this.child,
+  });
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final delay = (index.clamp(0, 12)) * 45;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 420 + delay),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, child) {
+        final local = ((t * (420 + delay) - delay) / 420).clamp(0.0, 1.0);
+        return Opacity(
+          opacity: local,
+          child: Transform.translate(
+            offset: Offset(0, 18 * (1 - local)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// بازخورد فشردن با مقیاس ملایم (transform only).
+class PressableScale extends StatefulWidget {
+  const PressableScale({super.key, required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  State<PressableScale> createState() => _PressableScaleState();
+}
+
+class _PressableScaleState extends State<PressableScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return GestureDetector(
+      onTap: widget.onTap,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed && !reduced ? 0.97 : 1,
+        duration: const Duration(milliseconds: 130),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// متن چپ‌به‌راست (شبا، ایمیل، کد، شماره) داخل چیدمان راست‌به‌چپ.
+class LtrText extends StatelessWidget {
+  const LtrText(this.text, {super.key, this.style});
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Text(text, style: style, textAlign: TextAlign.left),
+  );
+}
