@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_palette.dart';
@@ -148,6 +149,8 @@ class _DashboardBody extends StatelessWidget {
         const SizedBox(height: 16),
         section(_Hero(dashboard: dashboard)),
         const SizedBox(height: 12),
+        section(const _GlassSearchBar()),
+        const SizedBox(height: 12),
         section(_PeriodChips(dashboard: dashboard)),
         const SizedBox(height: 14),
         section(const _QuickActions()),
@@ -258,6 +261,91 @@ class _Header extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// نوار جستجوی سراسری گلس لیکوئید زیر کانتینر اول پیشخوان؛
+/// با هیرو انیمیشن به صفحهٔ جستجو می‌رود.
+class _GlassSearchBar extends StatelessWidget {
+  const _GlassSearchBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Hero(
+      tag: 'global-search-bar',
+      child: Material(
+        color: Colors.transparent,
+        child: GestureDetector(
+          key: const ValueKey('dashboard-glass-search'),
+          onTap: () => context.push('/search'),
+          child: RepaintBoundary(
+            child: GlassContainer(
+              useOwnLayer: true,
+              quality: GlassQuality.premium,
+              shape: const LiquidRoundedSuperellipse(borderRadius: 999),
+              color: Colors.white.withValues(alpha: .55),
+              settings: LiquidGlassSettings(
+                glassColor: Colors.white.withValues(alpha: .45),
+                blur: 9,
+                saturation: 1.3,
+                backerColor: Colors.white.withValues(alpha: .55),
+              ),
+              child: Container(
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: .65),
+                    width: .9,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _black.withValues(alpha: .08),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(
+                        color: _black,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedSearch01,
+                          color: _lime,
+                          size: 19,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'جستجو در فاکتور، مشتری، کالا، پیگیری…',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, color: _muted),
+                      ),
+                    ),
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedSparkles,
+                      color: _limeDeep,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

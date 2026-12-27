@@ -122,6 +122,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _initFields(provider);
 
     return PageScaffold(
+      showGlobalSearch: false,
       title: 'تنظیمات',
       subtitle: 'همه‌چیز از یک جا، به سلیقه‌ی تو',
       icon: HugeIcons.strokeRoundedSettings01,
