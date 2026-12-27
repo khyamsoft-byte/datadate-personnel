@@ -302,7 +302,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final pal = context.pal;
     final settings = context.watch<SettingsProvider>();
     final business = settings.settings;
-    final plan = provider.plan;
+    final lic = provider.annualLicense;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -375,7 +375,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
         ),
-        _sectionHeader('اشتراک و پلن', sideNote: 'مدیریت در صفحهٔ اشتراک'),
+        _sectionHeader('لایسنس سالانه', sideNote: 'مدیریت در صفحهٔ لایسنس'),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -387,23 +387,20 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               Row(
                 children: [
-                  const Biz3dIcon('subscription', size: 52),
+                  Image.asset('assets/icons3d/license-diamond.png', width: 52, height: 52),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'پلن فعلی: ${plan.label}',
+                          'لایسنس سالانه',
                           style: lalezar(20, Colors.white),
                         ),
                         Text(
-                          provider.isTrialActive
-                              ? 'دورهٔ آزمایشی فعال است؛ '
-                                    '${FaNum.ofInt(provider.trialDaysLeft)} روز مانده.'
-                              : plan.monthlyPrice == 0
-                              ? 'پلن پایه بدون هزینهٔ ماهانه فعال است.'
-                              : '${provider.generalSettings.formatMoney(plan.monthlyPrice)} در ماه',
+                          lic.isActive
+                              ? '${FaNum.ofInt(lic.daysLeft)} روز مانده • ${FaNum.ofInt(lic.devices.length)} از ۲ دستگاه'
+                              : 'یک لایسنس، دو دستگاه، همهٔ امکانات — ${provider.generalSettings.formatMoney(lic.annualPrice)} در سال',
                           style: vazir(
                             12.5,
                             Colors.white.withValues(alpha: .7),
@@ -415,7 +412,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
               const SizedBox(height: 14),
-              for (final feature in plan.features)
+              for (final feature in const ['همهٔ امکانات باز است', 'حداکثر دو دستگاه', 'مهلت آفلاین ۷ روزه'])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 7),
                   child: Row(
@@ -437,7 +434,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               const SizedBox(height: 10),
               BizButton(
-                label: 'مشاهدهٔ اشتراک و پلن‌ها',
+                label: 'مشاهدهٔ لایسنس سالانه',
                 icon: HugeIcons.strokeRoundedCrown,
                 expand: true,
                 onPressed: () => context.push('/subscription'),

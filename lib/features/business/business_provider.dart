@@ -51,6 +51,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kDefaultUnit = 'biz_default_unit';
   static const _kQrAttendance = 'biz_qr_attendance_enabled';
   static const _kAppSettings = 'biz_app_settings';
+  static const _kAnnualLicense = 'biz_annual_license';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
@@ -61,6 +62,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   List<ShiftRequest> requests = [];
   SubscriptionPlan plan = SubscriptionPlan.basic;
   DateTime? trialStartedAt;
+  AnnualLicense annualLicense = const AnnualLicense();
   AiSettings aiSettings = const AiSettings();
   BusinessProfile profile = const BusinessProfile();
   Map<String, PayrollAdjustment> payrollAdjustments = {};
@@ -117,6 +119,10 @@ class BusinessSuiteProvider extends ChangeNotifier {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     plan = SubscriptionPlan.fromKey(p.getString(_kPlan));
     trialStartedAt = DateTime.tryParse(p.getString(_kTrial) ?? '');
+    final licRaw = p.getString(_kAnnualLicense);
+    if (licRaw != null) {
+      try { annualLicense = AnnualLicense.fromJson(Map<String,dynamic>.from(jsonDecode(licRaw) as Map)); } catch (_) {}
+    }
     final aiRaw = p.getString(_kAi);
     if (aiRaw != null) {
       try {
@@ -265,9 +271,62 @@ class BusinessSuiteProvider extends ChangeNotifier {
     return left < 0 ? 0 : left;
   }
 
-  bool get aiAllowed => plan.aiAllowed || isTrialActive;
-  bool get reportsAllowed => plan.reportsAllowed || isTrialActive;
+  bool get licenseActive => annualLicense.isActive;
+  bool get aiAllowed => licenseActive || isTrialActive;
+  bool get reportsAllowed => licenseActive || isTrialActive;
   bool get aiReady => aiAllowed && aiSettings.enabled;
+
+
+  Future<void> _persistLicense() => _save(_kAnnualLicense, jsonEncode(annualLicense.toJson()));
+
+  Future<void> setAnnualPrice(int price) async {
+    if (price <= 0) return;
+    annualLicense = annualLicense.copyWith(annualPrice: price);
+    await _persistLicense(); notifyListeners();
+  }
+
+  /// فعال‌سازی محلی/پس از تأیید RPC: یک سال، دستگاه فعلی ثبت می‌شود.
+  /// اگر دو دستگاه پر باشد و این دستگاه جدید باشد، پیام فارسی برمی‌گردد.
+  Future<String?> activateAnnualLicense({required String key, required LicenseDevice currentDevice, DateTime? expiresAt}) async {
+    final devices = [...annualLicense.devices];
+    final exists = devices.any((d) => d.id == currentDevice.id);
+    if (!exists && devices.length >= AnnualLicense.maxDevices) {
+      return 'این لایسنس روی دو دستگاه فعال است؛ برای اتصال دستگاه سوم، اول یکی از دستگاه‌ها را قطع کنید.';
+    }
+    if (!exists) devices.add(currentDevice.copyWith(isCurrent: true));
+    final now = DateTime.now();
+    final masked = key.length <= 6 ? '••••' : '${key.substring(0,3)}••••${key.substring(key.length-3)}';
+    annualLicense = annualLicense.copyWith(
+      keyMasked: masked,
+      activatedAt: annualLicense.activatedAt ?? now,
+      expiresAt: expiresAt ?? now.add(const Duration(days: AnnualLicense.durationDays)),
+      devices: [for (final d in devices) d.copyWith(isCurrent: d.id == currentDevice.id)],
+      lastValidatedAt: now,
+    );
+    await _persistLicense(); notifyListeners();
+    return null;
+  }
+
+  Future<String?> addLicenseDevice(LicenseDevice device) async {
+    if (annualLicense.devices.any((d) => d.id == device.id)) return null;
+    if (annualLicense.devices.length >= AnnualLicense.maxDevices) {
+      return 'این لایسنس روی دو دستگاه فعال است؛ دستگاه سوم قابل اتصال نیست. اول یکی از دستگاه‌ها را قطع کنید.';
+    }
+    annualLicense = annualLicense.copyWith(devices: [...annualLicense.devices, device]);
+    await _persistLicense(); notifyListeners();
+    return null;
+  }
+
+  Future<void> disconnectLicenseDevice(String id) async {
+    annualLicense = annualLicense.copyWith(devices: annualLicense.devices.where((d) => d.id != id).toList());
+    await _persistLicense(); notifyListeners();
+  }
+
+  Future<void> renewAnnualLicense() async {
+    final base = annualLicense.isActive ? annualLicense.expiresAt! : DateTime.now();
+    annualLicense = annualLicense.copyWith(expiresAt: base.add(const Duration(days: AnnualLicense.durationDays)), lastValidatedAt: DateTime.now());
+    await _persistLicense(); notifyListeners();
+  }
 
   Future<void> setPlan(SubscriptionPlan value) async {
     plan = value;
@@ -942,6 +1001,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     'subscription': {
       'plan': plan.name,
       'trialStartedAt': trialStartedAt?.toIso8601String(),
+      'annualLicense': annualLicense.toJson(),
     },
     'businessProfile': profile.toJson(),
     'customers': customers.map((e) => e.toJson()).toList(),
@@ -1001,6 +1061,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
         : const <String, dynamic>{};
     plan = SubscriptionPlan.fromKey(sub['plan'] as String?);
     trialStartedAt = DateTime.tryParse(sub['trialStartedAt'] as String? ?? '');
+    if (sub['annualLicense'] is Map) annualLicense = AnnualLicense.fromJson(Map<String,dynamic>.from(sub['annualLicense'] as Map));
     if (data['businessProfile'] is Map) {
       profile = BusinessProfile.fromJson(
         Map<String, dynamic>.from(data['businessProfile'] as Map),
@@ -1063,6 +1124,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     await prefs.setString(_kDefaultUnit, defaultUnit);
     await _save(_kPlan, plan.name);
     await _save(_kTrial, trialStartedAt?.toIso8601String());
+    await _persistLicense();
     await _save(_kAi, jsonEncode(aiSettings.toJson()));
     await _save(_kProfile, jsonEncode(profile.toJson()));
     await _save(_kAppSettings, jsonEncode(appSettings.toJson()));

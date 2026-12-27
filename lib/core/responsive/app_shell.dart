@@ -640,8 +640,7 @@ class _InitialAvatar extends StatelessWidget {
   }
 }
 
-/// کارت اشتراک در منو: پلن واقعی و روزهای باقی‌ماندهٔ آزمایشی از provider.
-/// هیچ موجودی ساختگی نمایش داده نمی‌شود.
+/// کارت لایسنس سالانه در منو: وضعیت واقعی و تعداد دستگاه (۱/۲ یا ۲/۲).
 class _SubscriptionCard extends StatelessWidget {
   const _SubscriptionCard({required this.onTap});
   final VoidCallback onTap;
@@ -649,16 +648,10 @@ class _SubscriptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final business = _maybeBusiness(context);
-    final planLabel = business?.plan.label ?? 'پایه';
-    final String subtitle;
-    if (business != null && business.isTrialActive) {
-      subtitle =
-          'دورهٔ آزمایشی — ${FaNum.ofInt(business.trialDaysLeft)} روز مانده';
-    } else if (business != null && business.plan.name != 'basic') {
-      subtitle = 'اشتراک فعال';
-    } else {
-      subtitle = 'برای امکانات بیشتر ارتقا دهید';
-    }
+    final lic = business?.annualLicense;
+    final subtitle = lic != null && lic.isActive
+        ? '${FaNum.ofInt(lic.daysLeft)} روز مانده • ${FaNum.ofInt(lic.devices.length)} از ۲ دستگاه'
+        : 'یک لایسنس سالانه، دو دستگاه';
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -668,10 +661,7 @@ class _SubscriptionCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [
-                _lime.withValues(alpha: 0.22),
-                Colors.white.withValues(alpha: 0.05),
-              ],
+              colors: [_lime.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.05)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
@@ -680,40 +670,19 @@ class _SubscriptionCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Image.asset(
-                'assets/icons3d/subscription.png',
-                width: 36,
-                height: 36,
-              ),
+              Image.asset('assets/icons3d/license-diamond.png', width: 38, height: 38),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'پلن $planLabel',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
+                    const Text('لایسنس سالانه', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
                     const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: Colors.white70,
-                      ),
-                    ),
+                    Text(subtitle, style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
                   ],
                 ),
               ),
-              const HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowLeft01,
-                color: _lime,
-                size: 17,
-              ),
+              const HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, color: _lime, size: 17),
             ],
           ),
         ),

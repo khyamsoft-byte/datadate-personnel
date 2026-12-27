@@ -146,7 +146,7 @@ class _LicensePageState extends State<LicensePage> {
           children: [
             Center(
               child: Image.asset(
-                'assets/icons3d/license.png',
+                'assets/icons3d/license-key.png',
                 width: 110,
                 height: 110,
                 errorBuilder: (_, __, ___) => HugeIcon(
@@ -248,7 +248,7 @@ class _LicensePageState extends State<LicensePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Image.asset(
-                'assets/icons3d/license.png',
+                'assets/icons3d/license-key.png',
                 width: 72,
                 height: 72,
                 errorBuilder: (_, __, ___) => HugeIcon(
@@ -502,7 +502,7 @@ class _LicensePageState extends State<LicensePage> {
           Row(
             children: [
               Image.asset(
-                'assets/icons3d/subscription.png',
+                'assets/icons3d/license-ticket.png',
                 width: 56,
                 height: 56,
                 errorBuilder: (_, __, ___) => HugeIcon(
