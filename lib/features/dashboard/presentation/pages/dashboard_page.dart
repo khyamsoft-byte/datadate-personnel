@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -199,8 +199,6 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = dashboard.accountName.trim();
-    final initial = name.isEmpty ? '؟' : String.fromCharCode(name.runes.first);
     return Row(
       children: [
         if (!wide) ...[
@@ -229,31 +227,383 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        const _ThemeToggleButton(),
+        _NotificationsButton(dashboard: dashboard),
         const SizedBox(width: 10),
-        Material(
-          color: _lime,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => context.push('/settings'),
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Center(
-                child: Text(
-                  initial,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: _black,
+        const _ThemeToggleButton(),
+      ],
+    );
+  }
+}
+
+/// زنگولهٔ اعلان‌ها به‌جای پروفایل بالای پیشخوان، با شمارندهٔ نخوانده‌ها.
+class _NotificationsButton extends StatelessWidget {
+  const _NotificationsButton({required this.dashboard});
+  final DashboardProvider dashboard;
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = dashboard.unreadNotificationCount;
+    final dark = context.pal.isDark;
+    return Semantics(
+      button: true,
+      label: unread == 0
+          ? 'اعلان‌ها'
+          : 'اعلان‌ها، ${FaNum.ofInt(unread)} اعلان خوانده‌نشده',
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: dark ? _lime : _black,
+            shape: const CircleBorder(),
+            child: InkWell(
+              key: const ValueKey('dashboard-notifications-button'),
+              customBorder: const CircleBorder(),
+              onTap: () => _showNotificationsSheet(context, dashboard),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedNotification01,
+                    color: dark ? _black : _lime,
+                    size: 23,
                   ),
                 ),
               ),
             ),
           ),
+          if (unread > 0)
+            Positioned(
+              top: -4,
+              left: -4,
+              child: Container(
+                key: const ValueKey('dashboard-notifications-badge'),
+                constraints: const BoxConstraints(minWidth: 21, minHeight: 21),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD96C5F),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: context.pal.background, width: 2),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  unread > 99 ? '۹۹+' : FaNum.ofInt(unread),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+void _showNotificationsSheet(
+  BuildContext context,
+  DashboardProvider dashboard,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AnimatedBuilder(
+        animation: dashboard,
+        builder: (context, _) {
+          final notifications = dashboard.notifications;
+          final unread = dashboard.unreadNotificationCount;
+          final pal = context.pal;
+          return Container(
+            key: const ValueKey('dashboard-notifications-sheet'),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .82,
+            ),
+            decoration: BoxDecoration(
+              color: pal.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(30),
+              ),
+              border: Border.all(color: pal.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: pal.borderStrong,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          color: _black,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const HugeIcon(
+                          icon: HugeIcons.strokeRoundedNotification01,
+                          color: _lime,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'اعلان‌ها',
+                              style: TextStyle(
+                                fontFamily: 'Lalezar',
+                                fontSize: 22,
+                                height: 1.1,
+                                color: pal.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              unread == 0
+                                  ? 'همه خوانده شده‌اند'
+                                  : '${FaNum.ofInt(unread)} اعلان خوانده‌نشده',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: pal.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (unread > 0)
+                        TextButton.icon(
+                          key: const ValueKey(
+                            'dashboard-notifications-mark-all',
+                          ),
+                          onPressed: dashboard.markAllNotificationsRead,
+                          icon: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCheckmarkCircle01,
+                            size: 17,
+                          ),
+                          label: const Text('همه خوانده شد'),
+                        ),
+                      IconButton(
+                        tooltip: 'بستن',
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                        icon: HugeIcon(
+                          icon: HugeIcons.strokeRoundedCancel01,
+                          color: pal.textMuted,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: pal.border),
+                Flexible(
+                  child: notifications.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(28, 34, 28, 44),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 68,
+                                height: 68,
+                                decoration: BoxDecoration(
+                                  color: _lime.withValues(alpha: .22),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const HugeIcon(
+                                  icon:
+                                      HugeIcons.strokeRoundedCheckmarkCircle01,
+                                  color: _limeDeep,
+                                  size: 32,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'اعلانی ندارید',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: pal.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'سررسید چک و فاکتور، مرخصی، لایسنس و پیگیری‌ها اینجا نمایش داده می‌شوند.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.7,
+                                  color: pal.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
+                          itemCount: notifications.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 9),
+                          itemBuilder: (context, i) => _NotificationTile(
+                            notification: notifications[i],
+                            onTap: () async {
+                              final route = notifications[i].route;
+                              await dashboard.markNotificationRead(
+                                notifications[i].id,
+                              );
+                              if (!sheetContext.mounted) return;
+                              Navigator.of(sheetContext).pop();
+                              if (context.mounted) context.push(route);
+                            },
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class _NotificationTile extends StatelessWidget {
+  const _NotificationTile({required this.notification, required this.onTap});
+  final DashboardNotification notification;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final (icon, color) = switch (notification.kind) {
+      DashboardNotificationKind.check => (
+        HugeIcons.strokeRoundedMoneyReceive01,
+        pal.warning,
+      ),
+      DashboardNotificationKind.invoice => (
+        HugeIcons.strokeRoundedInvoice01,
+        pal.danger,
+      ),
+      DashboardNotificationKind.leave => (
+        HugeIcons.strokeRoundedBeach02,
+        pal.purple,
+      ),
+      DashboardNotificationKind.license => (
+        HugeIcons.strokeRoundedDiamond,
+        pal.primaryDeep,
+      ),
+      DashboardNotificationKind.followUp => (
+        HugeIcons.strokeRoundedCustomerSupport,
+        pal.info,
+      ),
+    };
+    return Material(
+      color: notification.isRead
+          ? pal.surfaceAlt.withValues(alpha: .55)
+          : _lime.withValues(alpha: pal.isDark ? .12 : .18),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: notification.isUrgent && !notification.isRead
+                  ? pal.danger.withValues(alpha: .45)
+                  : pal.border,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: pal.isDark ? .2 : .13),
+                  shape: BoxShape.circle,
+                ),
+                child: HugeIcon(icon: icon, color: color, size: 21),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notification.title,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: notification.isRead
+                                  ? FontWeight.w700
+                                  : FontWeight.w900,
+                              color: pal.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (!notification.isRead)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFD96C5F),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      notification.message,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.65,
+                        color: pal.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      JalaliDate.fromDateTime(notification.date).long,
+                      style: TextStyle(fontSize: 10.5, color: pal.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedArrowLeft01,
+                color: pal.textMuted,
+                size: 17,
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -282,7 +632,7 @@ class _ThemeToggleButton extends StatelessWidget {
           height: 48,
           child: Center(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 350),
+              duration: const Duration(milliseconds: 550),
               transitionBuilder: (child, anim) => RotationTransition(
                 turns: Tween(begin: .6, end: 1.0).animate(anim),
                 child: FadeTransition(opacity: anim, child: child),
@@ -330,46 +680,76 @@ class _Hero extends StatelessWidget {
     final salesLabel = dashboard.period == DashboardPeriod.today
         ? 'فروش امروز'
         : 'فروش ${dashboard.period.label}';
-    // زبانهٔ لیمویی زیر کانتینر اول: تاریخ جلالی و خلاصهٔ امروز کسب‌وکار
-    // با دادهٔ واقعی (فاکتور و فروش امروز و پرسنل حاضر).
-    final summary =
-        '${FaNum.ofInt(dashboard.todayInvoiceCount)} فاکتور · '
-        'فروش ${_moneyShort(dashboard.todaySales.toDouble())} · '
-        '${FaNum.ofInt(dashboard.presentCount)} از '
-        '${FaNum.ofInt(dashboard.totalEmployees)} حاضر';
+    final dark = context.pal.isDark;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned(
-          left: 14,
-          right: 14,
+          left: 24,
+          right: 24,
           bottom: 0,
-          child: Container(
-            key: const ValueKey('dashboard-lime-tab'),
-            height: 76,
-            alignment: Alignment.bottomCenter,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            decoration: BoxDecoration(
-              color: _lime,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(24),
+          child: TweenAnimationBuilder<double>(
+            key: const ValueKey('dashboard-lime-tab-entrance'),
+            tween: Tween(begin: 0, end: 1),
+            duration: AppMotion.reduced(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 900),
+            curve: const Interval(.12, 1, curve: Curves.easeOutCubic),
+            builder: (context, t, child) => Opacity(
+              opacity: t.clamp(0, 1),
+              child: Transform.translate(
+                // ورود نرم از زیر کانتینر و بالا آمدن تا جای نهایی.
+                offset: Offset(0, 24 * (1 - t)),
+                child: child,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: _lime.withValues(alpha: .45),
-                  blurRadius: 22,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
-            child: _LimeTabText(
-              dateLabel: '${jalali.weekdayName} ${jalali.long}',
-              summary: summary,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(20),
+              ),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(
+                  sigmaX: dark ? 14 : 0,
+                  sigmaY: dark ? 14 : 0,
+                ),
+                child: Container(
+                  key: const ValueKey('dashboard-lime-tab'),
+                  height: 50,
+                  alignment: Alignment.bottomCenter,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 7),
+                  decoration: BoxDecoration(
+                    // تاریک: گلس شفاف خنثی، بدون سفیدی و بدون ته‌رنگ لیمویی.
+                    color: dark ? Colors.white.withValues(alpha: .08) : _lime,
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(20),
+                    ),
+                    border: dark
+                        ? Border.all(
+                            color: Colors.white.withValues(alpha: .18),
+                            width: .8,
+                          )
+                        : null,
+                    boxShadow: dark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: _lime.withValues(alpha: .4),
+                              blurRadius: 18,
+                              offset: const Offset(0, 7),
+                            ),
+                          ],
+                  ),
+                  child: _LimeTabText(
+                    dateLabel: '${jalali.weekdayName} ${jalali.long}',
+                    dark: dark,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(bottom: 46),
+          padding: const EdgeInsets.only(bottom: 29),
           child: BlackGlassContainer(
             radius: 28,
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -443,82 +823,36 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// متن زبانهٔ لیمویی: تاریخ جلالی و ساعت زنده (هر ثانیه به‌روز می‌شود)
-/// در خط اول و خلاصهٔ امروز کسب‌وکار در خط دوم.
-class _LimeTabText extends StatefulWidget {
-  const _LimeTabText({required this.dateLabel, required this.summary});
+/// متن زبانه: فقط تاریخ جلالی؛ بدون ساعت، ثانیه و خلاصه.
+class _LimeTabText extends StatelessWidget {
+  const _LimeTabText({required this.dateLabel, required this.dark});
   final String dateLabel;
-  final String summary;
-
-  @override
-  State<_LimeTabText> createState() => _LimeTabTextState();
-}
-
-class _LimeTabTextState extends State<_LimeTabText> {
-  Timer? _timer;
-  DateTime _now = DateTime.now();
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  String get _clock {
-    String two(int v) => v.toString().padLeft(2, '0');
-    return FaNum.convert(
-      '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}',
-    );
-  }
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final color = dark ? Colors.white : _black;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedSparkles,
-              size: 15,
-              color: _black,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                '${widget.dateLabel} · ساعت $_clock',
-                key: const ValueKey('dashboard-lime-tab-clock'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: _black,
-                ),
-              ),
-            ),
-          ],
+        HugeIcon(
+          icon: HugeIcons.strokeRoundedCalendar03,
+          size: 14,
+          color: color,
         ),
-        const SizedBox(height: 2),
-        Text(
-          widget.summary,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF2E3A12),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            dateLabel,
+            key: const ValueKey('dashboard-lime-tab-date'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
           ),
         ),
       ],

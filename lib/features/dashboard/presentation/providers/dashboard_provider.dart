@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/utils/fa_num.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/jalali.dart';
 import '../../../../data/local/app_database.dart';
 import '../../../../data/models/employee.dart';
@@ -74,6 +77,32 @@ class WeekDaySales {
       JalaliDate.weekdayShortNames[JalaliDate.fromDateTime(date).weekday];
 }
 
+/// نوع اعلان واقعی پیشخوان.
+enum DashboardNotificationKind { check, invoice, leave, license, followUp }
+
+/// یک اعلان ساخته‌شده از دادهٔ واقعی کسب‌وکار؛ دادهٔ نمونه ندارد.
+class DashboardNotification {
+  const DashboardNotification({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.message,
+    required this.route,
+    required this.date,
+    required this.isRead,
+    required this.isUrgent,
+  });
+
+  final String id;
+  final DashboardNotificationKind kind;
+  final String title;
+  final String message;
+  final String route;
+  final DateTime date;
+  final bool isRead;
+  final bool isUrgent;
+}
+
 /// وضعیت پیشخوان؛ همهٔ اعداد از دادهٔ واقعی
 /// [BusinessSuiteProvider] و [AppDatabase] محاسبه می‌شوند.
 /// دادهٔ خالی یعنی صفر و حالت خالی طراحی‌شده — هیچ عدد نمونه‌ای نیست.
@@ -81,7 +110,11 @@ class DashboardProvider extends ChangeNotifier {
   DashboardProvider(this._business, this._db) {
     _business.addListener(_forward);
     _db.addListener(_forward);
+    _loadReadNotifications();
   }
+
+  static const _readNotificationsKey = 'dashboard_read_notifications';
+  Set<String> _readNotificationIds = {};
 
   final BusinessSuiteProvider _business;
   final AppDatabase _db;
@@ -288,6 +321,200 @@ class DashboardProvider extends ChangeNotifier {
   List<CustomerFollowUp> get upcomingFollowUps => _business.upcomingFollowUps;
   List<CustomerFollowUp> get latestFollowUps =>
       _business.latestFollowUps.take(3).toList();
+
+  // ------------------------------------------------------------ اعلان‌ها
+  /// اعلان‌های واقعی: چک و فاکتور سررسید، مرخصی در انتظار،
+  /// پایان/تمدید لایسنس و پیگیری‌های نزدیک یا گذشته.
+  List<DashboardNotification> get notifications {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final items = <DashboardNotification>[];
+
+    DashboardNotification item({
+      required String id,
+      required DashboardNotificationKind kind,
+      required String title,
+      required String message,
+      required String route,
+      required DateTime date,
+      bool urgent = false,
+    }) => DashboardNotification(
+      id: id,
+      kind: kind,
+      title: title,
+      message: message,
+      route: route,
+      date: date,
+      isRead: _readNotificationIds.contains(id),
+      isUrgent: urgent,
+    );
+
+    for (final check in _business.checks) {
+      if (check.status != CheckStatus.pending ||
+          check.daysUntilDue > _business.checkReminderDays) {
+        continue;
+      }
+      final overdue = check.isOverdue;
+      final when = JalaliDate.fromDateTime(check.dueAt).relativeLabel();
+      final who = check.customerName.trim().isEmpty
+          ? 'بدون نام'
+          : check.customerName.trim();
+      items.add(
+        item(
+          id: 'check:${check.id}:${check.dueAt.toIso8601String()}',
+          kind: DashboardNotificationKind.check,
+          title: overdue ? 'چک سررسیدگذشته' : 'سررسید نزدیک چک',
+          message: '$who · ${Fmt.compactMoney(check.amount)} · سررسید $when',
+          route: '/checks',
+          date: check.dueAt,
+          urgent: overdue,
+        ),
+      );
+    }
+
+    for (final invoice in _business.invoices) {
+      final due = invoice.dueAt;
+      if (due == null ||
+          invoice.remaining <= 0 ||
+          invoice.status == InvoiceStatus.draft) {
+        continue;
+      }
+      final dueDay = DateTime(due.year, due.month, due.day);
+      final days = dueDay.difference(today).inDays;
+      if (days > 3) continue;
+      final overdue = invoice.isOverdue;
+      final who = invoice.customerName.trim().isEmpty
+          ? 'مشتری بدون نام'
+          : invoice.customerName.trim();
+      items.add(
+        item(
+          id: 'invoice:${invoice.id}:${due.toIso8601String()}',
+          kind: DashboardNotificationKind.invoice,
+          title: overdue ? 'فاکتور سررسیدگذشته' : 'سررسید نزدیک فاکتور',
+          message:
+              '$who · فاکتور ${FaNum.convert(invoice.number)} · مانده ${Fmt.compactMoney(invoice.remaining)} · ${JalaliDate.fromDateTime(due).relativeLabel()}',
+          route: '/invoices/${invoice.id}/edit',
+          date: due,
+          urgent: overdue,
+        ),
+      );
+    }
+
+    for (final request in _business.requests) {
+      if (request.kind != RequestKind.leave ||
+          request.status != RequestStatus.pending) {
+        continue;
+      }
+      items.add(
+        item(
+          id: 'leave:${request.id}:${request.createdAt.toIso8601String()}',
+          kind: DashboardNotificationKind.leave,
+          title: 'درخواست مرخصی در انتظار',
+          message:
+              '${request.employeeName} · مرخصی ${request.leaveType.label} · ${JalaliDate.fromDateTime(request.date).long}',
+          route: '/attendance',
+          date: request.date,
+          urgent: !request.date.isAfter(today),
+        ),
+      );
+    }
+
+    final license = _business.annualLicense;
+    if (license.isExpired) {
+      items.add(
+        item(
+          id: 'license:expired:${license.expiresAt!.toIso8601String()}',
+          kind: DashboardNotificationKind.license,
+          title: 'لایسنس سالانه تمام شده',
+          message: 'برای ادامهٔ استفاده، لایسنس را تمدید کنید.',
+          route: '/subscription',
+          date: license.expiresAt!,
+          urgent: true,
+        ),
+      );
+    } else if (license.renewalDue) {
+      items.add(
+        item(
+          id: 'license:renewal:${license.expiresAt!.toIso8601String()}',
+          kind: DashboardNotificationKind.license,
+          title: 'تمدید لایسنس نزدیک است',
+          message:
+              '${FaNum.ofInt(license.daysLeft)} روز تا پایان لایسنس سالانه مانده است.',
+          route: '/subscription',
+          date: license.expiresAt!,
+        ),
+      );
+    }
+
+    final followUpLimit = today.add(const Duration(days: 2));
+    for (final followUp in _business.followUps) {
+      if (!followUp.status.isOpen ||
+          !followUp.scheduledAt.isBefore(followUpLimit)) {
+        continue;
+      }
+      final overdue = followUp.scheduledAt.isBefore(today);
+      items.add(
+        item(
+          id: 'follow-up:${followUp.id}:${followUp.scheduledAt.toIso8601String()}',
+          kind: DashboardNotificationKind.followUp,
+          title: overdue ? 'پیگیری انجام‌نشده' : 'پیگیری نزدیک',
+          message:
+              '${followUp.customerName} · ${JalaliDate.fromDateTime(followUp.scheduledAt).relativeLabel()} ساعت ${Fmt.clock(followUp.scheduledAt)}',
+          route: '/follow-ups',
+          date: followUp.scheduledAt,
+          urgent: overdue,
+        ),
+      );
+    }
+
+    items.sort((a, b) {
+      if (a.isRead != b.isRead) return a.isRead ? 1 : -1;
+      if (a.isUrgent != b.isUrgent) return a.isUrgent ? -1 : 1;
+      return a.date.compareTo(b.date);
+    });
+    return items;
+  }
+
+  int get unreadNotificationCount =>
+      notifications.where((n) => !n.isRead).length;
+
+  Future<void> _loadReadNotifications() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _readNotificationIds =
+          (prefs.getStringList(_readNotificationsKey) ?? const []).toSet();
+      notifyListeners();
+    } catch (_) {
+      // خوانده‌شدن اعلان نباید مانع بازشدن پیشخوان شود.
+    }
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    if (!_readNotificationIds.add(id)) return;
+    notifyListeners();
+    await _persistReadNotifications();
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    final before = _readNotificationIds.length;
+    _readNotificationIds.addAll(notifications.map((n) => n.id));
+    if (_readNotificationIds.length == before) return;
+    notifyListeners();
+    await _persistReadNotifications();
+  }
+
+  Future<void> _persistReadNotifications() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // فقط شناسه‌های اعلان‌های فعلی نگه داشته می‌شوند تا حافظه بی‌نهایت رشد نکند.
+      final current = notifications.map((n) => n.id).toSet();
+      _readNotificationIds = _readNotificationIds.intersection(current);
+      await prefs.setStringList(
+        _readNotificationsKey,
+        _readNotificationIds.toList(),
+      );
+    } catch (_) {}
+  }
 
   String get accountName => _db.currentAccessAccount.name;
   SubscriptionPlan get plan => _business.plan;
