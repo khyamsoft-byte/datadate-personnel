@@ -860,28 +860,24 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(999),
                       child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                         child: Container(
                           height: 68,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(999),
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                _black.withValues(alpha: 0.86),
-                                _black.withValues(alpha: 0.94),
-                              ],
-                            ),
+                            // Frosted monochromatic glass: flat tint,
+                            // no gradient, subtle edge highlight.
+                            color: _black.withValues(alpha: 0.82),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              width: 1.2,
+                              color: Colors.white.withValues(alpha: 0.14),
+                              width: 1,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.28),
-                                blurRadius: 24,
-                                offset: const Offset(0, 10),
+                                color: Colors.black.withValues(alpha: 0.16),
+                                blurRadius: 32,
+                                spreadRadius: -6,
+                                offset: const Offset(0, 12),
                               ),
                             ],
                           ),
@@ -989,7 +985,7 @@ class _NavCrystalBackdrop extends StatelessWidget {
     return ClipRect(
       key: const ValueKey('nav-crystal-backdrop'),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -997,8 +993,8 @@ class _NavCrystalBackdrop extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: [
                 frost.withValues(alpha: 0),
-                frost.withValues(alpha: dark ? .10 : .16),
-                frost.withValues(alpha: dark ? .22 : .34),
+                frost.withValues(alpha: dark ? .06 : .10),
+                frost.withValues(alpha: dark ? .14 : .22),
               ],
               stops: const [0, .45, 1],
             ),
@@ -1011,7 +1007,7 @@ class _NavCrystalBackdrop extends StatelessWidget {
                 gradient: LinearGradient(
                   colors: [
                     Colors.white.withValues(alpha: 0),
-                    Colors.white.withValues(alpha: .28),
+                    Colors.white.withValues(alpha: .14),
                     Colors.white.withValues(alpha: 0),
                   ],
                 ),
@@ -1034,27 +1030,19 @@ class _LiquidBubble extends StatelessWidget {
     return GlassContainer(
       useOwnLayer: true,
       shape: const LiquidRoundedSuperellipse(borderRadius: 999),
-      color: Colors.white.withValues(alpha: .06),
+      color: Colors.white.withValues(alpha: .10),
       settings: LiquidGlassSettings(
-        glassColor: Colors.white.withValues(alpha: .06),
-        blur: 2.5,
-        saturation: 1.2,
-        backerColor: Colors.white.withValues(alpha: .06),
+        glassColor: Colors.white.withValues(alpha: .10),
+        blur: 6,
+        saturation: 1,
+        backerColor: Colors.white.withValues(alpha: .08),
       ),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [
-              Colors.white.withValues(alpha: .10),
-              Colors.white.withValues(alpha: .04),
-              _lime.withValues(alpha: .08),
-            ],
-          ),
+          color: Colors.white.withValues(alpha: .08),
           border: Border.all(
-            color: Colors.white.withValues(alpha: .55),
+            color: Colors.white.withValues(alpha: .32),
             width: 1,
           ),
         ),
@@ -1069,7 +1057,7 @@ class _LiquidBubble extends StatelessWidget {
               gradient: LinearGradient(
                 colors: [
                   Colors.white.withValues(alpha: 0),
-                  Colors.white.withValues(alpha: .85),
+                  Colors.white.withValues(alpha: .45),
                   Colors.white.withValues(alpha: 0),
                 ],
               ),
@@ -1112,7 +1100,7 @@ class _NavSlot extends StatelessWidget {
                   HugeIcon(
                     icon: destination.icon,
                     size: 24,
-                    color: selected ? _lime : const Color(0xFF9A9AA2),
+                    color: selected ? Colors.white : const Color(0xFFB9B9C0),
                   ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 380),
@@ -1165,9 +1153,10 @@ class _AddButton extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: _lime.withValues(alpha: 0.45),
-                  blurRadius: 22,
-                  offset: const Offset(0, 8),
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 24,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 10),
                 ),
               ],
             ),
@@ -1184,10 +1173,10 @@ class _AddButton extends StatelessWidget {
               tintColor: _lime,
               useOwnLayer: true,
               settings: LiquidGlassSettings(
-                glassColor: _lime.withValues(alpha: .88),
-                blur: 5,
-                saturation: 1.25,
-                backerColor: _lime.withValues(alpha: .92),
+                glassColor: _lime.withValues(alpha: .84),
+                blur: 8,
+                saturation: 1,
+                backerColor: _lime.withValues(alpha: .88),
               ),
               semanticLabel: label,
             ),
