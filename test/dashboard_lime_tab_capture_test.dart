@@ -87,7 +87,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 700));
       expect(find.byKey(const ValueKey('dashboard-lime-tab')), findsOne);
       expect(
-          find.byKey(const ValueKey('dashboard-lime-tab-clock')), findsOne);
+          find.byKey(const ValueKey('dashboard-lime-tab-date')), findsOne);
+      expect(find.textContaining('ساعت'), findsNothing);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('dashboard-lime-tab'))).height,
+        50,
+      );
       await capture('60-dashboard-lime-tab-$tag');
     }
   });
