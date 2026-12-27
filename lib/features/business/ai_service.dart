@@ -469,6 +469,15 @@ class AiService {
         qty = (_wordNumbers[wordQtyMatch.group(1)!] ?? 1).toDouble();
         unit = wordQtyMatch.group(2) == 'تا' ? 'عدد' : wordQtyMatch.group(2)!;
         rest = rest.replaceFirst(wordQtyMatch.group(0)!, ' ');
+      } else {
+        // «یه کوتاهی مو» / «دو شامپو»: عدد گفتاری آغاز بخش، تعداد است.
+        final leading = RegExp(
+          '^(${_wordNumbers.keys.join('|')})\\s+(.+)\$',
+        ).firstMatch(rest.trim());
+        if (leading != null) {
+          qty = (_wordNumbers[leading.group(1)!] ?? 1).toDouble();
+          rest = leading.group(2)!.trim();
+        }
       }
 
       final name = rest

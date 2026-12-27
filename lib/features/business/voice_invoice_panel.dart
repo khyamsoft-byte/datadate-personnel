@@ -463,13 +463,13 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
           const SizedBox(height: 12),
           TextField(
             controller: _transcript,
-            maxLines: 2,
+            maxLines: 1,
             onChanged: (_) => setState(() {}),
             style: vazir(13.5, const Color(0xFF1C1C1E)),
             decoration: InputDecoration(
               labelText: _recognizer.supported
                   ? 'متن فاکتور (قابل ویرایش)'
-                  : 'تشخیص گفتار در دسترس نیست؛ متن فاکتور را بنویسید',
+                  : 'متن فاکتور را بنویسید',
               hintText: 'برای آقای رضایی دو تا شامپو ۱۸۰ تومن',
               filled: true,
               fillColor: Colors.white,
@@ -585,7 +585,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               ],
             ),
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 '${FaNum.convert(amountText(_items[i].toItem().qty))} × ${_items[i].name.text} = ${Fmt.money(_items[i].toItem().gross)}',
                 style: vazir(11.5, const Color(0xFF76767E)),
@@ -748,8 +748,12 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
   }
 
   /// باکس صدا در پایین صفحه؛ دسترسی آسان شست.
+  /// هندسه دقیق و متقارن مطابق مرجع: دایرهٔ بیکار با دو لبهٔ هم‌مرکز و
+  /// میکروفون دقیقاً وسط؛ قرص ضبط با ارتفاع ثابت، دکمهٔ توقف دایره‌ای با
+  /// فاصلهٔ یکسان از بالا/پایین/لبه، تایمر وسط واقعی و میکروفون هم‌خط.
   Widget _voiceBox() {
     final estimated = _recording && !_recognizer.levelIsReal;
+    const boxHeight = 88.0;
     return SafeArea(
       top: false,
       child: Padding(
@@ -811,13 +815,13 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 560),
                   curve: Curves.elasticOut,
-                  width: _recording ? double.infinity : 84,
-                  height: _recording ? 88 : 84,
+                  width: _recording ? double.infinity : boxHeight,
+                  height: boxHeight,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(boxHeight / 2),
                     color: Colors.white.withValues(alpha: .13),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: .5),
+                      color: Colors.white.withValues(alpha: .55),
                       width: 1.2,
                     ),
                     boxShadow: [
@@ -826,95 +830,163 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                             (_recording
                                     ? const Color(0xFFF04BC8)
                                     : BizColors.lime)
-                                .withValues(alpha: .28 + _level * .3),
-                        blurRadius: 30 + _level * 26,
-                        offset: const Offset(0, 10),
+                                .withValues(alpha: .22 + _level * .22),
+                        blurRadius: 22 + _level * 18,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(boxHeight / 2),
                     child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        if (_recording)
-                          Positioned(
-                            bottom: 0,
-                            right: 22,
-                            left: 22,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 110),
-                              height: 12 + _level * 26,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFFFF8A2A),
-                                    Color(0xFFF04BC8),
-                                    Color(0xFF8F5BFF),
-                                    Color(0xFF59A2E7),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                        // شیشهٔ مات زیرین
                         Positioned.fill(
                           child: BackdropFilter(
                             filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                             child: Container(
-                              color: Colors.black.withValues(alpha: .22),
+                              color: Colors.black.withValues(alpha: .24),
                             ),
                           ),
                         ),
-                        if (!_recording)
-                          Center(child: _micIcon(level: 0, size: 34))
-                        else
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: Row(
-                              children: [
-                                _micIcon(level: _level, size: 30),
-                                const Spacer(),
-                                Text(
-                                  _timerText,
-                                  key: const ValueKey('voice-timer'),
-                                  style: vazir(
-                                    30,
-                                    Colors.white,
-                                    weight: FontWeight.w700,
+                        // نوار نورانی پایین قرص؛ کاملاً داخل قرص بریده می‌شود.
+                        if (_recording)
+                          Positioned(
+                            bottom: 0,
+                            right: 18,
+                            left: 18,
+                            child: ShaderMask(
+                              shaderCallback: (rect) => const LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [Colors.white, Colors.transparent],
+                              ).createShader(rect),
+                              blendMode: BlendMode.dstIn,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 110),
+                                height: 16 + _level * 26,
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Color(0xFFFF8A2A),
+                                      Color(0xFFF04BC8),
+                                      Color(0xFF8F5BFF),
+                                      Color(0xFF59A2E7),
+                                    ],
                                   ),
                                 ),
-                                const Spacer(),
-                                GestureDetector(
-                                  key: const ValueKey('voice-stop'),
-                                  onTap: _stopRecording,
-                                  child: Container(
-                                    width: 62,
-                                    height: 62,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white.withValues(
-                                        alpha: .16,
-                                      ),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: .55,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Container(
-                                      width: 22,
-                                      height: 22,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
+                        // برق لبهٔ بالا (highlight rim)
+                        Positioned(
+                          top: 1,
+                          right: 24,
+                          left: 24,
+                          child: Container(
+                            height: 1.4,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              gradient: LinearGradient(
+                                colors: [
+                                  Colors.white.withValues(alpha: 0),
+                                  Colors.white.withValues(alpha: .75),
+                                  Colors.white.withValues(alpha: 0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!_recording) ...[
+                          // لبهٔ داخلی هم‌مرکز دایرهٔ بیکار
+                          Center(
+                            child: Container(
+                              width: boxHeight - 16,
+                              height: boxHeight - 16,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: .10),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: .45),
+                                  width: 1.1,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Center(child: _micIcon(level: 0, size: 34)),
+                        ] else ...[
+                          // تایمر دقیقاً وسط قرص
+                          Center(
+                            child: Text(
+                              _timerText,
+                              key: const ValueKey('voice-timer'),
+                              textAlign: TextAlign.center,
+                              style: vazir(
+                                30,
+                                Colors.white,
+                                weight: FontWeight.w700,
+                              ).copyWith(height: 1),
+                            ),
+                          ),
+                          // میکروفون سمت راست (شروع RTL)، وسط عمودی
+                          Positioned(
+                            right: 26,
+                            top: 0,
+                            bottom: 0,
+                            width: 36,
+                            child: Center(
+                              child: Transform.translate(
+                                offset: const Offset(0, 2),
+                                child: _micIcon(level: _level, size: 30),
+                              ),
+                            ),
+                          ),
+                          // توقف سمت چپ؛ فاصلهٔ یکسان ۱۳ از بالا، پایین و لبه
+                          Positioned(
+                            left: 13,
+                            top: 13,
+                            width: boxHeight - 26,
+                            height: boxHeight - 26,
+                            child: GestureDetector(
+                              key: const ValueKey('voice-stop'),
+                              onTap: _stopRecording,
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: .16),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: .55),
+                                    width: 1.1,
+                                  ),
+                                ),
+                                child: Container(
+                                  width: boxHeight - 42,
+                                  height: boxHeight - 42,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.black.withValues(alpha: .18),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: .35,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Container(
+                                    width: 21,
+                                    height: 21,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -939,17 +1011,18 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     );
   }
 
-  /// میکروفون که با سطح صدا از پایین قرمز پر می‌شود.
+  /// میکروفون که با سطح صدا از پایین قرمز پر می‌شود؛ قاب ثابت و وسط‌چین.
   Widget _micIcon({required double level, required double size}) {
     return SizedBox(
       width: size,
       height: size,
       child: Stack(
+        alignment: Alignment.center,
         children: [
           HugeIcon(
             icon: HugeIcons.strokeRoundedMic01,
             size: size,
-            color: Colors.white.withValues(alpha: .85),
+            color: Colors.white.withValues(alpha: .9),
           ),
           ClipRect(
             child: Align(
