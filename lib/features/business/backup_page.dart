@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme/app_palette.dart';
@@ -174,6 +175,29 @@ class _BackupPageState extends State<BackupPage> {
     });
   }
 
+  Widget _heroStat(String label, String value) {
+    return GlassPanel(
+      dark: true,
+      radius: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: vazir(13, Colors.white, weight: FontWeight.w800),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: vazir(11, Colors.white70),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
   String _sizeLabel(int? bytes) {
     if (bytes == null) return 'حجم نامشخص';
     if (bytes < 1024) return '${FaNum.ofInt(bytes)} بایت';
@@ -191,14 +215,40 @@ class _BackupPageState extends State<BackupPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
         children: [
-          const BizHero(
+          BizHero(
             title: 'پشتیبان امن در گوگل درایو',
-            subtitle: 'فاکتورها، حضور، درخواست‌ها، اشتراک و تنظیمات',
-            trailing: Biz3dIcon('backup', size: 88),
+            subtitle: 'فاکتورها، مشتری‌ها، کالا، حضور، چک‌ها و تنظیمات',
+            trailing: const Biz3dIcon('backup', size: 88),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _heroStat(
+                    'آخرین بکاپ',
+                    provider.lastBackupAt == null
+                        ? 'هنوز نگرفته‌ای'
+                        : Fmt.jalaliDate(provider.lastBackupAt!),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _heroStat(
+                    'بکاپ خودکار',
+                    provider.backupSchedule.label,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _heroStat(
+                    'نسخه‌های درایو',
+                    FaNum.ofInt(_backups.length),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
           if (_checking)
-            const BizSkeletonList(count: 2)
+            const SizedBox(height: 240, child: BizSkeletonList(count: 2))
           else ...[
             BizCard(
               child: Column(
@@ -349,17 +399,23 @@ class _BackupPageState extends State<BackupPage> {
               ),
             const SectionTitle('پشتیبان‌های درایو'),
             if (!connected)
-              const BizEmptyState(
-                icon3d: 'backup',
-                title: 'برای دیدن پشتیبان‌ها متصل شوید',
-                message:
-                    'پشتیبان‌ها در پوشه پنهان برنامه در گوگل درایو شما نگهداری می‌شوند.',
+              const SizedBox(
+                height: 320,
+                child: BizEmptyState(
+                  icon3d: 'backup',
+                  title: 'برای دیدن پشتیبان‌ها متصل شوید',
+                  message:
+                      'پشتیبان‌ها در پوشه پنهان برنامه در گوگل درایو شما نگهداری می‌شوند.',
+                ),
               )
             else if (_backups.isEmpty)
-              const BizEmptyState(
-                icon3d: 'backup',
-                title: 'هنوز پشتیبانی در درایو نیست',
-                message: 'با دکمه «پشتیبان‌گیری اکنون» اولین نسخه را بسازید.',
+              const SizedBox(
+                height: 320,
+                child: BizEmptyState(
+                  icon3d: 'backup',
+                  title: 'هنوز پشتیبانی در درایو نیست',
+                  message: 'با دکمه «پشتیبان‌گیری اکنون» اولین نسخه را بسازید.',
+                ),
               )
             else
               for (final file in _backups)
@@ -415,6 +471,60 @@ class _BackupPageState extends State<BackupPage> {
                     ),
                   ),
                 ),
+
+            const SectionTitle('مهاجرت و وارد کردن داده'),
+            BizCard(
+              glass: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, step) in const [
+                    'حساب گوگل را متصل کن؛ فقط به پوشهٔ پنهان همین برنامه در درایو دسترسی داریم، نه بقیهٔ فایل‌هایت.',
+                    'از فهرست پشتیبان‌های درایو، جدیدترین نسخه را انتخاب و «بازیابی» را بزن؛ دادهٔ فعلی جایگزین می‌شود.',
+                    'اگر فایل پشتیبان JSON داری، از بخش «فایل محلی JSON» آن را انتخاب یا بچسبان.',
+                    'برای آوردن کالا و مشتری از اکسل، از ایمپورت چهارمرحله‌ای استفاده کن.',
+                  ].indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: const BoxDecoration(
+                              color: BizColors.black,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              FaNum.ofInt(i + 1),
+                              style: vazir(
+                                12.5,
+                                BizColors.lime,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              step,
+                              style: vazir(12.5, pal.textPrimary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  BizButton(
+                    label: 'ایمپورت کالا و مشتری از اکسل',
+                    icon: HugeIcons.strokeRoundedFileImport,
+                    expand: true,
+                    onPressed: () => context.go('/import'),
+                  ),
+                ],
+              ),
+            ),
             const SectionTitle('فایل محلی JSON'),
             BizCard(
               child: Column(
