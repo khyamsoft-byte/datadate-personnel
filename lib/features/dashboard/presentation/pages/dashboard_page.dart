@@ -747,7 +747,8 @@ class _Hero extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 29),
-          child: _CurvedHeroContainer(
+          child: BlackGlassContainer(
+            radius: 28,
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -801,96 +802,6 @@ class _Hero extends StatelessWidget {
   }
 }
 
-
-/// کانتینر اول با برش منحنی بالا-راست؛ چارت نیم‌دایره داخل منحنی
-/// (روی پس‌زمینهٔ صفحه) می‌نشیند و ساعت و KPIها روی بدنهٔ مشکی‌اند.
-class _CurvedHeroContainer extends StatelessWidget {
-  const _CurvedHeroContainer({required this.child, required this.padding});
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    const clipper = _HeroNotchClipper();
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ClipPath(
-            clipper: clipper,
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [Color(0xFF232B12), _black, _black],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(painter: _HeroNotchBorderPainter()),
-          ),
-        ),
-        Padding(padding: padding, child: child),
-      ],
-    );
-  }
-}
-
-Path _heroNotchPath(Size size) {
-  const r = 28.0;
-  // لبهٔ منحنی: از بالای بلوک ساعت (چپ) با قوس مقعر به سقف ردیف KPI می‌رسد.
-  final notchX = math.min(size.width * .40, size.width - 190);
-  const notchY = 134.0;
-  return Path()
-    ..moveTo(r, 0)
-    ..lineTo(notchX, 0)
-    ..quadraticBezierTo(notchX, notchY, notchX + 82, notchY)
-    ..lineTo(size.width - r, notchY)
-    ..quadraticBezierTo(size.width, notchY, size.width, notchY + r)
-    ..lineTo(size.width, size.height - r)
-    ..quadraticBezierTo(
-      size.width,
-      size.height,
-      size.width - r,
-      size.height,
-    )
-    ..lineTo(r, size.height)
-    ..quadraticBezierTo(0, size.height, 0, size.height - r)
-    ..lineTo(0, r)
-    ..quadraticBezierTo(0, 0, r, 0)
-    ..close();
-}
-
-class _HeroNotchClipper extends CustomClipper<Path> {
-  const _HeroNotchClipper();
-  @override
-  Path getClip(Size size) => _heroNotchPath(size);
-  @override
-  bool shouldReclip(_HeroNotchClipper old) => false;
-}
-
-class _HeroNotchBorderPainter extends CustomPainter {
-  const _HeroNotchBorderPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-      _heroNotchPath(size),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.white.withValues(alpha: .14),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_HeroNotchBorderPainter old) => false;
-}
 
 /// متن زبانه: فقط تاریخ جلالی؛ بدون ساعت، ثانیه و خلاصه.
 class _LimeTabText extends StatelessWidget {
