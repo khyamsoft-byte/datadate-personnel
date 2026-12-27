@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_buttons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page.dart';
 import '../../../../core/widgets/badges.dart';
+import '../../../business/ai_settings_card.dart';
 import '../../../business/business_models.dart';
 import '../../../business/business_provider.dart';
 import '../../../business/image_picker_helper.dart';
@@ -387,16 +388,17 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               Row(
                 children: [
-                  Image.asset('assets/icons3d/license-diamond.png', width: 52, height: 52),
+                  Image.asset(
+                    'assets/icons3d/license-diamond.png',
+                    width: 52,
+                    height: 52,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'لایسنس سالانه',
-                          style: lalezar(20, Colors.white),
-                        ),
+                        Text('لایسنس سالانه', style: lalezar(20, Colors.white)),
                         Text(
                           lic.isActive
                               ? '${FaNum.ofInt(lic.daysLeft)} روز مانده • ${FaNum.ofInt(lic.devices.length)} از ۲ دستگاه'
@@ -412,7 +414,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
               const SizedBox(height: 14),
-              for (final feature in const ['همهٔ امکانات باز است', 'حداکثر دو دستگاه', 'مهلت آفلاین ۷ روزه'])
+              for (final feature in const [
+                'همهٔ امکانات باز است',
+                'حداکثر دو دستگاه',
+                'مهلت آفلاین ۷ روزه',
+              ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 7),
                   child: Row(
@@ -596,6 +602,8 @@ class _SettingsPageState extends State<SettingsPage> {
         _livePreview(general),
         _sectionHeader('حضور و غیاب', sideNote: 'روش ثبت ورود و خروج'),
         const _AttendanceSettingsCard(),
+        _sectionHeader('هوش مصنوعی', sideNote: 'کلید خودتان؛ پیش‌فرض خاموش'),
+        const AiSettingsCard(showAssistantLink: true),
         _sectionHeader('کمک و آموزش'),
         BizCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1083,13 +1091,14 @@ class _SettingsPageState extends State<SettingsPage> {
         pal.primaryBright,
         '/business-reports',
       ),
-      _SettingEntry(
-        'دستیار هوش مصنوعی',
-        'فعال‌سازی با کلید خودتان؛ پیش‌فرض خاموش',
-        HugeIcons.strokeRoundedSparkles,
-        pal.purple,
-        '/ai',
-      ),
+      if (context.watch<BusinessSuiteProvider>().aiSettings.enabled)
+        _SettingEntry(
+          'دستیار هوش مصنوعی',
+          'فعال‌سازی با کلید خودتان؛ پیش‌فرض خاموش',
+          HugeIcons.strokeRoundedSparkles,
+          pal.purple,
+          '/ai',
+        ),
       _SettingEntry(
         'گزارش فعالیت‌ها',
         'ردگیری رویدادهای سیستم',

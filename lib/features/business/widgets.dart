@@ -470,6 +470,7 @@ class BizTextField extends StatelessWidget {
     this.maxLines = 1,
     this.onChanged,
     this.suffix,
+    this.suffixIcon,
     this.obscure = false,
   });
 
@@ -480,6 +481,7 @@ class BizTextField extends StatelessWidget {
   final int maxLines;
   final ValueChanged<String>? onChanged;
   final String? suffix;
+  final Widget? suffixIcon;
   final bool obscure;
 
   @override
@@ -498,6 +500,7 @@ class BizTextField extends StatelessWidget {
           labelText: label,
           hintText: hint,
           suffixText: suffix,
+          suffixIcon: suffixIcon,
           labelStyle: vazir(13, pal.textSecondary),
           hintStyle: vazir(13, pal.textMuted),
           suffixStyle: vazir(12, pal.textMuted),

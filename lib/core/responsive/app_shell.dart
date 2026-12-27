@@ -281,8 +281,10 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final database = context.watch<AppDatabase>();
+    final aiEnabled = _maybeBusiness(context)?.aiSettings.enabled ?? false;
     final destinations = appDestinations
         .where((item) => database.canOpenNavigation(item.route))
+        .where((item) => aiEnabled || item.route != '/ai')
         .toList();
     final useSidebar = width >= Breakpoints.tablet;
     final pal = context.pal;
@@ -661,7 +663,10 @@ class _SubscriptionCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [_lime.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.05)],
+              colors: [
+                _lime.withValues(alpha: 0.22),
+                Colors.white.withValues(alpha: 0.05),
+              ],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
@@ -670,19 +675,40 @@ class _SubscriptionCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Image.asset('assets/icons3d/license-diamond.png', width: 38, height: 38),
+              Image.asset(
+                'assets/icons3d/license-diamond.png',
+                width: 38,
+                height: 38,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('لایسنس سالانه', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                    const Text(
+                      'لایسنس سالانه',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(subtitle, style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.white70,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, color: _lime, size: 17),
+              const HugeIcon(
+                icon: HugeIcons.strokeRoundedArrowLeft01,
+                color: _lime,
+                size: 17,
+              ),
             ],
           ),
         ),

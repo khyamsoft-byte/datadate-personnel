@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>برای ساخت فاکتور صوتی، هنگام ضبط از میکروفون استفاده می‌شود.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>برای تبدیل گفتار فارسی به متن فاکتور استفاده می‌شود.</string>
 </dict>
 </plist>

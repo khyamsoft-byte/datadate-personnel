@@ -38,35 +38,118 @@ enum SubscriptionPlan {
   );
 }
 
-
 /// دستگاه متصل به لایسنس سالانه (حداکثر دو دستگاه).
 class LicenseDevice {
-  const LicenseDevice({required this.id, required this.name, required this.platform, required this.connectedAt, this.isCurrent=false});
-  final String id; final String name; final String platform; final DateTime connectedAt; final bool isCurrent;
-  LicenseDevice copyWith({bool? isCurrent}) => LicenseDevice(id:id,name:name,platform:platform,connectedAt:connectedAt,isCurrent:isCurrent??this.isCurrent);
-  Map<String,dynamic> toJson()=>{'id':id,'name':name,'platform':platform,'connectedAt':connectedAt.toIso8601String(),'isCurrent':isCurrent};
-  static LicenseDevice fromJson(Map<String,dynamic> j)=>LicenseDevice(id:j['id']?.toString()??'',name:j['name']?.toString()??'دستگاه',platform:j['platform']?.toString()??'',connectedAt:DateTime.tryParse(j['connectedAt']?.toString()??'')??DateTime.now(),isCurrent:j['isCurrent']==true);
+  const LicenseDevice({
+    required this.id,
+    required this.name,
+    required this.platform,
+    required this.connectedAt,
+    this.isCurrent = false,
+  });
+  final String id;
+  final String name;
+  final String platform;
+  final DateTime connectedAt;
+  final bool isCurrent;
+  LicenseDevice copyWith({bool? isCurrent}) => LicenseDevice(
+    id: id,
+    name: name,
+    platform: platform,
+    connectedAt: connectedAt,
+    isCurrent: isCurrent ?? this.isCurrent,
+  );
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'platform': platform,
+    'connectedAt': connectedAt.toIso8601String(),
+    'isCurrent': isCurrent,
+  };
+  static LicenseDevice fromJson(Map<String, dynamic> j) => LicenseDevice(
+    id: j['id']?.toString() ?? '',
+    name: j['name']?.toString() ?? 'دستگاه',
+    platform: j['platform']?.toString() ?? '',
+    connectedAt:
+        DateTime.tryParse(j['connectedAt']?.toString() ?? '') ?? DateTime.now(),
+    isCurrent: j['isCurrent'] == true,
+  );
 }
 
 /// تنها طرح فروش: یک لایسنس سالانه، همه امکانات، حداکثر دو دستگاه.
 class AnnualLicense {
-  const AnnualLicense({this.keyMasked='',this.activatedAt,this.expiresAt,this.annualPrice=4900000,this.devices=const[],this.lastValidatedAt});
-  static const int maxDevices=2;
-  static const int durationDays=365;
-  static const int offlineGraceDays=7;
-  static const int renewalReminderDays=30;
-  final String keyMasked; final DateTime? activatedAt; final DateTime? expiresAt;
-  final int annualPrice; final List<LicenseDevice> devices; final DateTime? lastValidatedAt;
-  bool get isActive => expiresAt!=null && expiresAt!.isAfter(DateTime.now());
-  bool get isExpired => expiresAt!=null && !isActive;
-  int get daysLeft { if(expiresAt==null) return 0; final d=expiresAt!.difference(DateTime.now()).inDays; return d<0?0:d; }
-  int get daysUsed { if(activatedAt==null) return 0; final d=DateTime.now().difference(activatedAt!).inDays; return d<0?0:(d>durationDays?durationDays:d); }
-  double get yearProgress => (daysUsed/durationDays).clamp(0,1).toDouble();
-  bool get renewalDue => isActive && daysLeft<=renewalReminderDays;
-  bool get inOfflineGrace => isActive && lastValidatedAt!=null && DateTime.now().difference(lastValidatedAt!)<=const Duration(days:offlineGraceDays);
-  AnnualLicense copyWith({String? keyMasked,DateTime? activatedAt,DateTime? expiresAt,int? annualPrice,List<LicenseDevice>? devices,DateTime? lastValidatedAt})=>AnnualLicense(keyMasked:keyMasked??this.keyMasked,activatedAt:activatedAt??this.activatedAt,expiresAt:expiresAt??this.expiresAt,annualPrice:annualPrice??this.annualPrice,devices:devices??this.devices,lastValidatedAt:lastValidatedAt??this.lastValidatedAt);
-  Map<String,dynamic> toJson()=>{'keyMasked':keyMasked,'activatedAt':activatedAt?.toIso8601String(),'expiresAt':expiresAt?.toIso8601String(),'annualPrice':annualPrice,'devices':devices.map((e)=>e.toJson()).toList(),'lastValidatedAt':lastValidatedAt?.toIso8601String()};
-  static AnnualLicense fromJson(Map<String,dynamic> j)=>AnnualLicense(keyMasked:j['keyMasked']?.toString()??'',activatedAt:DateTime.tryParse(j['activatedAt']?.toString()??''),expiresAt:DateTime.tryParse(j['expiresAt']?.toString()??''),annualPrice:(j['annualPrice'] as num?)?.toInt()??4900000,devices:((j['devices'] as List?)??const[]).map((e)=>LicenseDevice.fromJson(Map<String,dynamic>.from(e as Map))).toList(),lastValidatedAt:DateTime.tryParse(j['lastValidatedAt']?.toString()??''));
+  const AnnualLicense({
+    this.keyMasked = '',
+    this.activatedAt,
+    this.expiresAt,
+    this.annualPrice = 4900000,
+    this.devices = const [],
+    this.lastValidatedAt,
+  });
+  static const int maxDevices = 2;
+  static const int durationDays = 365;
+  static const int offlineGraceDays = 7;
+  static const int renewalReminderDays = 30;
+  final String keyMasked;
+  final DateTime? activatedAt;
+  final DateTime? expiresAt;
+  final int annualPrice;
+  final List<LicenseDevice> devices;
+  final DateTime? lastValidatedAt;
+  bool get isActive => expiresAt != null && expiresAt!.isAfter(DateTime.now());
+  bool get isExpired => expiresAt != null && !isActive;
+  int get daysLeft {
+    if (expiresAt == null) return 0;
+    final d = expiresAt!.difference(DateTime.now()).inDays;
+    return d < 0 ? 0 : d;
+  }
+
+  int get daysUsed {
+    if (activatedAt == null) return 0;
+    final d = DateTime.now().difference(activatedAt!).inDays;
+    return d < 0 ? 0 : (d > durationDays ? durationDays : d);
+  }
+
+  double get yearProgress => (daysUsed / durationDays).clamp(0, 1).toDouble();
+  bool get renewalDue => isActive && daysLeft <= renewalReminderDays;
+  bool get inOfflineGrace =>
+      isActive &&
+      lastValidatedAt != null &&
+      DateTime.now().difference(lastValidatedAt!) <=
+          const Duration(days: offlineGraceDays);
+  AnnualLicense copyWith({
+    String? keyMasked,
+    DateTime? activatedAt,
+    DateTime? expiresAt,
+    int? annualPrice,
+    List<LicenseDevice>? devices,
+    DateTime? lastValidatedAt,
+  }) => AnnualLicense(
+    keyMasked: keyMasked ?? this.keyMasked,
+    activatedAt: activatedAt ?? this.activatedAt,
+    expiresAt: expiresAt ?? this.expiresAt,
+    annualPrice: annualPrice ?? this.annualPrice,
+    devices: devices ?? this.devices,
+    lastValidatedAt: lastValidatedAt ?? this.lastValidatedAt,
+  );
+  Map<String, dynamic> toJson() => {
+    'keyMasked': keyMasked,
+    'activatedAt': activatedAt?.toIso8601String(),
+    'expiresAt': expiresAt?.toIso8601String(),
+    'annualPrice': annualPrice,
+    'devices': devices.map((e) => e.toJson()).toList(),
+    'lastValidatedAt': lastValidatedAt?.toIso8601String(),
+  };
+  static AnnualLicense fromJson(Map<String, dynamic> j) => AnnualLicense(
+    keyMasked: j['keyMasked']?.toString() ?? '',
+    activatedAt: DateTime.tryParse(j['activatedAt']?.toString() ?? ''),
+    expiresAt: DateTime.tryParse(j['expiresAt']?.toString() ?? ''),
+    annualPrice: (j['annualPrice'] as num?)?.toInt() ?? 4900000,
+    devices: ((j['devices'] as List?) ?? const [])
+        .map((e) => LicenseDevice.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList(),
+    lastValidatedAt: DateTime.tryParse(j['lastValidatedAt']?.toString() ?? ''),
+  );
 }
 
 // ---------------------------------------------------------------- سربرگ
@@ -856,31 +939,64 @@ class PayrollResult {
 }
 
 // ---------------------------------------------------------------- هوش مصنوعی
+/// ارائه‌دهندهٔ هوش مصنوعی با کلید خود کاربر (BYOK).
+enum AiProvider {
+  openai('OpenAI', 'gpt-4o-mini', 'https://api.openai.com/v1/chat/completions'),
+  gemini(
+    'Google Gemini',
+    'gemini-2.0-flash',
+    'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+  ),
+  anthropic(
+    'Anthropic Claude',
+    'claude-3-5-sonnet-latest',
+    'https://api.anthropic.com/v1/messages',
+  ),
+  custom('سفارشی (سازگار با OpenAI)', '', '');
+
+  const AiProvider(this.label, this.defaultModel, this.defaultEndpoint);
+  final String label, defaultModel, defaultEndpoint;
+
+  static AiProvider fromKey(String? key) =>
+      values.firstWhere((p) => p.name == key, orElse: () => AiProvider.openai);
+}
+
 class AiSettings {
   const AiSettings({
     this.enabled = false,
+    this.provider = AiProvider.openai,
     this.model = 'gpt-4o-mini',
     this.endpoint = 'https://api.openai.com/v1/chat/completions',
   });
 
+  /// سوییچ اصلی؛ پیش‌فرض خاموش. خاموش یعنی هیچ فراخوانی شبکه‌ای و
+  /// پنهان شدن ورودی‌های دستیار؛ کلید ذخیره‌شده حفظ می‌شود.
   final bool enabled;
+  final AiProvider provider;
   final String model, endpoint;
 
-  AiSettings copyWith({bool? enabled, String? model, String? endpoint}) =>
-      AiSettings(
-        enabled: enabled ?? this.enabled,
-        model: model ?? this.model,
-        endpoint: endpoint ?? this.endpoint,
-      );
+  AiSettings copyWith({
+    bool? enabled,
+    AiProvider? provider,
+    String? model,
+    String? endpoint,
+  }) => AiSettings(
+    enabled: enabled ?? this.enabled,
+    provider: provider ?? this.provider,
+    model: model ?? this.model,
+    endpoint: endpoint ?? this.endpoint,
+  );
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
+    'provider': provider.name,
     'model': model,
     'endpoint': endpoint,
   };
 
   factory AiSettings.fromJson(Map<String, dynamic> j) => AiSettings(
     enabled: j['enabled'] as bool? ?? false,
+    provider: AiProvider.fromKey(j['provider'] as String?),
     model: j['model'] as String? ?? 'gpt-4o-mini',
     endpoint:
         j['endpoint'] as String? ??
