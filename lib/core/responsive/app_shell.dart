@@ -316,7 +316,6 @@ class _AppShellState extends State<AppShell> {
     }
 
     final reduceMotion = AppMotion.reduced(context);
-    final isDashboard = widget.location == '/dashboard';
     final drawerWidth = (width * 0.74).clamp(260.0, 330.0);
 
     return ShellMenuScope(
@@ -373,15 +372,9 @@ class _AppShellState extends State<AppShell> {
                     Scaffold(
                       backgroundColor: pal.background,
                       extendBody: true,
-                      // در صفحه‌های غیر از پیشخوان، بالای صفحه برای دکمهٔ منو
-                      // خالی می‌ماند تا عنوان صفحه زیر همبرگر نرود.
-                      // پیشخوان همبرگر را داخل هدر خودش دارد.
-                      body: isDashboard
-                          ? widget.child
-                          : Padding(
-                              padding: const EdgeInsets.only(top: 64),
-                              child: widget.child,
-                            ),
+                      // هر صفحه هدر خودش را دارد با ترتیب ثابت RTL:
+                      // منو، عنوان، آیکون‌ها در گوشهٔ چپ.
+                      body: widget.child,
                       bottomNavigationBar: _drawerOpen
                           ? null
                           : MobileBottomNav(
@@ -404,40 +397,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
             ),
-            if (!_drawerOpen && !isDashboard)
-              Positioned(
-                top: 8,
-                right: 14,
-                child: SafeArea(
-                  child: _MenuCircleButton(
-                    onTap: () => setState(() => _drawerOpen = true),
-                  ),
-                ),
-              ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MenuCircleButton extends StatelessWidget {
-  const _MenuCircleButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: _black,
-      shape: const CircleBorder(),
-      elevation: 4,
-      child: IconButton(
-        tooltip: 'منو',
-        onPressed: onTap,
-        icon: const HugeIcon(
-          icon: HugeIcons.strokeRoundedMenu01,
-          color: _lime,
-          size: 22,
         ),
       ),
     );
@@ -863,94 +823,113 @@ class _MobileBottomNavState extends State<MobileBottomNav>
               right: 14,
               bottom: 12,
               child: RepaintBoundary(
-                child: GlassContainer(
-                  useOwnLayer: true,
-                  color: _black.withValues(alpha: 0.82),
-                  settings: LiquidGlassSettings(
-                    glassColor: _black.withValues(alpha: 0.82),
-                    blur: 9,
-                    saturation: 1.25,
-                    backerColor: _black.withValues(alpha: 0.86),
-                  ),
-                  shape: const LiquidRoundedSuperellipse(borderRadius: 26),
-                  child: SizedBox(
-                    height: 68,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final slotWidth = constraints.maxWidth / 5;
-                        return Stack(
-                          children: [
-                            // حباب شیشه‌ای مایع انتخاب
-                            if (selected >= 0)
-                              AnimatedBuilder(
-                                animation: _bubble,
-                                builder: (context, _) {
-                                  final column = _bubble.value;
-                                  final velocity = _bubble.velocity;
-                                  // کشش در جهت حرکت و فشردگی عمودی
-                                  final double stretch =
-                                      1 + math.min(velocity.abs() * .09, .38);
-                                  final squash = 1 / math.sqrt(stretch);
-                                  // RTL: ستون صفر سمت راست است.
-                                  final right =
-                                      column * slotWidth + slotWidth * .03;
-                                  return Positioned(
-                                    right: right,
-                                    top: 8,
-                                    width: slotWidth * .94,
-                                    height: 52,
-                                    child: Transform(
-                                      alignment: Alignment.center,
-                                      transform: Matrix4.identity()
-                                        ..scaleByDouble(stretch, squash, 1, 1),
-                                      child: const _LiquidBubble(),
+                // نوار منحنی‌دار دور دایرهٔ وسط: بریدگی مقعر بالای نوار
+                // دقیقاً دور دکمهٔ «+» می‌نشیند.
+                child: CustomPaint(
+                  foregroundPainter: const _NotchedNavBorderPainter(),
+                  child: ClipPath(
+                    clipper: const _NotchedNavClipper(),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              _black.withValues(alpha: 0.80),
+                              _black.withValues(alpha: 0.88),
+                            ],
+                          ),
+                        ),
+                        child: SizedBox(
+                          height: 68,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final slotWidth = constraints.maxWidth / 5;
+                              return Stack(
+                                children: [
+                                  // حباب شیشه‌ای مایع انتخاب
+                                  if (selected >= 0)
+                                    AnimatedBuilder(
+                                      animation: _bubble,
+                                      builder: (context, _) {
+                                        final column = _bubble.value;
+                                        final velocity = _bubble.velocity;
+                                        // کشش در جهت حرکت و فشردگی عمودی
+                                        final double stretch =
+                                            1 +
+                                            math.min(velocity.abs() * .09, .38);
+                                        final squash = 1 / math.sqrt(stretch);
+                                        // RTL: ستون صفر سمت راست است.
+                                        final right =
+                                            column * slotWidth +
+                                            slotWidth * .03;
+                                        return Positioned(
+                                          right: right,
+                                          top: 8,
+                                          width: slotWidth * .94,
+                                          height: 52,
+                                          child: Transform(
+                                            alignment: Alignment.center,
+                                            transform: Matrix4.identity()
+                                              ..scaleByDouble(
+                                                stretch,
+                                                squash,
+                                                1,
+                                                1,
+                                              ),
+                                            child: const _LiquidBubble(),
+                                          ),
+                                        );
+                                      },
                                     ),
-                                  );
-                                },
-                              ),
-                            Row(
-                              children: [
-                                _NavSlot(
-                                  destination: mobileDestinations[0],
-                                  selected: selected == 0,
-                                  onTap: () => widget.onSelect(
-                                    mobileDestinations[0].route,
+                                  Row(
+                                    children: [
+                                      _NavSlot(
+                                        destination: mobileDestinations[0],
+                                        selected: selected == 0,
+                                        onTap: () => widget.onSelect(
+                                          mobileDestinations[0].route,
+                                        ),
+                                      ),
+                                      _NavSlot(
+                                        destination: mobileDestinations[1],
+                                        selected: selected == 1,
+                                        onTap: () => widget.onSelect(
+                                          mobileDestinations[1].route,
+                                        ),
+                                      ),
+                                      const Expanded(child: SizedBox.shrink()),
+                                      _NavSlot(
+                                        destination: mobileDestinations[2],
+                                        selected: selected == 2,
+                                        onTap: () => widget.onSelect(
+                                          mobileDestinations[2].route,
+                                        ),
+                                      ),
+                                      _NavSlot(
+                                        destination: mobileDestinations[3],
+                                        selected: selected == 3,
+                                        onTap: () => widget.onSelect(
+                                          mobileDestinations[3].route,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                _NavSlot(
-                                  destination: mobileDestinations[1],
-                                  selected: selected == 1,
-                                  onTap: () => widget.onSelect(
-                                    mobileDestinations[1].route,
-                                  ),
-                                ),
-                                const Expanded(child: SizedBox.shrink()),
-                                _NavSlot(
-                                  destination: mobileDestinations[2],
-                                  selected: selected == 2,
-                                  onTap: () => widget.onSelect(
-                                    mobileDestinations[2].route,
-                                  ),
-                                ),
-                                _NavSlot(
-                                  destination: mobileDestinations[3],
-                                  selected: selected == 3,
-                                  onTap: () => widget.onSelect(
-                                    mobileDestinations[3].route,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        );
-                      },
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
             Positioned(
-              bottom: 44,
+              bottom: 38,
               child: _AddButton(
                 onTap: widget.onAdd,
                 label: contextAddAction(widget.location).label,
@@ -961,6 +940,52 @@ class _MobileBottomNavState extends State<MobileBottomNav>
       ),
     );
   }
+}
+
+/// مسیر نوار ناوبری با منحنی مقعر دور دایرهٔ وسط (شعاع بریدگی ۴۶،
+/// عمق منحنی حدود ۳۹) و گوشه‌های گرد ۲۶.
+Path _notchedNavPath(Size size) {
+  const r = 26.0;
+  const notchHalf = 52.0;
+  final cx = size.width / 2;
+  return Path()
+    ..moveTo(r, 0)
+    ..lineTo(cx - notchHalf, 0)
+    ..cubicTo(cx - 34, 52, cx + 34, 52, cx + notchHalf, 0)
+    ..lineTo(size.width - r, 0)
+    ..quadraticBezierTo(size.width, 0, size.width, r)
+    ..lineTo(size.width, size.height - r)
+    ..quadraticBezierTo(size.width, size.height, size.width - r, size.height)
+    ..lineTo(r, size.height)
+    ..quadraticBezierTo(0, size.height, 0, size.height - r)
+    ..lineTo(0, r)
+    ..quadraticBezierTo(0, 0, r, 0)
+    ..close();
+}
+
+class _NotchedNavClipper extends CustomClipper<Path> {
+  const _NotchedNavClipper();
+  @override
+  Path getClip(Size size) => _notchedNavPath(size);
+  @override
+  bool shouldReclip(_NotchedNavClipper oldClipper) => false;
+}
+
+class _NotchedNavBorderPainter extends CustomPainter {
+  const _NotchedNavBorderPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      _notchedNavPath(size),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: 0.20),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_NotchedNavBorderPainter oldDelegate) => false;
 }
 
 /// حباب شفاف شیشه‌ای با برق لبه و شکست نور ملایم.
@@ -1114,29 +1139,68 @@ class _AddButton extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
+              // دایرهٔ وسط گلس لیکوئید: شفاف، بلر و برق لبه.
               child: Container(
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFD2F47E), _lime],
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                  ),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 5),
                   boxShadow: [
                     BoxShadow(
-                      color: _lime.withValues(alpha: 0.45),
+                      color: _lime.withValues(alpha: 0.40),
                       blurRadius: 20,
                       offset: const Offset(0, 6),
                     ),
                   ],
                 ),
-                child: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedAdd01,
-                  color: _black,
-                  size: 30,
+                child: ClipOval(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [
+                            const Color(0xFFD2F47E).withValues(alpha: 0.72),
+                            _lime.withValues(alpha: 0.48),
+                          ],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned(
+                            top: 5,
+                            child: Container(
+                              width: 26,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.white.withValues(alpha: 0),
+                                    Colors.white.withValues(alpha: 0.9),
+                                    Colors.white.withValues(alpha: 0),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedAdd01,
+                            color: _black,
+                            size: 30,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

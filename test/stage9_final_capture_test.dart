@@ -9,6 +9,8 @@ import 'package:datetime/features/business/business_models.dart';
 import 'package:datetime/features/business/business_provider.dart';
 import 'package:datetime/features/business/business_reports_page.dart';
 import 'package:datetime/features/business/voice_invoice_panel.dart';
+import 'package:datetime/features/business/widgets.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:datetime/features/onboarding/help_center_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -309,5 +311,46 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await _capture(tester, key, 'ui-preview/34-voice-idle-mobile.png');
     expect(find.text('بگو، فاکتورش می‌کنم'), findsOneWidget);
+  });
+
+  testWidgets('capture 35 app bar order menu title icons-left', (tester) async {
+    await _fonts(tester);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final provider = BusinessSuiteProvider()..loaded = true;
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      _app(
+        key,
+        ShellMenuScope(
+          isMobile: true,
+          openDrawer: () {},
+          child: BizScaffold(
+            title: 'فاکتورها',
+            actions: [
+              IconButton(
+                tooltip: 'جست‌وجو',
+                onPressed: () {},
+                icon: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedSearch01,
+                  size: 22,
+                ),
+              ),
+            ],
+            body: const Center(child: Text('منو، عنوان، آیکون‌ها گوشهٔ چپ')),
+          ),
+        ),
+        provider,
+      ),
+    );
+    await tester.pump();
+    await _capture(tester, key, 'ui-preview/35-appbar-mobile.png');
+    final menuX = tester.getCenter(find.byTooltip('منو')).dx;
+    final titleX = tester.getCenter(find.text('فاکتورها')).dx;
+    final searchX = tester.getCenter(find.byTooltip('جست‌وجو')).dx;
+    // RTL: منو راست‌ترین، بعد عنوان، آیکون در گوشهٔ چپ.
+    expect(menuX, greaterThan(titleX));
+    expect(titleX, greaterThan(searchX));
   });
 }
