@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../../app/theme/app_palette.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page.dart';
+import '../../../../core/widgets/glass_search_bar.dart';
 import '../../../../data/local/app_database.dart';
 import '../../../../data/repositories/global_search_repository.dart';
 import '../../../../data/repositories/appointment_repository.dart';
@@ -191,39 +192,39 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              children: [
-                HugeIcon(icon: HugeIcons.strokeRoundedSearch01, color: pal.primaryBright, size: 23),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    autofocus: true,
-                    textInputAction: TextInputAction.search,
-                    onChanged: _onQueryChanged,
-                    onSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(
-                      hintText: 'نام، شماره یا مبلغ…',
-                      hintMaxLines: 1,
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                if (hasQuery)
-                  IconButton(
+          DatadateGlassSearchBar(
+            child: TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onChanged: _onQueryChanged,
+              onSubmitted: (_) => _submit(),
+              style: TextStyle(fontSize: 13.5, color: pal.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'جستجو در فاکتور، مشتری، کالا، پیگیری…',
+                hintStyle: TextStyle(fontSize: 13.5, color: pal.textMuted),
+                hintMaxLines: 1,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+              ),
+            ),
+            trailing: hasQuery
+                ? IconButton(
                     tooltip: 'پاک‌کردن عبارت',
                     onPressed: () {
                       _controller.clear();
                       _onQueryChanged('');
                     },
-                    icon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01),
-                  ),
-              ],
-            ),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedCancel01,
+                      size: 19,
+                    ),
+                  )
+                : null,
           ),
           const SizedBox(height: 12),
           SizedBox(

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
+import '../../core/widgets/glass_search_bar.dart';
 import '../../core/utils/formatters.dart';
 import 'business_provider.dart';
 import 'widgets.dart';
@@ -174,43 +175,36 @@ class _BizGlobalSearchPageState extends State<BizGlobalSearchPage> {
             trailing: const Biz3dIcon('dashboard', size: 82),
           ),
           const SizedBox(height: 14),
-          Hero(
-            tag: 'global-search-bar',
-            child: Material(
-              color: Colors.transparent,
-              child: GlassPanel(
-                radius: 20,
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
-                child: TextField(
-                  controller: _controller,
-                  autofocus: true,
-                  onChanged: (v) => setState(() => _query = v),
-                  style: vazir(14.5, pal.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'نام مشتری، شماره فاکتور، بارکد کالا…',
-                    hintStyle: vazir(13, pal.textMuted),
-                    border: InputBorder.none,
-                    prefixIcon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedSearch01,
-                      color: BizColors.limeDeep,
-                      size: 22,
+          DatadateGlassSearchBar(
+            trailing: searching
+                ? IconButton(
+                    tooltip: 'پاک کردن',
+                    onPressed: () {
+                      _controller.clear();
+                      setState(() => _query = '');
+                    },
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCancel01,
+                      color: pal.textSecondary,
+                      size: 19,
                     ),
-                    suffixIcon: searching
-                        ? IconButton(
-                            tooltip: 'پاک کردن',
-                            onPressed: () {
-                              _controller.clear();
-                              setState(() => _query = '');
-                            },
-                            icon: HugeIcon(
-                              icon: HugeIcons.strokeRoundedCancel01,
-                              color: pal.textSecondary,
-                              size: 20,
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
+                  )
+                : null,
+            child: TextField(
+              controller: _controller,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onChanged: (v) => setState(() => _query = v),
+              style: TextStyle(fontSize: 13.5, color: pal.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'جستجو در فاکتور، مشتری، کالا، پیگیری…',
+                hintStyle: TextStyle(fontSize: 13.5, color: pal.textMuted),
+                hintMaxLines: 1,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
               ),
             ),
           ),
