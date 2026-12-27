@@ -3,6 +3,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../app/theme/app_palette.dart';
+import '../responsive/app_shell.dart';
 import 'app_buttons.dart';
 import 'badges.dart';
 
@@ -65,66 +66,78 @@ class AppTopBar extends StatelessWidget {
             child: Column(
               children: [
                 if (showLogo)
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Row(
-                      children: [
-                        const _DataDateLogo(),
-                        const Spacer(),
-                        if (onSearch != null && !narrowHeader) ...[
-                          HugeIconCircleButton(
-                            icon: HugeIcons.strokeRoundedSearch01,
-                            size: 30,
-                            tooltip: 'جست‌وجوی سراسری',
-                            onTap: onSearch,
-                          ),
-                        ],
-                        if (!compactLogoHeader) ...actions,
-                        if (!compactLogoHeader && actions.isNotEmpty)
-                          const SizedBox(width: 8),
-                        if (onBell != null) ...[
-                          CircleIconButton(
-                            icon: HugeIcons.strokeRoundedNotification01,
-                            size: 40,
-                            badge: hasNotification,
-                            onTap: onBell,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        if (onProfile != null)
-                          GestureDetector(
-                            onTap: onProfile,
-                            child: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: pal.surfaceAlt,
-                                border: Border.all(color: pal.borderStrong),
-                              ),
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedUser,
-                                size: 20,
-                                color: pal.textSecondary,
-                              ),
+                  Row(
+                    children: [
+                      if (onMenu != null ||
+                          (ShellMenuScope.maybeOf(context)?.isMobile ??
+                              false)) ...[
+                        CircleIconButton(
+                          icon: HugeIcons.strokeRoundedMenu01,
+                          size: 40,
+                          onTap:
+                              onMenu ??
+                              () =>
+                                  ShellMenuScope.maybeOf(context)?.openDrawer(),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      const _DataDateLogo(),
+                      const Spacer(),
+                      if (onSearch != null && !narrowHeader) ...[
+                        HugeIconCircleButton(
+                          icon: HugeIcons.strokeRoundedSearch01,
+                          size: 30,
+                          tooltip: 'جست‌وجوی سراسری',
+                          onTap: onSearch,
+                        ),
+                      ],
+                      if (!compactLogoHeader) ...actions,
+                      if (!compactLogoHeader && actions.isNotEmpty)
+                        const SizedBox(width: 8),
+                      if (onBell != null) ...[
+                        CircleIconButton(
+                          icon: HugeIcons.strokeRoundedNotification01,
+                          size: 40,
+                          badge: hasNotification,
+                          onTap: onBell,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (onProfile != null)
+                        GestureDetector(
+                          onTap: onProfile,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: pal.surfaceAlt,
+                              border: Border.all(color: pal.borderStrong),
+                            ),
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedUser,
+                              size: 20,
+                              color: pal.textSecondary,
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   )
                 else
                   Row(
                     children: [
-                      if (onMenu != null) ...[
+                      // ترتیب ثابت RTL: منو، عنوان، آیکون‌ها گوشهٔ چپ.
+                      if (onMenu != null ||
+                          (ShellMenuScope.maybeOf(context)?.isMobile ??
+                              false)) ...[
                         CircleIconButton(
                           icon: HugeIcons.strokeRoundedMenu01,
                           size: 40,
-                          onTap: onMenu,
+                          onTap:
+                              onMenu ??
+                              () =>
+                                  ShellMenuScope.maybeOf(context)?.openDrawer(),
                         ),
-                        const SizedBox(width: 10),
-                      ],
-                      if (leading != null) ...[
-                        leading!,
                         const SizedBox(width: 10),
                       ],
                       if (title != null)
@@ -160,6 +173,7 @@ class AppTopBar extends StatelessWidget {
                         )
                       else
                         const Spacer(),
+                      if (leading != null) leading!,
                       ...actions,
                       if (actions.isNotEmpty) const SizedBox(width: 8),
                       if (onSearch != null) ...[
