@@ -100,6 +100,7 @@ void main() {
       required DateTime issued,
       DateTime? due,
       String tag = 'none',
+      String? projectId,
     }) => {
       'id': id,
       'number': number,
@@ -134,6 +135,7 @@ void main() {
           : [],
       'createdAt': iso(issued),
       'staffId': id == 'inv1' ? 'e1' : (id == 'inv2' ? 'e2' : null),
+      'projectId': projectId,
     };
     final seedInvoices = [
       seedInvoice(
@@ -156,6 +158,39 @@ void main() {
         paid: 0,
         issued: now.subtract(const Duration(days: 4)),
         due: now.add(const Duration(days: 1)),
+      ),
+      // فاکتورهای صرفاً تستی مرحله ۵: سررسید امروز + درآمد پروژه‌ها
+      seedInvoice(
+        id: 'inv4',
+        number: '124',
+        customerId: 'c3',
+        customerName: 'خانم محمدی',
+        total: 9000000,
+        paid: 4500000,
+        issued: now.subtract(const Duration(days: 15)),
+        due: DateTime(now.year, now.month, now.day),
+      ),
+      seedInvoice(
+        id: 'inv5',
+        number: '125',
+        customerId: 'c1',
+        customerName: 'آقای رضایی',
+        total: 40000000,
+        paid: 20000000,
+        issued: now.subtract(const Duration(days: 18)),
+        due: now.add(const Duration(days: 12)),
+        projectId: 'p1',
+      ),
+      seedInvoice(
+        id: 'inv6',
+        number: '126',
+        customerId: 'c2',
+        customerName: 'خانم محمدی',
+        total: 25000000,
+        paid: 25000000,
+        issued: now.subtract(const Duration(days: 8)),
+        due: now.add(const Duration(days: 8)),
+        projectId: 'p2',
       ),
       seedInvoice(
         id: 'inv3',
@@ -183,7 +218,120 @@ void main() {
           'note': 'پیگیری تسویه فاکتور ۱۰۴۲',
           'createdAt': iso(now),
         },
+        // پیگیری‌های صرفاً تستی مرحله ۵ (تقویم روزانه)
+        {
+          'id': 'f2',
+          'customerName': 'آقای رضایی',
+          'customerId': 'c1',
+          'scheduledAt': iso(DateTime(now.year, now.month, now.day, 10)),
+          'status': 'pending',
+          'note': 'پیگیری پرداخت فاکتور ۱۲۴',
+          'createdAt': iso(now),
+        },
+        {
+          'id': 'f3',
+          'customerName': 'شرکت پارس',
+          'customerId': 'c2',
+          'scheduledAt': iso(now.subtract(const Duration(days: 4))),
+          'status': 'successful',
+          'note': 'قرارداد بسته شد',
+          'createdAt': iso(now),
+        },
+        {
+          'id': 'f4',
+          'customerName': 'محمد رضایی',
+          'customerId': 'c3',
+          'scheduledAt': iso(now.subtract(const Duration(days: 3))),
+          'status': 'followUp',
+          'note': 'تماس بی‌پاسخ، دوباره پیگیری شود',
+          'createdAt': iso(now),
+        },
+        {
+          'id': 'f5',
+          'customerName': 'خانم محمدی',
+          'customerId': 'c3',
+          'scheduledAt': iso(now.add(const Duration(days: 4))),
+          'status': 'pending',
+          'note': 'تحویل تجهیزات کافه',
+          'createdAt': iso(now),
+        },
       ]),
+      // پروژه‌ها و چک‌های صرفاً تستی مرحله ۵ (در اپ seed نمی‌شوند).
+      'biz_projects': jsonEncode([
+        {
+          'id': 'p1',
+          'name': 'بازسازی فروشگاه مرکزی',
+          'customerId': 'c1',
+          'customerName': 'آقای رضایی',
+          'status': 'active',
+          'startAt': iso(now.subtract(const Duration(days: 20))),
+          'materials': [
+            {'id': 'm1', 'name': 'مصالح ساختمانی', 'qty': 1, 'unit': 'عدد', 'unitCost': 12500000, 'supplier': 'تأمین‌کننده مصالح', 'wastePercent': 0},
+          ],
+          'staffCosts': [
+            {'id': 's1', 'staffId': 'e1', 'staffName': 'سارا رضایی', 'hours': 40, 'days': 0, 'rate': 125000, 'salaryShare': 0, 'commission': 1500000},
+          ],
+          'expenses': [],
+          'notes': '',
+          'createdAt': iso(now.subtract(const Duration(days: 20))),
+        },
+        {
+          'id': 'p2',
+          'name': 'نصب تجهیزات کافه',
+          'customerId': 'c2',
+          'customerName': 'خانم محمدی',
+          'status': 'active',
+          'startAt': iso(now.subtract(const Duration(days: 10))),
+          'materials': [
+            {'id': 'm2', 'name': 'تجهیزات', 'qty': 1, 'unit': 'عدد', 'unitCost': 9000000, 'supplier': '', 'wastePercent': 0},
+          ],
+          'staffCosts': [
+            {'id': 's2', 'staffId': 'e2', 'staffName': 'محمد احمدی', 'hours': 0, 'days': 8, 'rate': 1000000, 'salaryShare': 0, 'commission': 0},
+          ],
+          'expenses': [],
+          'notes': '',
+          'createdAt': iso(now.subtract(const Duration(days: 10))),
+        },
+      ]),
+      'biz_checks': jsonEncode([
+        {
+          'id': 'ch1', 'direction': 'received', 'amount': 15000000,
+          'dueAt': iso(now.add(const Duration(days: 2))),
+          'customerId': 'c1', 'customerName': 'آقای رضایی',
+          'bank': 'ملت', 'checkNumber': '456781', 'status': 'pending',
+          'invoiceId': 'inv5', 'projectId': 'p1', 'note': '',
+          'createdAt': iso(now),
+        },
+        {
+          'id': 'ch2', 'direction': 'issued', 'amount': 8500000,
+          'dueAt': iso(now.add(const Duration(days: 5))),
+          'customerName': 'تأمین‌کننده مواد',
+          'bank': 'صادرات', 'checkNumber': '987654', 'status': 'pending',
+          'note': '', 'createdAt': iso(now),
+        },
+        {
+          'id': 'ch3', 'direction': 'received', 'amount': 10000000,
+          'dueAt': iso(now.subtract(const Duration(days: 2))),
+          'customerName': 'خانم محمدی',
+          'bank': 'ملی', 'checkNumber': '123456', 'status': 'collected',
+          'note': '', 'createdAt': iso(now),
+        },
+        {
+          'id': 'ch4', 'direction': 'received', 'amount': 15000000,
+          'dueAt': iso(DateTime(now.year, now.month, now.day)),
+          'customerName': 'آقای کریمی',
+          'bank': 'تجارت', 'checkNumber': '778899', 'status': 'pending',
+          'note': '', 'createdAt': iso(now),
+        },
+        {
+          'id': 'ch5', 'direction': 'issued', 'amount': 3000000,
+          'dueAt': iso(now.subtract(const Duration(days: 3))),
+          'customerName': 'پیمانکار حمل',
+          'bank': 'سپه', 'checkNumber': '112233', 'status': 'pending',
+          'note': '', 'createdAt': iso(now),
+        },
+      ]),
+      'biz_check_reminder_days': 3,
       // دادهٔ صرفاً تستی مرحلهٔ ۴ (پرسنل/حضور/حقوق) برای اسکرین‌شات.
       'biz_qr_attendance_enabled': true,
       'biz_payroll': jsonEncode([
@@ -446,6 +594,14 @@ void main() {
     await capture('17b-attendance-calendar-mobile');
     router.go('/payroll');
     await capture('18-payroll-mobile');
+
+    // مرحلهٔ ۵: پروژه‌ها، چک‌ها و تقویم پیگیری روزانه (دادهٔ صرفاً تستی بالا)
+    router.go('/projects');
+    await capture('20-projects-mobile');
+    router.go('/checks');
+    await capture('21-checks-mobile');
+    router.go('/follow-ups/calendar');
+    await capture('22-followup-calendar-mobile');
 
     // تنظیمات: سوییچ QR حضور اینجاست؛ پیشخوان/حضور با گلس لیکوئید
     router.go('/settings');

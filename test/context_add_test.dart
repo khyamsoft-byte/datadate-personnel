@@ -8,6 +8,7 @@ void main(){test('context add mapping',(){
  expect(contextAddAction('/inventory').label,'ثبت گردش');
  expect(contextAddAction('/employees').route,'/employees/new');
  expect(contextAddAction('/follow-ups').label,'پیگیری جدید');
+ expect(contextAddAction('/follow-ups/calendar').route,'/follow-ups/calendar?add=1');
  expect(contextAddAction('/projects').label,'پروژه جدید');
  expect(contextAddAction('/checks').label,'ثبت چک');
  expect(contextAddAction('/quotations').label,'پیش‌فاکتور جدید');
