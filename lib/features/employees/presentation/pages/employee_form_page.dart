@@ -233,7 +233,8 @@ class _EmployeeFormPageState extends State<EmployeeFormPage> {
       title: widget.employeeId == null ? 'پرسنل جدید' : 'ویرایش پرسنل',
       subtitle: 'پروفایل، دسترسی و برنامه کاری',
       icon: HugeIcons.strokeRoundedIdentification,
-      showBackButton: true,
+      showBackButton: widget.employeeId != null,
+      showGlobalSearch: widget.employeeId != null,
       child: _loadingEmployee || _employeeLoadError != null
           ? (_loadingEmployee
               ? const Center(child: CircularProgressIndicator())
