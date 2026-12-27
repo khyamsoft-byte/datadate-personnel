@@ -47,7 +47,7 @@ class PayrollHubPage extends StatelessWidget {
 
   static String get _monthLabel {
     final today = JalaliDate.today();
-    return '${today.monthName}‌ماه ${FaNum.ofInt(today.year)}';
+    return '${today.monthName} ماه ${FaNum.ofInt(today.year)}';
   }
 
   /// روزهای کاری هفته طبق شیفت پرسنل (۰=شنبه تا ۶=جمعه) برای تشخیص غیبت.
@@ -146,124 +146,136 @@ class PayrollHubPage extends StatelessWidget {
             }
           }
 
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(ctx).bottom,
-            ),
-            child: Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(ctx).height * .92,
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(ctx).bottom,
               ),
-              decoration: BoxDecoration(
-                color: pal.background,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
+              child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * .92,
                 ),
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'فیش حقوقی $_monthLabel',
-                                style: lalezar(20, pal.textPrimary),
-                              ),
-                              Text(
-                                businessName.isEmpty
-                                    ? employee.fullName
-                                    : '${employee.fullName} · $businessName',
-                                style: vazir(
-                                  12.5,
-                                  BizColors.limeDeep,
-                                  weight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Biz3dIcon('payroll', size: 52),
-                        IconButton(
-                          tooltip: 'بستن',
-                          onPressed: () => Navigator.pop(ctx),
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedCancel01,
-                            color: pal.textMuted,
-                            size: 20,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    BizCard(
-                      radius: 24,
-                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                decoration: BoxDecoration(
+                  color: pal.background,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        textDirection: TextDirection.rtl,
                         children: [
-                          ..._breakdownRows(ctx, adj: adj, result: result),
-                          Divider(height: 24, color: pal.border),
-                          _netRow(ctx, result.net, grand: true),
-                          const SizedBox(height: 6),
-                          Text(
-                            'به حروف: ${moneyInWords(result.net)}',
-                            style: vazir(
-                              12,
-                              pal.textSecondary,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                          if (adj.serviceCommissionRates.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                for (final entry
-                                    in adj.serviceCommissionRates.entries)
-                                  BizChip(
-                                    label:
-                                        'پورسانت ${entry.key}: ${Fmt.percent(entry.value)}',
-                                    color: BizColors.limeDeep,
-                                    icon: HugeIcons.strokeRoundedPercent,
+                                Text(
+                                  'فیش حقوقی $_monthLabel',
+                                  textAlign: TextAlign.right,
+                                  style: lalezar(20, pal.textPrimary),
+                                ),
+                                Text(
+                                  businessName.isEmpty
+                                      ? employee.fullName
+                                      : '${employee.fullName} · $businessName',
+                                  textAlign: TextAlign.right,
+                                  style: vazir(
+                                    12.5,
+                                    BizColors.limeDeep,
+                                    weight: FontWeight.w700,
                                   ),
+                                ),
                               ],
                             ),
-                          ],
+                          ),
+                          const Biz3dIcon('payroll', size: 52),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: 'بستن',
+                            onPressed: () => Navigator.pop(ctx),
+                            style: IconButton.styleFrom(
+                              backgroundColor: pal.dangerSoft,
+                              foregroundColor: pal.danger,
+                              shape: const CircleBorder(),
+                            ),
+                            icon: HugeIcon(
+                              icon: HugeIcons.strokeRoundedCancel01,
+                              color: pal.danger,
+                              size: 20,
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: BizButton(
-                            label: busy ? 'در حال ساخت…' : 'دانلود فیش PDF',
-                            icon: HugeIcons.strokeRoundedPdf01,
-                            dark: true,
-                            expand: true,
-                            onPressed: busy ? null : () => run(true),
-                          ),
+                      const SizedBox(height: 12),
+                      BizCard(
+                        radius: 24,
+                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ..._breakdownRows(ctx, adj: adj, result: result),
+                            Divider(height: 24, color: pal.border),
+                            _netRow(ctx, result.net, grand: true),
+                            const SizedBox(height: 6),
+                            Text(
+                              'به حروف: ${moneyInWords(result.net)}',
+                              style: vazir(
+                                12,
+                                pal.textSecondary,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                            if (adj.serviceCommissionRates.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final entry
+                                      in adj.serviceCommissionRates.entries)
+                                    BizChip(
+                                      label:
+                                          'پورسانت ${entry.key}: ${Fmt.percent(entry.value)}',
+                                      color: BizColors.limeDeep,
+                                      icon: HugeIcons.strokeRoundedPercent,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: BizButton(
-                            label: 'اشتراک‌گذاری',
-                            icon: HugeIcons.strokeRoundedShare08,
-                            expand: true,
-                            onPressed: busy ? null : () => run(false),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: BizButton(
+                              label: busy ? 'در حال ساخت…' : 'دانلود فیش PDF',
+                              icon: HugeIcons.strokeRoundedPdf01,
+                              dark: true,
+                              expand: true,
+                              onPressed: busy ? null : () => run(true),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: BizButton(
+                              label: 'اشتراک‌گذاری',
+                              icon: HugeIcons.strokeRoundedShare08,
+                              expand: true,
+                              onPressed: busy ? null : () => run(false),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

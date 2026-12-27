@@ -353,6 +353,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('دانلود فیش PDF'), findsOneWidget);
 
+    // هدر فیش: عنوان ماه جلالی سمت راست، دکمهٔ بستن سمت چپ.
+    final jalaliToday = JalaliDate.today();
+    final title = find.text(
+      'فیش حقوقی ${jalaliToday.monthName} ماه '
+      '${jalaliToday.year.toString().replaceAllMapped(RegExp(r'\d'), (m) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(m[0]!)])}',
+    );
+    expect(title, findsOneWidget);
+    final closeButton = find.byTooltip('بستن');
+    expect(closeButton, findsOneWidget);
+    expect(
+      tester.getCenter(title).dx,
+      greaterThan(tester.getCenter(closeButton).dx),
+    );
+    expect(tester.getCenter(closeButton).dx, lessThan(90));
+
     expect(find.textContaining('کسر غیبت'), findsWidgets);
     expect(find.textContaining('مرخصی با حقوق'), findsWidgets);
     expect(find.textContaining('کسر مرخصی بدون حقوق'), findsWidgets);
