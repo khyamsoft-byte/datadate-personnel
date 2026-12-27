@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -753,17 +754,20 @@ class MobileBottomNav extends StatefulWidget {
 
 class _MobileBottomNavState extends State<MobileBottomNav>
     with SingleTickerProviderStateMixin {
-  /// پیشرفت فنری حرکت حباب از مستطیل قبلی به مستطیل تب جدید (۰ تا ۱،
-  /// با overshoot فنر کم‌میرا).
-  late final AnimationController _bubble = AnimationController(
+  /// پیشرفت فنری حرکت حباب از مستطیل قبلی به مستطیل تب جدید؛ فنر
+  /// اصلی ژله‌ای (جرم ۱، سختی ۲۱۰، میرایی ۱۵) با overshoot، پس
+  /// کنترلر بدون کران است تا مقدار از ۱ رد شود و برگردد.
+  late final AnimationController _bubble = AnimationController.unbounded(
     vsync: this,
-    duration: const Duration(milliseconds: 480),
     value: 1,
   );
 
   double _fromRight = 0;
   double _fromWidth = 0;
   bool _hasFromRect = false;
+  double _startRight = 0;
+  double _startWidth = 0;
+  bool _pendingStart = false;
 
   int get _selectedIndex {
     for (var i = 0; i < mobileDestinations.length; i++) {
@@ -787,9 +791,18 @@ class _MobileBottomNavState extends State<MobileBottomNav>
       _bubble.value = 1;
       return;
     }
-    // حباب مثل قطرهٔ آب بین تب‌ها جاری می‌شود: فنر ۴۸۰ میلی‌ثانیه‌ای
-    // easeOutBack با overshoot ملایم و نشستن ژله‌ای.
-    _bubble.forward(from: 0);
+    // انیمیشن اصلی ژله‌ای: فنر کم‌میرا (جرم ۱، سختی ۲۱۰، میرایی ۱۵)
+    // با overshoot و برگشت؛ سرعت حرکت قبلی حفظ می‌شود.
+    final velocity = _bubble.isAnimating ? _bubble.velocity : 0.0;
+    _pendingStart = true;
+    _bubble.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 210, damping: 15),
+        0,
+        1,
+        velocity,
+      ),
+    );
   }
 
   @override
@@ -905,37 +918,45 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                         builder: (context, _) {
                                           final (toRight, toWidth) =
                                               _bubbleRect(width, selected);
-                                          final t = Curves.easeOutBack
-                                              .transform(_bubble.value);
-                                          final fromRight = _hasFromRect
-                                              ? _fromRight
-                                              : toRight;
-                                          final fromWidth = _hasFromRect
-                                              ? _fromWidth
-                                              : toWidth;
+                                          if (_pendingStart || !_hasFromRect) {
+                                            _startRight = _hasFromRect
+                                                ? _fromRight
+                                                : toRight;
+                                            _startWidth = _hasFromRect
+                                                ? _fromWidth
+                                                : toWidth;
+                                            _pendingStart = false;
+                                          }
+                                          // مقدار فنر (با overshoot بالای ۱)
+                                          final t = _bubble.value;
                                           final right =
-                                              fromRight +
-                                              (toRight - fromRight) * t;
+                                              _startRight +
+                                              (toRight - _startRight) * t;
                                           final bubbleWidth =
-                                              fromWidth +
-                                              (toWidth - fromWidth) * t;
+                                              _startWidth +
+                                              (toWidth - _startWidth) * t;
                                           // برای حرکت بعدی، مستطیل جاری را نگه دار.
                                           _fromRight = right;
                                           _fromWidth = bubbleWidth;
                                           _hasFromRect = true;
-                                          // شدت جریان آب وسط حرکت بیشینه است:
-                                          // کشش ژله‌ای تا ۱٫۱۶ و فشردگی عمودی.
-                                          final wave = math.sin(
-                                            math.pi * _bubble.value,
-                                          );
-                                          final flow = wave.clamp(0.0, 1.0);
+                                          // کشش ژله‌ای اصلی از سرعت فنر:
+                                          // stretch = 1 + min(|vel|*0.09, 0.38)
+                                          // squash = 1 / sqrt(stretch)
+                                          final velocity = _bubble.velocity;
                                           final double stretch =
-                                              1 + 0.16 * wave;
-                                          final squash = 1 - 0.05 * wave;
+                                              1 +
+                                              math.min(
+                                                velocity.abs() * 0.09,
+                                                0.38,
+                                              );
+                                          final squash =
+                                              1 / math.sqrt(stretch);
+                                          final flow = ((stretch - 1) / 0.38)
+                                              .clamp(0.0, 1.0);
                                           // در RTL بزرگ‌شدن «right» یعنی حرکت
                                           // به سمت چپ صفحه.
                                           final movingLeft =
-                                              (toRight - fromRight) > 0;
+                                              (toRight - _startRight) > 0;
                                           final trailLength = 10 + 52 * flow;
                                           return Positioned.fill(
                                             child: Stack(
