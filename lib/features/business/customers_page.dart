@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
-import '../../core/widgets/animated_search_border.dart';
+import '../../core/widgets/glass_search_bar.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -412,35 +412,9 @@ class _CustomersPageState extends State<CustomersPage> {
                         style: vazir(12.5, pal.textSecondary),
                       ),
                       const SizedBox(height: 12),
-                      AnimatedSearchBottomBorder(
-                        child: TextField(
-                          onChanged: _onQueryChanged,
-                          style: vazir(14, pal.textPrimary),
-                          decoration: InputDecoration(
-                            hintText: 'جستجو در نام، شماره تماس یا کد ملی…',
-                            hintStyle: vazir(13, pal.textMuted),
-                            prefixIcon: SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: Center(
-                                child: HugeIcon(
-                                  icon: HugeIcons.strokeRoundedSearch01,
-                                  color: pal.textMuted,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                            prefixIconConstraints: const BoxConstraints(
-                              maxWidth: 48,
-                              maxHeight: 48,
-                            ),
-                            filled: true,
-                            fillColor: pal.surface,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                          ),
-                        ),
+                      DatadateInlineGlassSearch(
+                        hint: 'جستجو در نام، شماره تماس یا کد ملی…',
+                        onChanged: _onQueryChanged,
                       ),
                       const SizedBox(height: 12),
                       ChipFilterRow(

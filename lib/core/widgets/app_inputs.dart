@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../../app/theme/app_palette.dart';
 import '../../app/theme/app_tokens.dart';
 import '../utils/fa_num.dart';
-import 'animated_search_border.dart';
+import 'glass_search_bar.dart';
 
 /// فیلد متنی استاندارد با برچسب، آیکون و پشتیبانی از ورودی فارسی.
 class AppTextField extends StatelessWidget {
@@ -133,7 +133,8 @@ class AppTextField extends StatelessWidget {
   }
 }
 
-/// فیلد جست‌وجو با آیکون ذره‌بین (مطابق تصویر مرجع مشتریان).
+/// فیلد جست‌وجو؛ همان نوار گلس مشترک پیشخوان (بدون شیدر، بوردر
+/// دوچرخه‌ای) تا همهٔ سرچ‌ها یک ظاهر و یک هزینهٔ رندر داشته باشند.
 class SearchField extends StatelessWidget {
   const SearchField({
     super.key,
@@ -151,64 +152,12 @@ class SearchField extends StatelessWidget {
   final bool accentBorder;
 
   @override
-  Widget build(BuildContext context) {
-    final pal = context.pal;
-    return AnimatedSearchBottomBorder(
-      borderRadius: AppRadius.md,
-      child: Container(
-        decoration: BoxDecoration(
-          color: pal.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: TextField(
-          controller: controller,
-          onChanged: onChanged,
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            fontSize: 13,
-            color: pal.textPrimary,
-            fontWeight: FontWeight.w500,
-          ),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintMaxLines: 1,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 15,
-            ),
-            prefixIcon: HugeIcon(
-              icon: HugeIcons.strokeRoundedSearch01,
-              size: 20,
-              color: pal.primaryBright,
-            ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 44),
-            suffixIcon: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (context, value, _) {
-                if (value.text.isEmpty) return const SizedBox.shrink();
-                return IconButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCancel01,
-                    size: 16,
-                    color: pal.textMuted,
-                  ),
-                  onPressed: () {
-                    controller.clear();
-                    onChanged?.call('');
-                    onClear?.call();
-                  },
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => DatadateInlineGlassSearch(
+    controller: controller,
+    hint: hint,
+    onChanged: onChanged ?? (_) {},
+    onClear: onClear,
+  );
 }
 
 /// انتخابگر کشویی سفارشی.

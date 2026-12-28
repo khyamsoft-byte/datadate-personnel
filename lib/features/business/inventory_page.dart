@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
-import '../../core/widgets/animated_search_border.dart';
+import '../../core/widgets/glass_search_bar.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -747,35 +747,9 @@ class _InventoryPageState extends State<InventoryPage> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverList.list(
           children: [
-            AnimatedSearchBottomBorder(
-              child: TextField(
-                onChanged: _onQueryChanged,
-                style: vazir(14, pal.textPrimary),
-                decoration: InputDecoration(
-                  hintText: 'جستجو در نام کالا یا بارکد…',
-                  hintStyle: vazir(13, pal.textMuted),
-                  prefixIcon: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedSearch01,
-                        color: pal.textMuted,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  prefixIconConstraints: const BoxConstraints(
-                    maxWidth: 48,
-                    maxHeight: 48,
-                  ),
-                  filled: true,
-                  fillColor: pal.surface,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                ),
-              ),
+            DatadateInlineGlassSearch(
+              hint: 'جستجو در نام کالا یا بارکد…',
+              onChanged: _onQueryChanged,
             ),
             const SizedBox(height: 12),
             ChipFilterRow(

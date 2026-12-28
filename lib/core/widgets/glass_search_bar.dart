@@ -124,46 +124,81 @@ class DatadateGlassSearchBar extends StatelessWidget {
   }
 }
 
-/// جستجوی درون‌صفحه‌ای با همان نوار گلس مشترک؛ نتیجه‌ها همان‌جا
-/// در همان بخش فیلتر می‌شوند و به صفحهٔ جستجوی سراسری نمی‌رود.
-class DatadateInlineGlassSearch extends StatelessWidget {
+/// جستجوی درون‌صفحه‌ای با همان نوار گلس مشترک پیشخوان؛ نتیجه‌ها
+/// همان‌جا فیلتر می‌شوند. ظاهر گلس بدون شیدر/خواندن پس‌زمینه ساخته
+/// می‌شود و بوردر فقط دو چرخه هنگام ورود حرکت می‌کند، پس یکدست‌کردن
+/// همهٔ سرچ‌ها روی این ویجت از نظر پرفورمنس ارزان‌تر از چند اجرای
+/// جدا با بلور/شیدر است و بازکشیدن هم با RepaintBoundary جداست.
+class DatadateInlineGlassSearch extends StatefulWidget {
   const DatadateInlineGlassSearch({
     super.key,
-    required this.controller,
+    this.controller,
     required this.hint,
     required this.onChanged,
+    this.onClear,
+    this.autofocus = false,
+    this.onSubmitted,
   });
 
-  final TextEditingController controller;
+  final TextEditingController? controller;
   final String hint;
   final ValueChanged<String> onChanged;
+  final VoidCallback? onClear;
+  final bool autofocus;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<DatadateInlineGlassSearch> createState() =>
+      _DatadateInlineGlassSearchState();
+}
+
+class _DatadateInlineGlassSearchState extends State<DatadateInlineGlassSearch> {
+  TextEditingController? _own;
+  TextEditingController get _controller =>
+      widget.controller ?? (_own ??= TextEditingController());
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
     return DatadateGlassSearchBar(
       heroTag: null,
-      trailing: controller.text.isEmpty
-          ? null
-          : IconButton(
-              tooltip: 'پاک کردن',
-              onPressed: () {
-                controller.clear();
-                onChanged('');
-              },
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedCancel01,
-                color: pal.textSecondary,
-                size: 19,
+      trailing: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _controller,
+        builder: (context, value, _) => value.text.isEmpty
+            ? const HugeIcon(
+                icon: HugeIcons.strokeRoundedSparkles,
+                color: _limeDeep,
+                size: 18,
+              )
+            : IconButton(
+                tooltip: 'پاک کردن',
+                onPressed: () {
+                  _controller.clear();
+                  widget.onChanged('');
+                  widget.onClear?.call();
+                },
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedCancel01,
+                  color: pal.textSecondary,
+                  size: 19,
+                ),
               ),
-            ),
+      ),
       child: TextField(
-        controller: controller,
+        controller: _controller,
+        autofocus: widget.autofocus,
         textInputAction: TextInputAction.search,
-        onChanged: onChanged,
+        onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
         style: TextStyle(fontSize: 13.5, color: pal.textPrimary),
         decoration: InputDecoration(
-          hintText: hint,
+          hintText: widget.hint,
           hintStyle: TextStyle(fontSize: 13.5, color: pal.textMuted),
           hintMaxLines: 1,
           border: InputBorder.none,

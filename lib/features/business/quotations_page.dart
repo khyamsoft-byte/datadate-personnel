@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
-import '../../core/widgets/animated_search_border.dart';
+import '../../core/widgets/glass_search_bar.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -99,24 +99,9 @@ class _QuotationsPageState extends State<QuotationsPage> {
                         trailing: const Biz3dIcon('invoice', size: 80),
                       ),
                       const SizedBox(height: 14),
-                      AnimatedSearchBottomBorder(
-                        child: TextField(
-                          onChanged: _onQueryChanged,
-                          style: vazir(14, pal.textPrimary),
-                          decoration: InputDecoration(
-                            hintText: 'جستجو: مشتری یا شماره پیش‌فاکتور',
-                            hintStyle: vazir(13, pal.textMuted),
-                            prefixIcon: HugeIcon(
-                              icon: HugeIcons.strokeRoundedSearch01,
-                              color: pal.textMuted,
-                              size: 20,
-                            ),
-                            filled: true,
-                            fillColor: pal.surface,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                          ),
-                        ),
+                      DatadateInlineGlassSearch(
+                        hint: 'جستجو: مشتری یا شماره پیش‌فاکتور',
+                        onChanged: _onQueryChanged,
                       ),
                       const SizedBox(height: 10),
                       Wrap(

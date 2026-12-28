@@ -1138,9 +1138,7 @@ class _GreetingCardState extends State<_GreetingCard> {
             end: Alignment.bottomLeft,
             colors: [Color(0xFFD8F77E), _lime],
           ),
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(30),
-          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
           boxShadow: [
             BoxShadow(
               color: _lime.withValues(alpha: .38),
@@ -2208,6 +2206,7 @@ class _OpenInvoices extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: _EmptyRow(
                     icon: HugeIcons.strokeRoundedInvoice01,
+                    iconSize: 37,
                     text: 'فاکتور بازی وجود ندارد.',
                     actionLabel: 'فاکتور جدید',
                     onAction: () => context.push('/invoices/new'),
@@ -2243,10 +2242,10 @@ class _InvoiceRow extends StatelessWidget {
           children: [
             Image.asset(
               'assets/icons3d/invoice.webp',
-              width: 42,
-              height: 42,
-              cacheWidth: 84,
-              cacheHeight: 84,
+              width: 37,
+              height: 37,
+              cacheWidth: 74,
+              cacheHeight: 74,
             ),
             const SizedBox(width: 11),
             Expanded(
@@ -2329,6 +2328,7 @@ class _FollowUps extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: _EmptyRow(
                     icon: HugeIcons.strokeRoundedCustomerSupport,
+                    iconSize: 37,
                     text: 'پیگیری ثبت‌شده‌ای وجود ندارد.',
                     actionLabel: 'ثبت پیگیری',
                     onAction: () => context.push('/follow-ups'),
@@ -2390,7 +2390,7 @@ class _FollowUpRow extends StatelessWidget {
         child: Row(
           children: [
             CircleAvatar(
-              radius: 19,
+              radius: 16.5,
               backgroundColor: context.pal.purpleSoft,
               child: Text(
                 initial,
@@ -2567,9 +2567,11 @@ class _EmptyRow extends StatelessWidget {
     required this.text,
     required this.actionLabel,
     required this.onAction,
+    this.iconSize = 42,
   });
 
   final List<List<dynamic>> icon;
+  final double iconSize;
   final String text;
   final String actionLabel;
   final VoidCallback onAction;
@@ -2579,13 +2581,17 @@ class _EmptyRow extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 42,
-          height: 42,
+          width: iconSize,
+          height: iconSize,
           decoration: BoxDecoration(
             color: context.pal.surfaceAlt,
             shape: BoxShape.circle,
           ),
-          child: HugeIcon(icon: icon, color: context.pal.textMuted, size: 20),
+          child: HugeIcon(
+            icon: icon,
+            color: context.pal.textMuted,
+            size: iconSize - 22,
+          ),
         ),
         SizedBox(width: 11),
         Expanded(

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
-import '../../core/widgets/animated_search_border.dart';
+import '../../core/widgets/glass_search_bar.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -770,18 +770,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                     style: lalezar(18, ctx.pal.textPrimary),
                   ),
                   const SizedBox(height: 10),
-                  AnimatedSearchBottomBorder(
-                    child: TextField(
-                      onChanged: (v) => setLocal(() => query = v.trim()),
-                      style: vazir(14, ctx.pal.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: 'جستجو در نام کالا یا بارکد…',
-                        hintStyle: vazir(13, ctx.pal.textMuted),
-                        filled: true,
-                        fillColor: ctx.pal.surface,
-                        border: InputBorder.none,
-                      ),
-                    ),
+                  DatadateInlineGlassSearch(
+                    hint: 'جستجو در نام کالا یا بارکد…',
+                    onChanged: (v) => setLocal(() => query = v.trim()),
                   ),
                   const SizedBox(height: 10),
                   Flexible(
