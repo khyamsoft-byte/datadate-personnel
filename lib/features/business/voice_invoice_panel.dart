@@ -248,27 +248,22 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
           children: [
             Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: BizColors.lime.withValues(alpha: .18),
-                    border: Border.all(
-                      color: BizColors.lime.withValues(alpha: .55),
-                    ),
-                  ),
-                  child: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedMic01,
-                    size: 20,
-                    color: BizColors.lime,
-                  ),
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedMic01,
+                  size: 20,
+                  color: BizColors.lime,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    'برای تبدیل ویس به متن کتابخانه ۳۶ مگ بایتی رو دانلود کنید',
-                    style: vazir(13.5, Colors.white, weight: FontWeight.w800),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      'برای تبدیل ویس به متن کتابخانه ۳۶ مگ بایتی رو دانلود کنید',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: vazir(13.5, Colors.white, weight: FontWeight.w800),
+                    ),
                   ),
                 ),
               ],
@@ -504,7 +499,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
                   children: [
-                    if (_tinyCardVisible && _tinyStatus != 'unsupported' &&
+                    if (_tinyCardVisible &&
+                        _tinyStatus != 'unsupported' &&
                         (_recognizer.tinyAsrSupported ||
                             widget.tinyAsrStatusOverride != null)) ...[
                       _tinyAsrCard(),
@@ -627,7 +623,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               labelText: _recognizer.supported
                   ? 'متن فاکتور (قابل ویرایش)'
                   : 'متن فاکتور را بنویسید',
-              hintText: (_recording ||
+              hintText:
+                  (_recording ||
                       _items.isNotEmpty ||
                       _transcript.text.trim().isNotEmpty)
                   ? null
@@ -930,7 +927,6 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
   /// میکروفون دقیقاً وسط؛ قرص ضبط با ارتفاع ثابت، دکمهٔ توقف دایره‌ای با
   /// فاصلهٔ یکسان از بالا/پایین/لبه، تایمر وسط واقعی و میکروفون هم‌خط.
   Widget _voiceBox() {
-    final estimated = _recording && !_recognizer.levelIsReal;
     const boxHeight = 88.0;
     return SafeArea(
       top: false,
@@ -1188,9 +1184,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                   Flexible(
                     child: Text(
                       _recording
-                          ? (estimated
-                                ? 'در حال شنیدن… (سطح صدا تخمینی است)'
-                                : 'در حال شنیدن… برای توقف، دکمهٔ توقف را بزنید.')
+                          ? 'در حال شنیدن…'
                           : (_recognizer.supported
                                 ? 'برای شروع ضبط، میکروفون را بزنید.'
                                 : 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بالا بنویسید.'),
@@ -1341,9 +1335,7 @@ class _Orb3dPainter extends CustomPainter {
     final angle = phase * math.pi * 2;
     canvas.drawOval(
       Rect.fromCenter(
-        center:
-            center +
-            Offset(math.cos(angle) * radius * .38, -radius * .48),
+        center: center + Offset(math.cos(angle) * radius * .38, -radius * .48),
         width: radius * .85,
         height: radius * .42,
       ),
