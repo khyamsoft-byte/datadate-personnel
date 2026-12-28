@@ -820,30 +820,28 @@ class _Hero extends StatelessWidget {
                 alignment: Alignment.bottomCenter,
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 7),
                 decoration: BoxDecoration(
-                  // تاریک: گلس شفاف خنثی، بدون سفیدی و بدون ته‌رنگ لیمویی.
-                  color: dark ? Colors.white.withValues(alpha: .08) : _lime,
+                  // زبانهٔ تاریخ در هر دو تم لیمویی است تا زیر هیرو
+                  // خوانا و هم‌هویت بماند؛ متن مشکی روی آن کنتراست دارد.
+                  color: _lime,
                   borderRadius: const BorderRadius.vertical(
                     bottom: Radius.circular(20),
                   ),
                   border: dark
                       ? Border.all(
-                          color: Colors.white.withValues(alpha: .18),
+                          color: _lime.withValues(alpha: .72),
                           width: .8,
                         )
                       : null,
-                  boxShadow: dark
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: _lime.withValues(alpha: .4),
-                            blurRadius: 18,
-                            offset: const Offset(0, 7),
-                          ),
-                        ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: _lime.withValues(alpha: dark ? .28 : .4),
+                      blurRadius: 18,
+                      offset: const Offset(0, 7),
+                    ),
+                  ],
                 ),
                 child: _LimeTabText(
                   dateLabel: '${jalali.weekdayName} ${jalali.long}',
-                  dark: dark,
                 ),
               ),
             ),
@@ -1023,13 +1021,12 @@ class _LHeroPainter extends CustomPainter {
 
 /// متن زبانه: فقط تاریخ جلالی؛ بدون ساعت، ثانیه و خلاصه.
 class _LimeTabText extends StatelessWidget {
-  const _LimeTabText({required this.dateLabel, required this.dark});
+  const _LimeTabText({required this.dateLabel});
   final String dateLabel;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final color = dark ? Colors.white : _black;
+    const color = _black;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
