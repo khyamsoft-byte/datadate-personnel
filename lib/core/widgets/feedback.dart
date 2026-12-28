@@ -19,7 +19,7 @@ class EmptyState extends StatelessWidget {
     this.icon = HugeIcons.strokeRoundedHome01,
     this.action,
     this.compact = false,
-    this.imageAsset = 'assets/icons3d/dashboard.png',
+    this.imageAsset = 'assets/icons3d/dashboard.webp',
   });
 
   final String title;

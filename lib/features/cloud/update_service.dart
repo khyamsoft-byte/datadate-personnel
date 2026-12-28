@@ -340,7 +340,7 @@ class UpdateService extends ChangeNotifier {
               children: [
                 Center(
                   child: Image.asset(
-                    'assets/icons3d/subscription.png',
+                    'assets/icons3d/subscription.webp',
                     width: 84,
                     height: 84,
                     cacheWidth: 168,
@@ -474,7 +474,7 @@ class ForceUpdatePage extends StatelessWidget {
               children: [
                 Center(
                   child: Image.asset(
-                    'assets/icons3d/subscription.png',
+                    'assets/icons3d/subscription.webp',
                     width: 120,
                     height: 120,
                     cacheWidth: 240,

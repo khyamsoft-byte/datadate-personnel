@@ -25,14 +25,37 @@ class LensClock extends StatefulWidget {
   State<LensClock> createState() => _LensClockState();
 }
 
-class _LensClockState extends State<LensClock> {
+class _LensClockState extends State<LensClock> with WidgetsBindingObserver {
   /// طول فنر ثانیه و فاصلهٔ تیک‌هایش؛ همان مقادیر قبلی.
   static const _springMicros = 170000;
   static const _springTickMicros = 50000;
 
   Timer? _timer;
-  DateTime _now = DateTime.now();
   bool _reduced = false;
+  bool _appActive = true;
+
+  /// فقط عقربهٔ ثانیه با این ناتیفایر بازکشیده می‌شود؛ عقربه‌های
+  /// ساعت/دقیقه و سایهٔ بلوردارشان فقط سر هر ثانیه (عملاً هر دقیقه
+  /// محسوس) به‌روز می‌شوند و در لایهٔ کش‌شدهٔ خودشان می‌مانند.
+  final _secondTime = ValueNotifier<DateTime>(DateTime.now());
+  final _minuteTime = ValueNotifier<DateTime>(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    if (_appActive) {
+      _sync(DateTime.now());
+      _schedule();
+    } else {
+      _timer?.cancel();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -40,16 +63,40 @@ class _LensClockState extends State<LensClock> {
     final reduced = MediaQuery.disableAnimationsOf(context);
     if (_timer != null && reduced == _reduced) return;
     _reduced = reduced;
-    _now = DateTime.now();
+    _sync(DateTime.now());
     _schedule();
   }
 
-  /// تیک بعدی را زمان‌بندی می‌کند: داخل پنجرهٔ فنر ثانیه هر ۵۰
-  /// میلی‌ثانیه (و یک تیک پایانی دقیقاً سر ۱۷۰ میلی‌ثانیه تا عقربه
-  /// بنشیند)، بیرون آن فقط سر مرز ثانیهٔ بعدی. در حالت کاهش حرکت
-  /// همیشه فقط سر مرز ثانیهٔ بعدی.
+  void _sync(DateTime now) {
+    _secondTime.value = now;
+    if (_minuteTime.value.second != now.second ||
+        _minuteTime.value.minute != now.minute) {
+      _minuteTime.value = now;
+    }
+  }
+
+  /// ساعت بیرون از دید (اسکرول‌شده) است؟ در این حالت هیچ بازکشیدنی
+  /// انجام نمی‌شود و فقط نیم‌ثانیه یک بار دیده‌شدن چک می‌شود.
+  bool get _onScreen {
+    final render = context.findRenderObject();
+    if (render is! RenderBox || !render.hasSize || !render.attached) {
+      return true;
+    }
+    final topLeft = render.localToGlobal(Offset.zero);
+    final size = MediaQuery.sizeOf(context);
+    return topLeft.dy + render.size.height > 0 &&
+        topLeft.dy < size.height &&
+        topLeft.dx + render.size.width > 0 &&
+        topLeft.dx < size.width;
+  }
+
   void _schedule() {
     _timer?.cancel();
+    if (!_appActive) return;
+    if (!_onScreen) {
+      _timer = Timer(const Duration(milliseconds: 500), _tick);
+      return;
+    }
     final now = DateTime.now();
     final elapsedMicros = now.millisecond * 1000 + now.microsecond;
     final Duration delay;
@@ -67,45 +114,65 @@ class _LensClockState extends State<LensClock> {
   }
 
   void _tick() {
-    if (!mounted) return;
-    setState(() => _now = DateTime.now());
+    if (!mounted || !_appActive) return;
+    if (_onScreen) _sync(DateTime.now());
     _schedule();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _secondTime.dispose();
+    _minuteTime.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label:
-          'ساعت ${_now.hour.toString().padLeft(2, '0')}:${_now.minute.toString().padLeft(2, '0')}',
-      child: SizedBox(
-        width: widget.size,
-        height: widget.size,
-        // هاله از قاب بیرون می‌زند و نباید بریده شود.
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            const Positioned.fill(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: _LensClockDialPainter()),
+    return ValueListenableBuilder<DateTime>(
+      valueListenable: _minuteTime,
+      builder: (context, now, _) => Semantics(
+        label:
+            'ساعت ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _LensClockDialPainter()),
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _LensClockHandsPainter(now: _now, reduced: _reduced),
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _LensClockHourMinutePainter(now: now),
+                  ),
+                ),
               ),
-            ),
-            const Positioned.fill(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: _LensClockGlassPainter()),
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<DateTime>(
+                    valueListenable: _secondTime,
+                    builder: (context, secondNow, _) => CustomPaint(
+                      painter: _LensClockSecondPainter(
+                        now: secondNow,
+                        reduced: _reduced,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+              const Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _LensClockGlassPainter()),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -216,19 +283,12 @@ class _LensClockDialPainter extends CustomPainter {
   bool shouldRepaint(_LensClockDialPainter oldDelegate) => false;
 }
 
-/// فقط عقربه‌ها و سایه‌شان؛ تنها لایه‌ای که بازکشیده می‌شود.
-class _LensClockHandsPainter extends CustomPainter {
-  _LensClockHandsPainter({required this.now, required this.reduced});
+/// عقربه‌های ساعت/دقیقه و سایهٔ بلوردارشان؛ لایهٔ کش‌شده که فقط
+/// سر ثانیه به‌روز می‌شود، نه در هر تیک فنر ثانیه.
+class _LensClockHourMinutePainter extends CustomPainter {
+  _LensClockHourMinutePainter({required this.now});
 
   final DateTime now;
-  final bool reduced;
-
-  double _easeOutBack(double t) {
-    const c1 = 1.9;
-    const c3 = c1 + 1;
-    final u = t - 1;
-    return 1 + c3 * u * u * u + c1 * u * u;
-  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -240,20 +300,9 @@ class _LensClockHandsPainter extends CustomPainter {
       Path()..addOval(Rect.fromCircle(center: center, radius: r)),
     );
 
-    // زاویه‌ها
-    final ms = now.millisecond / 1000;
-    final double sec;
-    if (reduced) {
-      sec = now.second.toDouble();
-    } else {
-      // تیک فنری ثانیه
-      final e = (ms * 1000 / 170).clamp(0.0, 1.0);
-      sec = now.second - 1 + _easeOutBack(e);
-    }
-    final minutes = now.minute + (now.second + ms) / 60;
+    final minutes = now.minute + now.second / 60;
     final hourAngle = ((now.hour % 12) + minutes / 60) * 30 * math.pi / 180;
     final minuteAngle = minutes * 6 * math.pi / 180;
-    final secondAngle = sec * 6 * math.pi / 180;
 
     // سایهٔ عقربه‌ها روی صفحه
     _hand(
@@ -293,24 +342,6 @@ class _LensClockHandsPainter extends CustomPainter {
     _hand(canvas, center, hourAngle, r * .55, r * .095, _cream);
     _hand(canvas, center, hourAngle, r * .53, r * .042, _lime, from: r * .28);
 
-    // عقربهٔ ثانیهٔ لیمویی با وزنهٔ تعادل و محور مشکی حلقه‌دار
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(secondAngle);
-    final sp = Paint()
-      ..color = _lime
-      ..strokeWidth = r * .022
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(0, r * .1), Offset(0, -r * .98), sp);
-    canvas.drawCircle(Offset(0, r * .1), r * .028, Paint()..color = _lime);
-    canvas.restore();
-    canvas.drawCircle(center, r * .045, Paint()..color = _lime);
-    canvas.drawCircle(
-      center,
-      r * .026,
-      Paint()..color = const Color(0xFF070505),
-    );
-
     canvas.restore();
   }
 
@@ -341,7 +372,64 @@ class _LensClockHandsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LensClockHandsPainter old) =>
+  bool shouldRepaint(_LensClockHourMinutePainter old) =>
+      old.now.hour != now.hour ||
+      old.now.minute != now.minute ||
+      old.now.second != now.second;
+}
+
+/// فقط عقربهٔ ثانیه؛ تنها چیزی که در تیک‌های فنر بازکشیده می‌شود.
+class _LensClockSecondPainter extends CustomPainter {
+  _LensClockSecondPainter({required this.now, required this.reduced});
+
+  final DateTime now;
+  final bool reduced;
+
+  double _easeOutBack(double t) {
+    const c1 = 1.9;
+    const c3 = c1 + 1;
+    final u = t - 1;
+    return 1 + c3 * u * u * u + c1 * u * u;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final r = size.shortestSide / 2 * 0.94;
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: center, radius: r)),
+    );
+    final ms = now.millisecond / 1000;
+    final double sec;
+    if (reduced) {
+      sec = now.second.toDouble();
+    } else {
+      final e = (ms * 1000 / 170).clamp(0.0, 1.0);
+      sec = now.second - 1 + _easeOutBack(e);
+    }
+    final secondAngle = sec * 6 * math.pi / 180;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(secondAngle);
+    final sp = Paint()
+      ..color = _lime
+      ..strokeWidth = r * .022
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(0, r * .1), Offset(0, -r * .98), sp);
+    canvas.drawCircle(Offset(0, r * .1), r * .028, Paint()..color = _lime);
+    canvas.restore();
+    canvas.drawCircle(center, r * .045, Paint()..color = _lime);
+    canvas.drawCircle(
+      center,
+      r * .026,
+      Paint()..color = const Color(0xFF070505),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LensClockSecondPainter old) =>
       old.now != now || old.reduced != reduced;
 }
 

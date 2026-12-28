@@ -146,7 +146,7 @@ class _LicensePageState extends State<LicensePage> {
           children: [
             Center(
               child: Image.asset(
-                'assets/icons3d/license-key.png',
+                'assets/icons3d/license-key.webp',
                 width: 110,
                 height: 110,
                 cacheWidth: 220,
@@ -250,7 +250,7 @@ class _LicensePageState extends State<LicensePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Image.asset(
-                'assets/icons3d/license-key.png',
+                'assets/icons3d/license-key.webp',
                 width: 72,
                 height: 72,
                 cacheWidth: 144,
@@ -506,7 +506,7 @@ class _LicensePageState extends State<LicensePage> {
           Row(
             children: [
               Image.asset(
-                'assets/icons3d/license-ticket.png',
+                'assets/icons3d/license-ticket.webp',
                 width: 56,
                 height: 56,
                 cacheWidth: 112,

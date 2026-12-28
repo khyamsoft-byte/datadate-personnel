@@ -252,7 +252,7 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
                   Row(
                     children: [
                       Image.asset(
-                        'assets/icons3d/dashboard.png',
+                        'assets/icons3d/dashboard.webp',
                         width: 44,
                         height: 44,
                         cacheWidth: 88,
@@ -361,7 +361,7 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
               child: Column(
                 children: [
                   Image.asset(
-                    'assets/icons3d/ai.png',
+                    'assets/icons3d/ai.webp',
                     width: 84,
                     height: 84,
                     cacheWidth: 168,
@@ -395,7 +395,7 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
                       vertical: 10,
                     ),
                     leading: Image.asset(
-                      'assets/icons3d/${items[i].icon}.png',
+                      'assets/icons3d/${items[i].icon}.webp',
                       width: 48,
                       height: 48,
                       cacheWidth: 96,
@@ -533,7 +533,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Image.asset(
-                      'assets/icons3d/${_slides[i].$1}.png',
+                      'assets/icons3d/${_slides[i].$1}.webp',
                       width: 130,
                       height: 130,
                       cacheWidth: 260,

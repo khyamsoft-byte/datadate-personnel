@@ -362,7 +362,7 @@ class PersonnelConcept extends StatelessWidget {
           Row(
             children: [
               Image.asset(
-                'assets/icons3d/personnel.png',
+                'assets/icons3d/personnel.webp',
                 width: 50,
                 height: 50,
               ),

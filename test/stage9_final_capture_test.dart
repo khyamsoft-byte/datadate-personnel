@@ -38,10 +38,10 @@ Future<void> _fonts(WidgetTester tester) async {
       }
       await loader.load();
     }
-    await rootBundle.load('assets/icons3d/invoice.png');
-    await rootBundle.load('assets/icons3d/reports.png');
-    await rootBundle.load('assets/icons3d/dashboard.png');
-    await rootBundle.load('assets/icons3d/ai.png');
+    await rootBundle.load('assets/icons3d/invoice.webp');
+    await rootBundle.load('assets/icons3d/reports.webp');
+    await rootBundle.load('assets/icons3d/dashboard.webp');
+    await rootBundle.load('assets/icons3d/ai.webp');
     final spheres = await rootBundle.load('assets/image/voice-spheres.jpg');
     final codec = await ui.instantiateImageCodec(spheres.buffer.asUint8List());
     await codec.getNextFrame();

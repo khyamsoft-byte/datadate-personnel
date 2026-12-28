@@ -24,26 +24,72 @@ class AnimatedSearchBottomBorder extends StatefulWidget {
 }
 
 class _AnimatedSearchBottomBorderState extends State<AnimatedSearchBottomBorder>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     // رفت یا برگشت هرکدام حدود ۲٫۶ ثانیه: سرعت متوسط و آرام.
     duration: const Duration(milliseconds: 2600),
   );
 
+  ScrollPosition? _scrollPosition;
+  bool _appActive = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    _syncAnimation();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _scrollPosition) {
+      _scrollPosition?.removeListener(_syncAnimation);
+      _scrollPosition = position;
+      _scrollPosition?.addListener(_syncAnimation);
+    }
+    _syncAnimation();
+  }
+
+  /// خط لیمویی افکت تزئینی پیوسته است؛ وقتی سرچ بیرون از دید
+  /// اسکرول شده یا اپ در پس‌زمینه است، انیمیشن کاملاً می‌ایستد تا
+  /// هیچ فریمی برای چیزی که دیده نمی‌شود کشیده نشود.
+  bool get _onScreen {
+    final render = context.findRenderObject();
+    if (render is! RenderBox || !render.hasSize || !render.attached) {
+      return true;
+    }
+    final topLeft = render.localToGlobal(Offset.zero);
+    final size = MediaQuery.sizeOf(context);
+    return topLeft.dy + render.size.height > 0 &&
+        topLeft.dy < size.height &&
+        topLeft.dx + render.size.width > 0 &&
+        topLeft.dx < size.width;
+  }
+
+  void _syncAnimation() {
+    if (!mounted) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.stop();
       _controller.value = .5;
-    } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+    } else if (_appActive && _onScreen) {
+      if (!_controller.isAnimating) _controller.repeat(reverse: true);
+    } else {
+      _controller.stop();
     }
   }
 
   @override
   void dispose() {
+    _scrollPosition?.removeListener(_syncAnimation);
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -70,46 +116,49 @@ class _AnimatedSearchBottomBorderState extends State<AnimatedSearchBottomBorder>
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
                 final segment = width * .42;
-                return AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    // شروع از راست، پایان در چپ؛ reverse مسیر برگشت است.
-                    final t = Curves.easeInOutCubic.transform(
-                      _controller.value,
-                    );
-                    final right = (width - segment) * t;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned(
-                          right: right,
-                          top: 0,
-                          width: segment,
-                          height: 3,
-                          child: DecoratedBox(
-                            key: const ValueKey('animated-search-lime-line'),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              gradient: LinearGradient(
-                                colors: [
-                                  _lime.withValues(alpha: 0),
-                                  _lime,
-                                  _lime.withValues(alpha: 0),
+                // بازکشیدن خط و سایه‌اش از نوار گلس جدا است.
+                return RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      // شروع از راست، پایان در چپ؛ reverse مسیر برگشت است.
+                      final t = Curves.easeInOutCubic.transform(
+                        _controller.value,
+                      );
+                      final right = (width - segment) * t;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            right: right,
+                            top: 0,
+                            width: segment,
+                            height: 3,
+                            child: DecoratedBox(
+                              key: const ValueKey('animated-search-lime-line'),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                gradient: LinearGradient(
+                                  colors: [
+                                    _lime.withValues(alpha: 0),
+                                    _lime,
+                                    _lime.withValues(alpha: 0),
+                                  ],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _lime.withValues(alpha: .55),
+                                    blurRadius: 7,
+                                    offset: const Offset(0, -1),
+                                  ),
                                 ],
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _lime.withValues(alpha: .55),
-                                  blurRadius: 7,
-                                  offset: const Offset(0, -1),
-                                ),
-                              ],
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 );
               },
             ),

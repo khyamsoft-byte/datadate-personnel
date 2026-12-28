@@ -33,7 +33,7 @@ Future<void> _fonts(WidgetTester tester) async {
       }
       await loader.load();
     }
-    await rootBundle.load('assets/icons3d/invoice.png');
+    await rootBundle.load('assets/icons3d/invoice.webp');
   });
 }
 

@@ -50,3 +50,82 @@ self.addEventListener('notificationclick', function (event) {
     })
   );
 });
+
+/* DataDate PWA offline cache (same worker as push, one registration).
+   First online load caches the app shell and runtime assets; later
+   loads work offline. version.json stays network-only so update
+   checks are never masked by the cache. */
+var PWA_CACHE = 'datadate-pwa-v1';
+var PWA_SHELL = [
+  './',
+  'index.html',
+  'manifest.json',
+  'favicon.png',
+  'icons/Icon-192.png',
+  'icons/Icon-512.png',
+  'push-bridge.js',
+];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(PWA_CACHE).then(function (cache) {
+      return cache.addAll(PWA_SHELL).catch(function () {});
+    })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        return key.indexOf('datadate-pwa-') === 0 && key !== PWA_CACHE
+          ? caches.delete(key)
+          : Promise.resolve(false);
+      }));
+    })
+  );
+});
+
+self.addEventListener('fetch', function (event) {
+  var request = event.request;
+  if (request.method !== 'GET') return;
+  var url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('version.json')) return; // network-only
+
+  if (request.mode === 'navigate') {
+    // Network first for fresh HTML, cached shell when offline.
+    event.respondWith(
+      fetch(request)
+        .then(function (response) {
+          var copy = response.clone();
+          caches.open(PWA_CACHE).then(function (cache) {
+            cache.put('index.html', copy);
+          });
+          return response;
+        })
+        .catch(function () {
+          return caches.match('index.html', { ignoreSearch: true });
+        })
+    );
+    return;
+  }
+
+  // Static/runtime assets: cache first, refresh in background.
+  event.respondWith(
+    caches.match(request, { ignoreSearch: false }).then(function (cached) {
+      var network = fetch(request)
+        .then(function (response) {
+          if (response && response.ok) {
+            var copy = response.clone();
+            caches.open(PWA_CACHE).then(function (cache) {
+              cache.put(request, copy);
+            });
+          }
+          return response;
+        })
+        .catch(function () { return cached; });
+      return cached || network;
+    })
+  );
+});

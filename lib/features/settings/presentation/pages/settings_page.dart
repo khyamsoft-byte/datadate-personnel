@@ -399,7 +399,7 @@ class _SettingsPageState extends State<SettingsPage> {
               Row(
                 children: [
                   Image.asset(
-                    'assets/icons3d/license-diamond.png',
+                    'assets/icons3d/license-diamond.webp',
                     width: 52,
                     height: 52,
                     cacheWidth: 104,

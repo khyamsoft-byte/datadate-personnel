@@ -235,7 +235,7 @@ void main() {
         }
         await loader.load();
       }
-      await rootBundle.load('assets/icons3d/payroll.png');
+      await rootBundle.load('assets/icons3d/payroll.webp');
     });
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;

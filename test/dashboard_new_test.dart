@@ -207,7 +207,7 @@ void main() {
     expect(find.text('فروش امروز'), findsOneWidget);
     expect(find.text('پرسنل حاضر امروز'), findsOneWidget);
     await tester.drag(
-      find.byType(SingleChildScrollView).first,
+      find.byType(CustomScrollView).first,
       const Offset(0, -900),
     );
     await tester.pump(const Duration(milliseconds: 600));
@@ -217,7 +217,7 @@ void main() {
 
     await pump(const Size(1280, 800));
     await tester.drag(
-      find.byType(SingleChildScrollView).first,
+      find.byType(CustomScrollView).first,
       const Offset(0, -900),
     );
     await tester.pump(const Duration(milliseconds: 600));

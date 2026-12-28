@@ -552,7 +552,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 ),
               ),
               Image.asset(
-                'assets/icons3d/license-diamond.png',
+                'assets/icons3d/license-diamond.webp',
                 width: 92,
                 height: 92,
                 cacheWidth: 184,
@@ -756,7 +756,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
           Row(
             children: [
               Image.asset(
-                'assets/icons3d/license-ticket.png',
+                'assets/icons3d/license-ticket.webp',
                 width: 74,
                 height: 74,
                 cacheWidth: 148,
@@ -782,7 +782,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 ),
               ),
               Image.asset(
-                'assets/icons3d/license-key.png',
+                'assets/icons3d/license-key.webp',
                 width: 58,
                 height: 58,
                 cacheWidth: 116,

@@ -46,7 +46,7 @@ Widget kpi(String label, String value, {bool limeValue = false}) => Expanded(
 
 Widget quick(String icon, String label) => Expanded(
       child: card(Column(children: [
-        Image.asset('assets/icons3d/$icon.png', width: 40, height: 40),
+        Image.asset('assets/icons3d/$icon.webp', width: 40, height: 40),
         const SizedBox(height: 5),
         Text(label, style: v(11, const Color(0xFF1C1C1E), FontWeight.w600)),
       ]), pad: const EdgeInsets.symmetric(vertical: 12, horizontal: 4)),
@@ -86,7 +86,7 @@ Widget section(String title, String more) => Padding(
 Widget invoiceRow(String name, String sub, String pill, bool warn) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(children: [
-        Image.asset('assets/icons3d/invoice.png', width: 38, height: 38),
+        Image.asset('assets/icons3d/invoice.webp', width: 38, height: 38),
         const SizedBox(width: 11),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(name, style: v(13, const Color(0xFF1C1C1E), FontWeight.w600)),
@@ -148,7 +148,7 @@ class Concept extends StatelessWidget {
                       Text('سلام امیر', style: l(25, Colors.white)),
                       Text('یکشنبه ۷ دی ۱۴۰۵ · خلاصه امروز کسب‌وکارت', style: v(11.5, lime)),
                     ])),
-                    Image.asset('assets/icons3d/dashboard.png', width: 54, height: 54),
+                    Image.asset('assets/icons3d/dashboard.webp', width: 54, height: 54),
                   ]),
                   const SizedBox(height: 12),
                   Row(children: [
@@ -271,7 +271,7 @@ void main() {
     await tester.pumpWidget(RepaintBoundary(key: key, child: const SizedBox(width: 390, height: 844, child: Concept())));
     await tester.runAsync(() async {
       for (final a in ['dashboard','invoice','attendance','personnel','payroll']) {
-        await precacheImage(AssetImage('assets/icons3d/$a.png'), key.currentContext!);
+        await precacheImage(AssetImage('assets/icons3d/$a.webp'), key.currentContext!);
       }
     });
     await tester.pump(const Duration(milliseconds: 300));

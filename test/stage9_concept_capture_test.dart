@@ -42,7 +42,7 @@ Widget concept() => Directionality(
                   Text('فاکتور جدید', style: l(24, ink)),
                   Text('دستی یا با صدا و هوش مصنوعی', style: v(11, muted)),
                 ])),
-                Image.asset('assets/icons3d/ai.png', width: 52, height: 52),
+                Image.asset('assets/icons3d/ai.webp', width: 52, height: 52),
               ]),
               const SizedBox(height: 12),
               Container(
@@ -137,7 +137,7 @@ void main() {
         }
         await loader.load();
       }
-      await rootBundle.load('assets/icons3d/ai.png');
+      await rootBundle.load('assets/icons3d/ai.webp');
     });
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;

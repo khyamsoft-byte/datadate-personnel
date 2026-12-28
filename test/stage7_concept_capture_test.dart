@@ -192,7 +192,7 @@ class SubscriptionConcept extends StatelessWidget {
       ]));
     return shell([
       header('اشتراک و اعتبار', 'پلن، اعتبار و سقف‌های کسب‌وکارت'),
-      hero(img: 'assets/icons3d/subscription.png',
+      hero(img: 'assets/icons3d/subscription.webp',
         small: 'پلن فعال · حرفه‌ای', big: '۲۳ روز تا تمدید',
         boxes: [
           glassBox('موجودی اعتبار', '۴۸ اعتبار', 'انقضا: ۳۰ بهمن ۱۴۰۵'),
@@ -247,7 +247,7 @@ class LicenseConcept extends StatelessWidget {
       ]));
     return shell([
       header('لایسنس و سقف‌ها', 'فعال‌سازی، دستگاه‌ها و ظرفیت رکوردها'),
-      hero(img: 'assets/icons3d/license.png',
+      hero(img: 'assets/icons3d/license.webp',
         small: 'لایسنس فعال · پلن حرفه‌ای', big: 'تا ۳۰ بهمن ۱۴۰۵',
         boxes: [
           glassBox('روزهای باقی‌مانده', '۲۳ روز', 'هشدار از ۷ روز قبل'),

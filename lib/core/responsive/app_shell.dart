@@ -160,13 +160,17 @@ void runContextAdd(BuildContext context, String location) {
 /// شیت «افزودن سریع» دکمهٔ + میانی ناوبری و سایدبار.
 void showQuickAddSheet(BuildContext context) {
   final items = <(String, String, String)>[
-    ('فاکتور جدید', 'assets/icons3d/invoice.png', '/invoices/new'),
-    ('ثبت حضور', 'assets/icons3d/attendance.png', '/attendance'),
-    ('افزودن پرسنل', 'assets/icons3d/personnel.png', '/employees/new'),
-    ('ثبت چک', 'assets/icons3d/payroll.png', '/checks?add=1'),
-    ('پیگیری جدید', 'assets/icons3d/reports.png', '/follow-ups?add=1'),
-    ('مشتری جدید', 'assets/icons3d/personnel.png', '/business-customers?add=1'),
-    ('درخواست مرخصی', 'assets/icons3d/attendance.png', '/leave'),
+    ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new'),
+    ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance'),
+    ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new'),
+    ('ثبت چک', 'assets/icons3d/payroll.webp', '/checks?add=1'),
+    ('پیگیری جدید', 'assets/icons3d/reports.webp', '/follow-ups?add=1'),
+    (
+      'مشتری جدید',
+      'assets/icons3d/personnel.webp',
+      '/business-customers?add=1',
+    ),
+    ('درخواست مرخصی', 'assets/icons3d/attendance.webp', '/leave'),
   ];
   showModalBottomSheet<void>(
     context: context,
@@ -464,7 +468,7 @@ class _DrawerContent extends StatelessWidget {
           child: Row(
             children: [
               Image.asset(
-                'assets/icons3d/dashboard.png',
+                'assets/icons3d/dashboard.webp',
                 width: 42,
                 height: 42,
                 cacheWidth: 84,
@@ -678,7 +682,7 @@ class _SubscriptionCard extends StatelessWidget {
           child: Row(
             children: [
               Image.asset(
-                'assets/icons3d/license-diamond.png',
+                'assets/icons3d/license-diamond.webp',
                 width: 38,
                 height: 38,
                 cacheWidth: 76,
@@ -916,25 +920,17 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                         children: [
                           // پس‌زمینهٔ قرص مشکی (فقط خودش بریده می‌شود تا
                           // حباب بزرگ‌تر از قرص سرریز کند)
+                          // قرص ۸۲٪ مات است و پشتش هم بلور ناوبری را
+                          // دارد؛ بلور دوم روی خودش در هر فریم اسکرول
+                          // فقط هزینه بود و دیده نمی‌شد.
                           Positioned.fill(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(
-                                  sigmaX: 18,
-                                  sigmaY: 18,
-                                ),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(999),
-                                    color: _black.withValues(alpha: 0.82),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      width: 1,
-                                    ),
-                                  ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                color: _black.withValues(alpha: 0.82),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  width: 1,
                                 ),
                               ),
                             ),
@@ -1140,47 +1136,37 @@ class _NavCrystalBackdrop extends StatelessWidget {
     // شدت بلوری از پایین صفحه (قوی) تا نیمهٔ ناوبری (ضعیف) کم می‌شود؛
     // ته‌رنگ بسیار کم و شفاف است تا سطح سفید/مات نشود و محتوای
     // بلورشدهٔ پشت کانتینر در همهٔ بخش‌ها و تم‌ها دیده شود.
-    const bands = <(double, double, double, double)>[
-      // (شروع نسبی، پایان نسبی، سیگمای بلر، آلفای پوشش)
-      (0.0, 0.55, 3.0, 0.008),
-      (0.25, 0.8, 7.0, 0.018),
-      (0.5, 1.0, 12.0, 0.05),
-      (0.75, 1.0, 18.0, 0.085),
-    ];
+    // قبلاً چهار نوار بلور روی هم (سیگما ۳ تا ۱۸) هر فریم اسکرول
+    // چهار بار پس‌زمینه را می‌خواندند. حالا یک بلور با ماسک گرادیانی
+    // همان محو از ضعیفِ بالا به قویِ پایین را می‌سازد و پوشش یخی
+    // گرادیانی شدت پایین را حفظ می‌کند.
     return ClipRect(
       key: const ValueKey('nav-crystal-backdrop'),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final h = constraints.maxHeight;
-          return Stack(
-            children: [
-              for (final (start, end, sigma, alpha) in bands)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: h * start,
-                  height: h * (end - start),
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (rect) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black, Colors.black],
-                      stops: [0, 0.45, 1],
-                    ).createShader(rect),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                      child: ColoredBox(
-                        color: frost.withValues(
-                          alpha: dark ? alpha * 1.6 : alpha,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (rect) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Colors.black, Colors.black],
+          stops: [0, 0.45, 1],
+        ).createShader(rect),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  frost.withValues(alpha: dark ? .013 : .008),
+                  frost.withValues(alpha: dark ? .08 : .05),
+                  frost.withValues(alpha: dark ? .136 : .085),
+                ],
+                stops: const [0, .55, 1],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1276,135 +1262,29 @@ class _LiquidBubble extends StatelessWidget {
         shadowElevation: 0,
         sizeAdaptive: true,
       ),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(46),
-          color: tint.withValues(alpha: dark ? .02 : .05),
-          border: Border.all(
-            color: tint.withValues(alpha: dark ? .32 : .25 + .2 * flow),
-            width: 0.8,
-          ),
-          boxShadow: [
-            // درخشش نرم دور حباب
-            BoxShadow(
-              color: tint.withValues(alpha: dark ? .08 : .07 + .12 * flow),
-              blurRadius: 18,
-              spreadRadius: 1,
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            // ریم منحنی عکاسی ماکرو: برق آینه‌ای روی لبهٔ بالا و پایین
-            // و نور لبه‌های کناری؛ با جریان قوی‌تر می‌شود.
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _BubbleRimPainter(flow: flow, dark: dark),
+      // فقط یک لنز: بوردر/سایه/ریم دوم روی لنز باعث می‌شد حباب
+      // دوتا دیده شود؛ لبه و برق را خود شیدر لنز می‌سازد و داخلش
+      // فقط موج آب هنگام جریان می‌ماند.
+      child: Stack(
+        children: [
+          if (flow > .03)
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 5,
+              height: 12,
+              child: CustomPaint(
+                painter: _BubbleWavePainter(
+                  flow: flow,
+                  phase: phase,
+                  dark: dark,
                 ),
               ),
             ),
-            // موج آب ظریف پایین حباب هنگام جاری‌شدن
-            if (flow > .03)
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 5,
-                height: 12,
-                child: CustomPaint(
-                  painter: _BubbleWavePainter(
-                    flow: flow,
-                    phase: phase,
-                    dark: dark,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
-}
-
-/// ریم منحنی لنز حباب: قوس برق بالا/پایین و هایلایت لبه‌های کناری،
-/// مثل شکست نور روی لبهٔ خمیدهٔ لنز کریستالی GlassTabBar.
-class _BubbleRimPainter extends CustomPainter {
-  const _BubbleRimPainter({required this.flow, required this.dark});
-
-  final double flow;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(1),
-      const Radius.circular(45),
-    );
-    // برق قوس بالا (پرنورتر در میانه، محو در دو سر)
-    final topPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..shader = LinearGradient(
-        colors: [
-          Colors.white.withValues(alpha: 0),
-          Colors.white.withValues(alpha: .55 + .35 * flow),
-          Colors.white.withValues(alpha: 0),
-        ],
-      ).createShader(rect);
-    canvas.drawArc(
-      rrect.outerRect,
-      math.pi * 1.08,
-      math.pi * .84,
-      false,
-      topPaint,
-    );
-    // بازتاب قوس پایین، کم‌نورتر؛ در روز ته‌رنگ لیمویی، در شب خنثی
-    final bottomPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round
-      ..shader = LinearGradient(
-        colors: [
-          Colors.white.withValues(alpha: 0),
-          (dark ? Colors.white : _lime).withValues(alpha: .28 + .3 * flow),
-          Colors.white.withValues(alpha: 0),
-        ],
-      ).createShader(rect);
-    canvas.drawArc(
-      rrect.outerRect,
-      math.pi * .12,
-      math.pi * .76,
-      false,
-      bottomPaint,
-    );
-    // هایلایت عمودی لبه‌های کناری لنز
-    for (final x in [2.5, size.width - 2.5]) {
-      final sidePaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1
-        ..strokeCap = StrokeCap.round
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: .30 + .35 * flow),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(rect);
-      canvas.drawLine(
-        Offset(x, size.height * .30),
-        Offset(x, size.height * .70),
-        sidePaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BubbleRimPainter old) =>
-      old.flow != flow || old.dark != dark;
 }
 
 /// موج سینوسی ظریف داخل حباب؛ دامنه و شفافیتش با شدت جریان است.
@@ -1645,7 +1525,7 @@ class AppSidebar extends StatelessWidget {
                         : MainAxisAlignment.center,
                     children: [
                       Image.asset(
-                        'assets/icons3d/dashboard.png',
+                        'assets/icons3d/dashboard.webp',
                         width: 40,
                         height: 40,
                         cacheWidth: 80,

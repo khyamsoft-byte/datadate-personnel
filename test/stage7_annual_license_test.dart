@@ -92,7 +92,7 @@ void main() {
     );
     await tester.runAsync(() async {
       for (final a in ['license-diamond','license-ticket','license-key']) {
-        await rootBundle.load('assets/icons3d/$a.png');
+        await rootBundle.load('assets/icons3d/$a.webp');
       }
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });

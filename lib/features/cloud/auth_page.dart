@@ -275,7 +275,7 @@ class _AuthPageState extends State<AuthPage> {
           children: [
             Center(
               child: Image.asset(
-                'assets/icons3d/backup.png',
+                'assets/icons3d/backup.webp',
                 width: 92,
                 height: 92,
                 cacheWidth: 184,

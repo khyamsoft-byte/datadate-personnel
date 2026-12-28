@@ -218,7 +218,7 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
       child: Row(
         children: [
           Image.asset(
-            'assets/icons3d/backup.png',
+            'assets/icons3d/backup.webp',
             width: 76,
             height: 76,
             cacheWidth: 152,

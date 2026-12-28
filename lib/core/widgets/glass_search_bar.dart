@@ -38,7 +38,7 @@ class DatadateGlassSearchBar extends StatelessWidget {
         child: RepaintBoundary(
           child: GlassContainer(
             useOwnLayer: true,
-            quality: GlassQuality.premium,
+            quality: GlassQuality.standard,
             shape: const LiquidRoundedSuperellipse(borderRadius: 999),
             color: surface.withValues(alpha: .55),
             settings: LiquidGlassSettings(

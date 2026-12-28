@@ -49,23 +49,23 @@ Future<void> main() async {
   // MaterialApp has installed Directionality. This prevents error-widget
   // failures from recursively producing more errors on Flutter Web.
   ErrorWidget.builder = (details) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: ColoredBox(
-          color: const Color(0xFF0A1227),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                kDebugMode
-                    ? 'خطا در نمایش این بخش\\n${details.exceptionAsString()}'
-                    : 'خطایی در نمایش این بخش رخ داد.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 14),
-              ),
-            ),
+    textDirection: TextDirection.rtl,
+    child: ColoredBox(
+      color: const Color(0xFF0A1227),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            kDebugMode
+                ? 'خطا در نمایش این بخش\\n${details.exceptionAsString()}'
+                : 'خطایی در نمایش این بخش رخ داد.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 14),
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   FlutterError.onError = (details) {
     FlutterError.dumpErrorToConsole(details);
@@ -81,6 +81,19 @@ Future<void> main() async {
   // the app is fully usable even if Supabase is unconfigured or fails.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_initializeSupabaseInBackground());
+    // آیکون‌های سه‌بعدی پیشخوان بعد از فریم اول پیش‌بارگذاری می‌شوند
+    // تا هنگام اسکرول با تأخیر ظاهر نشوند؛ شروع برنامه را نگه نمی‌دارد.
+    for (final name in const [
+      'dashboard',
+      'invoice',
+      'attendance',
+      'personnel',
+      'payroll',
+    ]) {
+      AssetImage('assets/icons3d/$name.webp')
+          .resolve(const ImageConfiguration())
+          .addListener(ImageStreamListener((_, _) {}, onError: (_, _) {}));
+    }
   });
 
   if (!kIsWeb) {
@@ -118,7 +131,8 @@ Future<void> main() async {
       : SupabaseEmployeeRepository(supabaseClient!, tenantScope);
   final smsRepository = LocalSmsRepository(database);
   final settingsRepository = LocalSettingsRepository(database);
-  final BusinessSettingsRepository businessSettingsRepository = SupabaseService.client == null
+  final BusinessSettingsRepository businessSettingsRepository =
+      SupabaseService.client == null
       ? UnavailableBusinessSettingsRepository()
       : SupabaseSettingsRepository(SupabaseService.client!);
   final dashboardRepository = LocalDashboardRepository(database);
@@ -139,8 +153,11 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider<AppDatabase>.value(value: database),
         ChangeNotifierProvider(create: (_) => BusinessSuiteProvider()),
-        ChangeNotifierProxyProvider2<BusinessSuiteProvider, AppDatabase,
-            DashboardProvider>(
+        ChangeNotifierProxyProvider2<
+          BusinessSuiteProvider,
+          AppDatabase,
+          DashboardProvider
+        >(
           create: (context) => DashboardProvider(
             context.read<BusinessSuiteProvider>(),
             context.read<AppDatabase>(),
@@ -153,14 +170,26 @@ Future<void> main() async {
         Provider<EmployeeRepository>.value(value: employeeRepository),
         Provider<SmsRepository>.value(value: smsRepository),
         Provider<SettingsRepository>.value(value: settingsRepository),
-        Provider<BusinessSettingsRepository>.value(value: businessSettingsRepository),
+        Provider<BusinessSettingsRepository>.value(
+          value: businessSettingsRepository,
+        ),
         Provider<DashboardRepository>.value(value: dashboardRepository),
         Provider<ActivityRepository>.value(value: activityRepository),
-        ChangeNotifierProvider(create: (_) => SettingsProvider(settingsRepository, database)),
-        ChangeNotifierProvider(create: (_) => BusinessSettingsProvider(businessSettingsRepository)),
-        ChangeNotifierProvider(create: (_) => CustomersProvider(customerRepository, database)),
-        ChangeNotifierProvider(create: (_) => EmployeesProvider(employeeRepository)),
-        ChangeNotifierProvider(create: (_) => ActivityProvider(activityRepository, database)),
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider(settingsRepository, database),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => BusinessSettingsProvider(businessSettingsRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CustomersProvider(customerRepository, database),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => EmployeesProvider(employeeRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ActivityProvider(activityRepository, database),
+        ),
       ],
       child: const DataDateApp(),
     ),

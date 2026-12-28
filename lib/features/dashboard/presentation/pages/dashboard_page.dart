@@ -7,6 +7,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_palette.dart';
+import '../../../../core/connectivity/online_status.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/responsive/app_shell.dart';
 import '../../../../core/widgets/app_top_bar.dart';
@@ -41,19 +42,13 @@ class DashboardPage extends StatelessWidget {
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 860;
                   final hPad = wide ? 28.0 : 16.0;
-                  return SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      hPad,
-                      14,
-                      hPad,
-                      wide ? 36 : 124,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1180),
-                        child: _DashboardBody(dashboard: dashboard, wide: wide),
-                      ),
-                    ),
+                  // بخش‌های زیر صفحه تنبل ساخته می‌شوند؛ قبلاً همهٔ
+                  // کارت‌های گلس پیشخوان از اول در درخت بودند.
+                  return _DashboardBody(
+                    dashboard: dashboard,
+                    wide: wide,
+                    hPad: hPad,
+                    viewportWidth: constraints.maxWidth,
                   );
                 },
               ),
@@ -76,7 +71,7 @@ class _LoadingOrError extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Image.asset(
-              'assets/icons3d/dashboard.png',
+              'assets/icons3d/dashboard.webp',
               width: 72,
               height: 72,
               cacheWidth: 144,
@@ -135,9 +130,16 @@ class _LoadingOrError extends StatelessWidget {
 }
 
 class _DashboardBody extends StatelessWidget {
-  const _DashboardBody({required this.dashboard, required this.wide});
+  const _DashboardBody({
+    required this.dashboard,
+    required this.wide,
+    required this.hPad,
+    required this.viewportWidth,
+  });
   final DashboardProvider dashboard;
   final bool wide;
+  final double hPad;
+  final double viewportWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -150,50 +152,139 @@ class _DashboardBody extends StatelessWidget {
     final invoices = _OpenInvoices(dashboard: dashboard);
     final followUps = _FollowUps(dashboard: dashboard);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        section(_Header(dashboard: dashboard, wide: wide)),
-        const SizedBox(height: 16),
-        section(_Hero(dashboard: dashboard)),
-        const SizedBox(height: 12),
-        section(const _DatadateGlassSearchBar()),
-        const SizedBox(height: 12),
-        section(_PeriodChips(dashboard: dashboard)),
-        const SizedBox(height: 14),
-        section(const _QuickActions()),
-        const SizedBox(height: 14),
-        section(_KpiCard(dashboard: dashboard)),
-        const SizedBox(height: 6),
-        section(_Presence(dashboard: dashboard)),
-        const SizedBox(height: 14),
-        section(bento),
-        const SizedBox(height: 14),
-        if (wide)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 3, child: section(invoices)),
-              const SizedBox(width: 14),
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    section(overdue),
-                    const SizedBox(height: 14),
-                    section(followUps),
-                  ],
-                ),
+    final sections = <Widget>[
+      section(_Header(dashboard: dashboard, wide: wide)),
+      const _OfflineBanner(),
+      const SizedBox(height: 16),
+      section(_Hero(dashboard: dashboard)),
+      const SizedBox(height: 12),
+      section(const _DatadateGlassSearchBar()),
+      const SizedBox(height: 12),
+      section(_PeriodChips(dashboard: dashboard)),
+      const SizedBox(height: 14),
+      section(const _QuickActions()),
+      const SizedBox(height: 14),
+      section(_KpiCard(dashboard: dashboard)),
+      const SizedBox(height: 6),
+      section(_Presence(dashboard: dashboard)),
+      const SizedBox(height: 14),
+      section(bento),
+      const SizedBox(height: 14),
+      if (wide)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: section(invoices)),
+            const SizedBox(width: 14),
+            Expanded(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  section(overdue),
+                  const SizedBox(height: 14),
+                  section(followUps),
+                ],
               ),
-            ],
-          )
-        else ...[
-          section(overdue),
-          section(invoices),
-          section(followUps),
-        ],
+            ),
+          ],
+        )
+      else ...[
+        section(overdue),
+        section(invoices),
+        section(followUps),
       ],
+    ];
+
+    final side = viewportWidth > 1180 + hPad * 2
+        ? (viewportWidth - 1180) / 2
+        : hPad;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(side, 14, side, wide ? 36 : 124),
+          sliver: SliverList.builder(
+            itemCount: sections.length,
+            itemBuilder: (context, i) => sections[i],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// کانتینر خطای اتصال بالای پیشخوان؛ فقط وقتی اینترنت قطع است
+/// دیده می‌شود و با وصل‌شدن خودش می‌رود. داده‌های محلی سر جایشان‌اند.
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    OnlineStatus.ensureListening();
+    return ValueListenableBuilder<bool>(
+      valueListenable: OnlineStatus.isOnline,
+      builder: (context, online, _) {
+        if (online) return const SizedBox.shrink();
+        final dark = context.pal.isDark;
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Container(
+            key: const ValueKey('dashboard-offline-banner'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: const Color(
+                0xFFD96C5F,
+              ).withValues(alpha: dark ? .18 : .14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFFD96C5F).withValues(alpha: .55),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFD96C5F),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedWifiOff01,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'اتصال اینترنت برقرار نیست',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: context.pal.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'دیتادیت از کش و داده‌های همین دستگاه کار می‌کند؛ همگام‌سازی بعد از وصل‌شدن انجام می‌شود.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.6,
+                          color: context.pal.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -710,42 +801,38 @@ class _Hero extends StatelessWidget {
               borderRadius: const BorderRadius.vertical(
                 bottom: Radius.circular(20),
               ),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(
-                  sigmaX: dark ? 14 : 0,
-                  sigmaY: dark ? 14 : 0,
+              // بلور پشت زبانه روی پس‌زمینهٔ تقریباً ثابت دیده نمی‌شد
+              // و هر فریم اسکرول هزینه داشت؛ رنگ شفاف خنثی همان است.
+              child: Container(
+                key: const ValueKey('dashboard-lime-tab'),
+                height: 50,
+                alignment: Alignment.bottomCenter,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 7),
+                decoration: BoxDecoration(
+                  // تاریک: گلس شفاف خنثی، بدون سفیدی و بدون ته‌رنگ لیمویی.
+                  color: dark ? Colors.white.withValues(alpha: .08) : _lime,
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(20),
+                  ),
+                  border: dark
+                      ? Border.all(
+                          color: Colors.white.withValues(alpha: .18),
+                          width: .8,
+                        )
+                      : null,
+                  boxShadow: dark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: _lime.withValues(alpha: .4),
+                            blurRadius: 18,
+                            offset: const Offset(0, 7),
+                          ),
+                        ],
                 ),
-                child: Container(
-                  key: const ValueKey('dashboard-lime-tab'),
-                  height: 50,
-                  alignment: Alignment.bottomCenter,
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 7),
-                  decoration: BoxDecoration(
-                    // تاریک: گلس شفاف خنثی، بدون سفیدی و بدون ته‌رنگ لیمویی.
-                    color: dark ? Colors.white.withValues(alpha: .08) : _lime,
-                    borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(20),
-                    ),
-                    border: dark
-                        ? Border.all(
-                            color: Colors.white.withValues(alpha: .18),
-                            width: .8,
-                          )
-                        : null,
-                    boxShadow: dark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: _lime.withValues(alpha: .4),
-                              blurRadius: 18,
-                              offset: const Offset(0, 7),
-                            ),
-                          ],
-                  ),
-                  child: _LimeTabText(
-                    dateLabel: '${jalali.weekdayName} ${jalali.long}',
-                    dark: dark,
-                  ),
+                child: _LimeTabText(
+                  dateLabel: '${jalali.weekdayName} ${jalali.long}',
+                  dark: dark,
                 ),
               ),
             ),
@@ -1289,10 +1376,10 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = <(String, String, String)>[
-      ('فاکتور جدید', 'assets/icons3d/invoice.png', '/invoices/new'),
-      ('ثبت حضور', 'assets/icons3d/attendance.png', '/attendance'),
-      ('افزودن پرسنل', 'assets/icons3d/personnel.png', '/employees/new'),
-      ('ثبت چک', 'assets/icons3d/payroll.png', '/checks'),
+      ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new'),
+      ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance'),
+      ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new'),
+      ('ثبت چک', 'assets/icons3d/payroll.webp', '/checks'),
     ];
     return Row(
       children: [
@@ -1458,50 +1545,126 @@ class _Presence extends StatelessWidget {
                         : '/attendance',
                   ),
                 )
-              : SizedBox(
-                  height: 84,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: presence.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 6),
-                    itemBuilder: (context, i) =>
-                        _PresenceAvatar(item: presence[i]),
-                  ),
-                ),
+              : _OverlappingPresence(presence: presence),
         ),
       ],
     );
   }
 }
 
-class _PresenceAvatar extends StatelessWidget {
-  const _PresenceAvatar({required this.item});
-  final PresenceItem item;
+/// دایره‌های پروفایل هم‌پوشان از سمت راست، مثل هیروی بخش پرسنل:
+/// حداکثر پنج نفر و بقیه با «+N»؛ نقطهٔ وضعیت حاضر/مرخصی روی هر دایره.
+class _OverlappingPresence extends StatelessWidget {
+  const _OverlappingPresence({required this.presence});
+  final List<PresenceItem> presence;
+
+  static const _colors = [
+    Color(0xFF141416),
+    Color(0xFF7C4DFF),
+    Color(0xFFC25E2E),
+    Color(0xFF6E9E22),
+    Color(0xFF2E7D5B),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final present = item.state == PresenceState.present;
-    return SizedBox(
-      width: 66,
-      child: Column(
-        children: [
-          Stack(
+    final shown = presence.take(5).toList();
+    final extra = presence.length - shown.length;
+    const size = 52.0;
+    const overlap = 18.0;
+    final count = shown.length + (extra > 0 ? 1 : 0);
+    return Row(
+      children: [
+        SizedBox(
+          width: size + (count - 1) * (size - overlap),
+          height: size + 6,
+          child: Stack(
             clipBehavior: Clip.none,
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: present
-                    ? const Color(0xFFEFF6DC)
-                    : const Color(0xFFF0F0EC),
-                child: Text(
-                  item.initial,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: present ? _limeDeep : const Color(0xFF9A9AA2),
+              for (var i = shown.length - 1; i >= 0; i--)
+                Positioned(
+                  right: i * (size - overlap),
+                  top: 0,
+                  child: _circle(
+                    context,
+                    label: shown[i].initial,
+                    color: _colors[i % _colors.length],
+                    present: shown[i].state == PresenceState.present,
+                    tooltip: shown[i].name,
                   ),
                 ),
+              if (extra > 0)
+                Positioned(
+                  right: shown.length * (size - overlap),
+                  top: 0,
+                  child: _circle(
+                    context,
+                    label: '+${FaNum.ofInt(extra)}',
+                    color: _black,
+                    present: null,
+                    tooltip: '${FaNum.ofInt(extra)} نفر دیگر',
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            presence
+                .take(3)
+                .map(
+                  (e) => e.state == PresenceState.present
+                      ? e.firstName
+                      : '${e.firstName} · مرخصی',
+                )
+                .join('، '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.7,
+              color: context.pal.textMuted,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _circle(
+    BuildContext context, {
+    required String label,
+    required Color color,
+    required bool? present,
+    required String tooltip,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        onTap: () => context.go('/employees'),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: context.pal.surface, width: 2.5),
               ),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            if (present != null)
               Positioned(
                 bottom: 1,
                 left: 1,
@@ -1511,23 +1674,14 @@ class _PresenceAvatar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: present
                         ? const Color(0xFF4CAF7D)
-                        : const Color(0xFFC9C9CE),
+                        : const Color(0xFF8B7CF0),
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2.5),
+                    border: Border.all(color: context.pal.surface, width: 2.5),
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            present ? item.firstName : '${item.firstName} · مرخصی',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10.5, color: Color(0xFF55555E)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -2023,7 +2177,7 @@ class _InvoiceRow extends StatelessWidget {
         child: Row(
           children: [
             Image.asset(
-              'assets/icons3d/invoice.png',
+              'assets/icons3d/invoice.webp',
               width: 42,
               height: 42,
               cacheWidth: 84,

@@ -122,7 +122,7 @@ Widget concept() => Directionality(
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                 child: Column(children: [
                   Row(children: [
-                    Image.asset('assets/icons3d/invoice.png', width: 40, height: 40),
+                    Image.asset('assets/icons3d/invoice.webp', width: 40, height: 40),
                     const SizedBox(width: 8),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('پیش‌نمایش فاکتور', style: v(13.5, ink, FontWeight.w800)),
@@ -177,7 +177,7 @@ void main() {
         }
         await loader.load();
       }
-      await rootBundle.load('assets/icons3d/invoice.png');
+      await rootBundle.load('assets/icons3d/invoice.webp');
     });
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;

@@ -531,7 +531,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
           Row(
             children: [
               Image.asset(
-                'assets/icons3d/invoice.png',
+                'assets/icons3d/invoice.webp',
                 width: 42,
                 height: 42,
                 cacheWidth: 84,

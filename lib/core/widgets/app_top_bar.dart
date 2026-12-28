@@ -26,7 +26,7 @@ class AppBarGlassSurface extends StatelessWidget {
     return RepaintBoundary(
       child: GlassContainer(
         useOwnLayer: true,
-        quality: GlassQuality.premium,
+        quality: GlassQuality.standard,
         width: double.infinity,
         color: tint,
         settings: LiquidGlassSettings(
@@ -80,7 +80,7 @@ class AppBarMenuButton extends StatelessWidget {
           height: 44,
           child: GlassContainer(
             useOwnLayer: true,
-            quality: GlassQuality.premium,
+            quality: GlassQuality.standard,
             shape: const LiquidRoundedSuperellipse(borderRadius: 22),
             color: const Color(0xFF141416).withValues(alpha: 0.88),
             settings: LiquidGlassSettings(

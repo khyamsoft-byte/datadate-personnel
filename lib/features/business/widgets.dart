@@ -69,9 +69,14 @@ void showBizSnack(BuildContext context, String message, {bool error = false}) {
   );
 }
 
-/// پنل شیشه‌ای لیکوئید گلس (liquid_glass_widgets) با رنگ مشکی/لایم برند.
-/// برای هیروها، باکس‌های KPI، خلاصه‌ها، نوار فیلتر و حالت خالی؛
-/// RepaintBoundary برای محدودکردن هزینهٔ بلر در اسکرول.
+/// پنل شیشه‌ای با رنگ مشکی/لایم برند برای هیروها، باکس‌های KPI،
+/// خلاصه‌ها، نوار فیلتر و حالت خالی.
+///
+/// این سطح‌ها داخل اسکرول‌اند و پس‌زمینه‌شان تقریباً ثابت است؛ طبق
+/// راهنمای خود پکیج، شیشهٔ واقعی/شکست نور برای کروم شناور (حباب
+/// ناوبری، دکمهٔ +) است و کارت اسکرولی باید بدون شیدر باشد. پس همان
+/// ظاهر با گرادیان، برق لبهٔ بالا و بوردر ظریف ساخته می‌شود: صفر
+/// شیدر و صفر خواندن پس‌زمینه در هر فریم اسکرول.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -102,25 +107,46 @@ class GlassPanel extends StatelessWidget {
             : (pal.isDark
                   ? Colors.white.withValues(alpha: .08)
                   : Colors.white.withValues(alpha: .62)));
+    final backer = dark
+        ? BizColors.black.withValues(alpha: .78)
+        : (pal.isDark
+              ? BizColors.black.withValues(alpha: .82)
+              : Colors.white.withValues(alpha: .58));
+    final border = BorderRadius.circular(radius);
     return Container(
       margin: margin,
       child: RepaintBoundary(
-        child: GlassContainer(
-          useOwnLayer: true,
-          padding: padding,
-          color: color,
-          settings: LiquidGlassSettings(
-            glassColor: color,
-            blur: 7,
-            saturation: 1.25,
-            backerColor: dark
-                ? BizColors.black.withValues(alpha: .78)
-                : (pal.isDark
-                      ? BizColors.black.withValues(alpha: .82)
-                      : Colors.white.withValues(alpha: .58)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: border,
+            // ترکیب رنگ شیشه روی بکر، مثل خروجی قبلی پکیج.
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color.alphaBlend(
+                  Colors.white.withValues(alpha: dark ? .025 : .16),
+                  Color.alphaBlend(color, backer),
+                ),
+                Color.alphaBlend(color, backer),
+              ],
+            ),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: dark ? .10 : .38),
+              width: .8,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? .16 : .05),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
-          shape: LiquidRoundedSuperellipse(borderRadius: radius),
-          child: child,
+          child: ClipRRect(
+            borderRadius: border,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
@@ -178,7 +204,7 @@ class ClearGlassCircle extends StatelessWidget {
       height: size,
       child: GlassContainer(
         useOwnLayer: true,
-        quality: GlassQuality.premium,
+        quality: GlassQuality.standard,
         shape: LiquidRoundedSuperellipse(borderRadius: size / 2),
         color: Colors.white.withValues(alpha: .05),
         settings: LiquidGlassSettings.ios27Clear,
@@ -808,7 +834,7 @@ class Biz3dIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Image.asset(
-    'assets/icons3d/$name.png',
+    'assets/icons3d/$name.webp',
     width: size,
     height: size,
     cacheWidth: size.isFinite && size > 0 ? (size * 2).round() : null,
