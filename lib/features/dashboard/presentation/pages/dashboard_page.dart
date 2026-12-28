@@ -164,6 +164,10 @@ class _DashboardBody extends StatelessWidget {
       const _OfflineBanner(),
       const SizedBox(height: 16),
       section(_Hero(dashboard: dashboard)),
+      const SizedBox(height: 6),
+      // پرسنل درست زیر هیرو است تا پروفایل‌های هم‌پوشان بدون
+      // اسکرول دیده شوند؛ قبلاً زیر KPI و بیرون از قاب اول بود.
+      section(_Presence(dashboard: dashboard)),
       const SizedBox(height: 12),
       section(const _DatadateGlassSearchBar()),
       const SizedBox(height: 12),
@@ -172,8 +176,6 @@ class _DashboardBody extends StatelessWidget {
       section(const _QuickActions()),
       const SizedBox(height: 14),
       section(_KpiCard(dashboard: dashboard)),
-      const SizedBox(height: 6),
-      section(_Presence(dashboard: dashboard)),
       const SizedBox(height: 14),
       section(bento),
       const SizedBox(height: 14),
@@ -1532,16 +1534,11 @@ class _Presence extends StatelessWidget {
           onLink: () => context.go('/employees'),
         ),
         _WhiteCard(
+          key: const ValueKey('dashboard-presence-card'),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: presence.isEmpty
-              ? _EmptyRow(
-                  icon: HugeIcons.strokeRoundedUserGroup,
-                  text: dashboard.totalEmployees == 0
-                      ? 'هنوز پرسنلی ثبت نشده است.'
-                      : 'هنوز حضور امروز ثبت نشده است.',
-                  actionLabel: dashboard.totalEmployees == 0
-                      ? 'افزودن پرسنل'
-                      : 'ثبت حضور',
+              ? _EmptyPresence(
+                  totalEmployees: dashboard.totalEmployees,
                   onAction: () => context.push(
                     dashboard.totalEmployees == 0
                         ? '/employees/new'
@@ -1549,6 +1546,72 @@ class _Presence extends StatelessWidget {
                   ),
                 )
               : _OverlappingPresence(presence: presence),
+        ),
+      ],
+    );
+  }
+}
+
+/// حالت خالی پرسنل: دایره‌های هم‌پوشان خالیِ طراحی‌شده تا بخش
+/// پرسنل حتی بدون داده هم دیده شود؛ هیچ پرسنل نمونه‌ای نیست.
+class _EmptyPresence extends StatelessWidget {
+  const _EmptyPresence({required this.totalEmployees, required this.onAction});
+  final int totalEmployees;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: const ValueKey('dashboard-presence-empty'),
+      children: [
+        SizedBox(
+          width: 52 + 2 * 34,
+          height: 58,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (var i = 2; i >= 0; i--)
+                Positioned(
+                  right: i * 34,
+                  top: 0,
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: context.pal.surfaceAlt,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: context.pal.surface,
+                        width: 2.5,
+                      ),
+                    ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedUser,
+                      size: 22,
+                      color: context.pal.textMuted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            totalEmployees == 0
+                ? 'هنوز پرسنلی ثبت نشده است.'
+                : 'هنوز حضور امروز ثبت نشده است.',
+            style: TextStyle(fontSize: 12.5, color: context.pal.textMuted),
+          ),
+        ),
+        TextButton(
+          onPressed: onAction,
+          style: TextButton.styleFrom(foregroundColor: _limeDeep),
+          child: Text(
+            totalEmployees == 0 ? 'افزودن پرسنل' : 'ثبت حضور',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
         ),
       ],
     );
@@ -2416,6 +2479,7 @@ class _FollowUpChip extends StatelessWidget {
 // ------------------------------------------------------------ اجزای مشترک
 class _WhiteCard extends StatelessWidget {
   const _WhiteCard({
+    super.key,
     required this.child,
     this.padding,
     this.borderColor,

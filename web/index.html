@@ -187,22 +187,34 @@
         started = true;
         loadBootstrap(build);
       }
-      // Repeat load: do not wait on the network to start. If the
-      // version check has not answered in 700ms, boot the cached
-      // build immediately; the in-app update check still notices a
-      // newer deploy and offers the reload.
+      // Repeat load: do not wait forever on the network. If the
+      // version check has not answered in 1800ms, boot the cached
+      // build; the fetched build is still stored below so the next
+      // load is the new deploy, never the same stale one forever.
       if (stored) {
-        window.setTimeout(function () { start(stored); }, 700);
+        window.setTimeout(function () { start(stored); }, 1800);
       }
+      var deployStamp = '';
       fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
-        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (res) {
+          if (!res.ok) return null;
+          // GitHub Pages changes ETag/Last-Modified on every deploy
+          // even when pubspec build_number was not bumped; folding it
+          // into the build id gives each deploy a fresh bootstrap and
+          // main.dart.js URL, so the immutable cache cannot mask it.
+          var raw = res.headers.get('etag') ||
+            res.headers.get('last-modified') || '';
+          deployStamp = raw.replace(/[^A-Za-z0-9]/g, '').slice(-24);
+          return res.json();
+        })
         .then(function (data) {
-          var build = (data && (data.build_number || data.version)) || stored || Date.now();
-          if (!started) {
-            try {
-              localStorage.setItem('datadate_build', String(build));
-            } catch (e) { /* storage may be unavailable */ }
-          }
+          var base = (data && (data.build_number || data.version)) || null;
+          var build = base
+            ? String(base) + (deployStamp ? '-' + deployStamp : '')
+            : stored || Date.now();
+          try {
+            localStorage.setItem('datadate_build', String(build));
+          } catch (e) { /* storage may be unavailable */ }
           start(build);
         })
         .catch(function () {

@@ -167,25 +167,18 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('dashboard-lime-tab'))).height,
         50,
       );
-      await capture('66-dashboard-week-checks-$tag');
-      // کانتینر پرسنل پیشخوان: دایره‌های هم‌پوشان باید با پرسنل دیده شوند.
-      await tester.scrollUntilVisible(
-        find.text('پرسنل حاضر امروز'),
-        500,
-        scrollable: find.byType(Scrollable).first,
+      // کانتینر پرسنل درست زیر هیروست و بدون اسکرول در قاب اول دیده می‌شود.
+      expect(
+        find.byKey(const ValueKey('dashboard-presence-card')),
+        findsOne,
       );
-      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('پرسنل حاضر امروز'), findsOne);
       expect(find.textContaining('امیر'), findsWidgets);
       expect(find.textContaining('مرخصی'), findsWidgets);
+      await capture('66-dashboard-week-checks-$tag');
       if (tag == 'light') {
         await capture('76-dashboard-presence-profiles');
       }
-      // برگشت به بالا برای تم بعدی (لیست تنبل است).
-      await tester.drag(
-        find.byType(Scrollable).first,
-        const Offset(0, 3000),
-      );
-      await tester.pump(const Duration(milliseconds: 500));
     }
   });
 }

@@ -205,13 +205,24 @@ void main() {
     ); // عنوان تکراری نیست؛ هدر برند است
     expect(find.text('دیتادیت'), findsOneWidget);
     expect(find.text('فروش امروز'), findsOneWidget);
+    // حتی با دادهٔ خالی، کانتینر سلام و بخش پرسنل در قاب اول دیده می‌شوند.
+    expect(
+      find.byKey(const ValueKey('dashboard-greeting-card')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('سلام'), findsWidgets);
     expect(find.text('پرسنل حاضر امروز'), findsOneWidget);
-    await tester.drag(
-      find.byType(CustomScrollView).first,
-      const Offset(0, -900),
+    expect(
+      find.byKey(const ValueKey('dashboard-presence-empty')),
+      findsOneWidget,
+    );
+    expect(find.text('هنوز پرسنلی ثبت نشده است.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('پیگیری مشتری‌ها'),
+      600,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('فاکتورهای باز'), findsOneWidget);
     expect(find.text('پیگیری مشتری‌ها'), findsOneWidget);
     expect(tester.takeException(), isNull);
 

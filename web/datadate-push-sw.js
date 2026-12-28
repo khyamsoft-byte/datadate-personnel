@@ -55,7 +55,7 @@ self.addEventListener('notificationclick', function (event) {
    First online load caches the app shell and runtime assets; later
    loads work offline. version.json stays network-only so update
    checks are never masked by the cache. */
-var PWA_CACHE = 'datadate-pwa-v2';
+var PWA_CACHE = 'datadate-pwa-v3';
 var PWA_SHELL = [
   './',
   'index.html',
