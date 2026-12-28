@@ -110,6 +110,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
   String? _sourceLabel;
   String _tinyStatus = 'checking';
   double? _tinyProgress;
+  bool _tinyCardVisible = true;
+  bool _tinyFading = false;
   num _discountAmount = 0;
 
   bool get _reduceMotion =>
@@ -138,7 +140,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(const AssetImage('assets/image/voice-spheres.jpg'), context);
+    precacheImage(const AssetImage('assets/image/voice-spheres.webp'), context);
   }
 
   @override
@@ -183,7 +185,12 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
 
   Future<void> _refreshTinyStatus() async {
     final status = await _recognizer.tinyAsrStatus();
-    if (mounted) setState(() => _tinyStatus = status);
+    if (mounted)
+      setState(() {
+        _tinyStatus = status;
+        if (status == 'downloaded' || status == 'ready')
+          _tinyCardVisible = false;
+      });
   }
 
   Future<void> _downloadTiny() async {
@@ -195,91 +202,81 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       if (mounted) setState(() => _tinyProgress = progress);
     });
     if (!mounted) return;
-    setState(() {
-      _tinyProgress = null;
-      _tinyStatus = ok ? 'ready' : 'not-downloaded';
-      if (!ok) {
-        _error =
-            'دانلود کتابخانهٔ ویس کامل نشد؛ اینترنت را بررسی و دوباره تلاش کنید. تا آن زمان تشخیص گفتار مرورگر یا متن دستی کار می‌کند.';
-      }
-    });
+    if (ok) {
+      setState(() {
+        _tinyProgress = 1;
+        _tinyStatus = 'ready';
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      setState(() => _tinyFading = true);
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+      if (!mounted) return;
+      setState(() {
+        _tinyCardVisible = false;
+        _tinyProgress = null;
+      });
+    } else {
+      setState(() {
+        _tinyProgress = null;
+        _tinyStatus = 'not-downloaded';
+        _error = 'دانلود کامل نشد؛ دوباره تلاش کنید.';
+      });
+    }
   }
 
   Widget _tinyAsrCard() {
-    final downloaded = _tinyStatus == 'downloaded' || _tinyStatus == 'ready';
     final downloading = _tinyProgress != null;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: BizColors.black,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: BizColors.lime.withValues(alpha: .45)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const HugeIcon(
-                icon: HugeIcons.strokeRoundedMic01,
-                size: 22,
-                color: BizColors.lime,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  downloaded
-                      ? 'کتابخانهٔ ویس فارسی آماده است'
-                      : 'دانلود کتابخانهٔ تبدیل ویس به متن',
-                  style: vazir(13.5, Colors.white, weight: FontWeight.w800),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            downloaded
-                ? 'TinyASR روی همین دستگاه و بدون اینترنت متن فارسی می‌سازد؛ بعد هوش مصنوعی یا تجزیهٔ محلی فاکتور را آماده می‌کند.'
-                : 'اختیاری است؛ حدود ۳۶ مگابایت فقط یک بار دانلود و در PWA کش می‌شود. بدون آن، تشخیص گفتار مرورگر یا متن دستی کار می‌کند.',
-            style: vazir(11.5, const Color(0xFFD8D8DE)),
-          ),
-          if (downloading) ...[
-            const SizedBox(height: 12),
-            LinearProgressIndicator(
-              value: _tinyProgress,
-              color: BizColors.lime,
-              backgroundColor: Colors.white24,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            const SizedBox(height: 6),
+    return AnimatedOpacity(
+      opacity: _tinyFading ? 0 : 1,
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOut,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: BizColors.black,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: BizColors.lime.withValues(alpha: .45)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              'در حال دانلود… ${FaNum.convert((_tinyProgress! * 100).round().toString())}٪',
-              style: vazir(11.5, BizColors.lime, weight: FontWeight.w700),
+              'برای تبدیل ویس به متن کتابخانه ۳۶ مگ بایتی رو دانلود کنید',
+              style: vazir(13.5, Colors.white, weight: FontWeight.w800),
             ),
-          ] else if (!downloaded && _tinyStatus != 'unsupported') ...[
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _downloadTiny,
-              style: FilledButton.styleFrom(
-                backgroundColor: BizColors.lime,
-                foregroundColor: BizColors.black,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(99),
+            if (downloading)
+              LinearProgressIndicator(
+                value: _tinyProgress,
+                minHeight: 6,
+                color: BizColors.lime,
+                backgroundColor: Colors.white24,
+                borderRadius: BorderRadius.circular(99),
+              )
+            else
+              FilledButton.icon(
+                onPressed: _downloadTiny,
+                style: FilledButton.styleFrom(
+                  backgroundColor: BizColors.lime,
+                  foregroundColor: BizColors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+                icon: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedDownload01,
+                  size: 18,
+                  color: BizColors.black,
+                ),
+                label: Text(
+                  'دانلود',
+                  style: vazir(13, BizColors.black, weight: FontWeight.w800),
                 ),
               ),
-              icon: const HugeIcon(
-                icon: HugeIcons.strokeRoundedDownload01,
-                size: 18,
-                color: BizColors.black,
-              ),
-              label: Text(
-                'دانلود کتابخانهٔ ویس',
-                style: vazir(13, BizColors.black, weight: FontWeight.w800),
-              ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -366,7 +363,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     if (draft == null) {
       setState(
         () => _error =
-            'از این متن فاکتوری ساخته نشد؛ نام مشتری و هر قلم را با قیمت بگویید، مثلاً: «برای آقای رضایی دو تا شامپو ۱۸۰ تومن».',
+            'از این متن فاکتوری ساخته نشد؛ نام مشتری و هر قلم را با قیمت بگویید، مثلاً: «برای آقای رضایی دو تا دریل شارژی چهار میلیون تومان و یک جعبه ابزار هشتصد و پنجاه هزار تومان».',
       );
       return;
     }
@@ -424,18 +421,23 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
             right: 35,
             bottom: 0,
             height: 260,
-            child: Image.asset(
-              'assets/image/voice-spheres.jpg',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0, 0.65),
-              filterQuality: FilterQuality.high,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) => const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.white, Color(0xFF1B2013)],
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(28),
+              ),
+              child: Image.asset(
+                'assets/image/voice-spheres.webp',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0, 0.65),
+                filterQuality: FilterQuality.high,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.white, Color(0xFF1B2013)],
+                    ),
                   ),
                 ),
               ),
@@ -474,8 +476,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
                   children: [
-                    if (_recognizer.tinyAsrSupported ||
-                        widget.tinyAsrStatusOverride != null) ...[
+                    if (_tinyCardVisible && _tinyStatus != 'unsupported' &&
+                        (_recognizer.tinyAsrSupported ||
+                            widget.tinyAsrStatusOverride != null)) ...[
                       _tinyAsrCard(),
                       const SizedBox(height: 12),
                     ],
@@ -595,7 +598,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               labelText: _recognizer.supported
                   ? 'متن فاکتور (قابل ویرایش)'
                   : 'متن فاکتور را بنویسید',
-              hintText: 'برای آقای رضایی دو تا شامپو ۱۸۰ تومن',
+              hintText:
+                  'مثال حوزه ابزار آلات: برای آقای رضایی دو تا دریل شارژی چهار میلیون تومان',
               filled: true,
               fillColor: context.pal.surface,
               border: OutlineInputBorder(
@@ -992,83 +996,27 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                             ),
                           ),
                         ),
-                        // نور رنگی: در عرض کل کانتینر، در ارتفاع فقط
-                        // نیمهٔ پایینی قرص (44 از 88) و داخل کپسول بریده.
+                        // موج واکنشی: طول و رنگ هر میله با سطح صدا تغییر
+                        // می‌کند و بلور بسیار کمی دارد.
                         if (_recording)
                           Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
+                            left: 18,
+                            right: 18,
+                            bottom: 8,
                             height: boxHeight / 2,
                             child: TweenAnimationBuilder<double>(
                               tween: Tween(end: _level),
                               duration: const Duration(milliseconds: 110),
-                              builder: (context, level, _) {
-                                final strength = .55 + level * .45;
-                                return Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    // لایهٔ اصلی رنگی در کل قاب
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: [
-                                            const Color(
-                                              0xFFFF8A2A,
-                                            ).withValues(alpha: strength),
-                                            const Color(
-                                              0xFFF04BC8,
-                                            ).withValues(alpha: strength),
-                                            const Color(
-                                              0xFFED4DED,
-                                            ).withValues(alpha: strength),
-                                            const Color(
-                                              0xFF8F5BFF,
-                                            ).withValues(alpha: strength),
-                                            const Color(
-                                              0xFF59A2E7,
-                                            ).withValues(alpha: strength),
-                                          ],
-                                          stops: const [0, .32, .52, .76, 1],
-                                        ),
-                                      ),
-                                    ),
-                                    // هستهٔ داغ پایین قاب + محو شدن به بالا
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.bottomCenter,
-                                          end: Alignment.topCenter,
-                                          colors: [
-                                            Colors.white.withValues(
-                                              alpha: .28 + level * .30,
-                                            ),
-                                            const Color(0xFFF04BC8).withValues(
-                                              alpha: .18 + level * .22,
-                                            ),
-                                            Colors.transparent,
-                                          ],
-                                          stops: const [0, .38, .85],
-                                        ),
-                                      ),
-                                    ),
-                                    // سایهٔ ملایم بالا برای خوانایی تایمر
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Colors.black.withValues(alpha: .28),
-                                            Colors.transparent,
-                                          ],
-                                          stops: const [0, .55],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
+                              builder: (context, level, _) => ImageFiltered(
+                                imageFilter: ImageFilter.blur(
+                                  sigmaX: 1.1,
+                                  sigmaY: 1.1,
+                                ),
+                                child: CustomPaint(
+                                  painter: _VoiceWavePainter(level: level),
+                                  size: Size.infinite,
+                                ),
+                              ),
                             ),
                           ),
                         // برق لبهٔ بالا (highlight rim)
@@ -1140,7 +1088,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                             child: Center(
                               child: Transform.translate(
                                 offset: const Offset(0, 2),
-                                child: _micIcon(level: _level, size: 30),
+                                child: _listeningIcon(level: _level, size: 32),
                               ),
                             ),
                           ),
@@ -1206,12 +1154,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (_recording) ...[
-                    ThinkingOrb(
-                      state: ThinkingOrbState.listening,
-                      size: 20,
-                      dark: true,
-                      level: _level,
-                    ),
+                    _listeningIcon(level: _level, size: 22),
                     const SizedBox(width: 6),
                   ],
                   Flexible(
@@ -1231,6 +1174,22 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _listeningIcon({required double level, required double size}) {
+    return AnimatedBuilder(
+      animation: _bob,
+      builder: (context, _) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _ListeningBarsPainter(
+            level: level,
+            phase: _reduceMotion ? 0 : _bob.value,
+          ),
         ),
       ),
     );
@@ -1264,4 +1223,75 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       ),
     );
   }
+}
+
+class _VoiceWavePainter extends CustomPainter {
+  const _VoiceWavePainter({required this.level});
+  final double level;
+  @override
+  void paint(Canvas canvas, Size size) {
+    const colors = [
+      Color(0xFFFF8A2A),
+      Color(0xFFF04BC8),
+      Color(0xFF8F5BFF),
+      Color(0xFF59A2E7),
+    ];
+    const count = 42;
+    final step = size.width / count;
+    for (var i = 0; i < count; i++) {
+      final t = i / (count - 1);
+      final wave = .35 + .65 * (0.5 + 0.5 * math.sin(i * 1.7 + level * 9));
+      final h = (4 + (size.height - 6) * level.clamp(0.0, 1.0) * wave).clamp(
+        4.0,
+        size.height,
+      );
+      final color = Color.lerp(
+        colors[(t * 3).floor().clamp(0, 2)],
+        colors[(t * 3).ceil().clamp(0, 3)],
+        (t * 3) % 1,
+      )!;
+      final paint = Paint()
+        ..color = color.withValues(alpha: .35 + level * .55)
+        ..strokeWidth = math.max(2.0, step * .42)
+        ..strokeCap = StrokeCap.round;
+      final x = step * (i + .5);
+      canvas.drawLine(
+        Offset(x, size.height - h),
+        Offset(x, size.height),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VoiceWavePainter oldDelegate) =>
+      oldDelegate.level != level;
+}
+
+class _ListeningBarsPainter extends CustomPainter {
+  const _ListeningBarsPainter({required this.level, required this.phase});
+  final double level;
+  final double phase;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = BizColors.lime
+      ..strokeWidth = size.width * .11
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 5; i++) {
+      final wave =
+          .45 + .55 * (0.5 + 0.5 * math.sin(phase * math.pi * 2 + i * 1.25));
+      final h = size.height * (.22 + .68 * level.clamp(0.0, 1.0) * wave);
+      final x = size.width * (.14 + i * .18);
+      canvas.drawLine(
+        Offset(x, (size.height - h) / 2),
+        Offset(x, (size.height + h) / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ListeningBarsPainter oldDelegate) =>
+      oldDelegate.level != level || oldDelegate.phase != phase;
 }

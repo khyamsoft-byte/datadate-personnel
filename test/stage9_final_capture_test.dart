@@ -42,7 +42,7 @@ Future<void> _fonts(WidgetTester tester) async {
     await rootBundle.load('assets/icons3d/reports.webp');
     await rootBundle.load('assets/icons3d/dashboard.webp');
     await rootBundle.load('assets/icons3d/ai.webp');
-    final spheres = await rootBundle.load('assets/image/voice-spheres.jpg');
+    final spheres = await rootBundle.load('assets/image/voice-spheres.webp');
     final codec = await ui.instantiateImageCodec(spheres.buffer.asUint8List());
     await codec.getNextFrame();
   });
@@ -131,7 +131,7 @@ void main() {
                 Expanded(
                   child: VoiceInvoicePanel(
                     initialTranscript:
-                        'برای آقای رضایی دو تا شامپو ۱۸۰ تومن و یه کوتاهی مو ۲۶۰ تومن',
+                        'برای آقای رضایی دو تا دریل شارژی چهار میلیون تومان و یک جعبه ابزار هشتصد و پنجاه هزار تومان',
                     autoParseOnInit: true,
                     initiallyRecording: true,
                     tinyAsrStatusOverride: 'not-downloaded',
@@ -166,8 +166,8 @@ void main() {
         customerId: 'c1',
         issuedAt: now,
         items: const [
-          InvoiceItem(id: 'i1', name: 'شامپو', qty: 2, unitPrice: 180000),
-          InvoiceItem(id: 'i2', name: 'کوتاهی مو', unitPrice: 260000),
+          InvoiceItem(id: 'i1', name: 'دریل شارژی', qty: 2, unitPrice: 4000000),
+          InvoiceItem(id: 'i2', name: 'جعبه ابزار', unitPrice: 850000),
         ],
         payments: [InvoicePayment(id: 'p1', amount: 400000, date: now)],
       ),

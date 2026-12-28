@@ -44,7 +44,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/image/voice-spheres.jpg
+    - assets/image/voice-spheres.webp
     - assets/illustrations/
     - assets/icons3d/
     - assets/audio/
