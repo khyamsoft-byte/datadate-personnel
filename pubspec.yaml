@@ -32,6 +32,8 @@ dependencies:
   archive: ^4.0.0
   pdf: ^3.11.3
   printing: ^5.14.2
+  audioplayers: ^6.5.0
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -45,6 +47,7 @@ flutter:
     - assets/image/
     - assets/illustrations/
     - assets/icons3d/
+    - assets/audio/
   fonts:
     - family: Lalezar
       fonts:
