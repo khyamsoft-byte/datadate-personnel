@@ -29,11 +29,11 @@ import '../../features/settings/presentation/pages/notifications_page.dart';
 import '../../features/settings/presentation/pages/permissions_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
 
-import '../../features/business/ai_assistant_page.dart';
+import '../../features/business/ai_assistant_page.dart' deferred as ai_page;
 import '../../features/business/attendance_hub_page.dart';
-import '../../features/business/backup_page.dart';
+import '../../features/business/backup_page.dart' deferred as backup_page;
 import '../../features/business/business_profile_page.dart';
-import '../../features/business/business_reports_page.dart';
+import '../../features/business/business_reports_page.dart' deferred as reports_page;
 import '../../features/business/checks_page.dart';
 import '../../features/business/follow_up_calendar_page.dart';
 import '../../features/business/follow_ups_page.dart';
@@ -43,10 +43,10 @@ import '../../features/business/leave_page.dart';
 import '../../features/business/invoice_form_page.dart';
 import '../../features/business/invoice_history_page.dart';
 import '../../features/business/invoices_page.dart';
-import '../../features/business/import_page.dart';
+import '../../features/business/import_page.dart' deferred as import_page;
 import '../../features/business/global_search_page.dart' as biz_search;
 import '../../features/business/payroll_hub_page.dart';
-import '../../features/business/pdf_template_settings_page.dart';
+import '../../features/business/pdf_template_settings_page.dart' deferred as pdf_page;
 import '../../features/business/projects_page.dart';
 import '../../features/business/quotations_page.dart';
 import '../../features/business/shifts_page.dart';
@@ -123,7 +123,7 @@ GoRouter buildRouter(AppDatabase database) {
           ),
           GoRoute(
             path: '/import',
-            pageBuilder: (c, st) => _softPage(const ExcelImportPage()),
+            pageBuilder: (c, st) => _softPage(_DeferredPage(load: import_page.loadLibrary, builder: () => import_page.ExcelImportPage())),
           ),
           GoRoute(
             path: '/search/result',
@@ -202,7 +202,7 @@ GoRouter buildRouter(AppDatabase database) {
           ),
           GoRoute(
             path: '/reports',
-            pageBuilder: (c, st) => _softPage(const BusinessReportsPage()),
+            pageBuilder: (c, st) => _softPage(_DeferredPage(load: reports_page.loadLibrary, builder: () => reports_page.BusinessReportsPage())),
           ),
           GoRoute(
             path: '/activity',
@@ -266,7 +266,7 @@ GoRouter buildRouter(AppDatabase database) {
           ),
           GoRoute(
             path: '/ai',
-            pageBuilder: (c, st) => _softPage(const AiAssistantPage()),
+            pageBuilder: (c, st) => _softPage(_DeferredPage(load: ai_page.loadLibrary, builder: () => ai_page.AiAssistantPage())),
           ),
           GoRoute(
             path: '/subscription',
@@ -274,11 +274,11 @@ GoRouter buildRouter(AppDatabase database) {
           ),
           GoRoute(
             path: '/business-reports',
-            pageBuilder: (c, st) => _softPage(const BusinessReportsPage()),
+            pageBuilder: (c, st) => _softPage(_DeferredPage(load: reports_page.loadLibrary, builder: () => reports_page.BusinessReportsPage())),
           ),
           GoRoute(
             path: '/pdf-templates',
-            pageBuilder: (c, st) => _softPage(const PdfTemplateSettingsPage()),
+            pageBuilder: (c, st) => _softPage(_DeferredPage(load: pdf_page.loadLibrary, builder: () => pdf_page.PdfTemplateSettingsPage())),
           ),
           GoRoute(
             path: '/push-notifications',
@@ -286,7 +286,7 @@ GoRouter buildRouter(AppDatabase database) {
           ),
           GoRoute(
             path: '/backup',
-            pageBuilder: (c, st) => _softPage(const BackupPage()),
+            pageBuilder: (c, st) => _softPage(_DeferredPage(load: backup_page.loadLibrary, builder: () => backup_page.BackupPage())),
           ),
           GoRoute(
             path: '/projects',
@@ -513,4 +513,37 @@ GoRouter buildRouter(AppDatabase database) {
       ),
     ),
   );
+}
+
+/// صفحهٔ سنگین را فقط هنگام ورود لود می‌کند (deferred import) تا از
+/// باندل اولیه و زمان بوت پیشخوان کم شود.
+class _DeferredPage extends StatefulWidget {
+  const _DeferredPage({required this.load, required this.builder});
+  final Future<void> Function() load;
+  final Widget Function() builder;
+  @override
+  State<_DeferredPage> createState() => _DeferredPageState();
+}
+
+class _DeferredPageState extends State<_DeferredPage> {
+  late final Future<void> _future = widget.load();
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.done && !snap.hasError) {
+          return widget.builder();
+        }
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Center(
+            child: snap.hasError
+                ? const Text('بارگذاری این بخش ناموفق بود؛ دوباره تلاش کنید.')
+                : const CircularProgressIndicator(),
+          ),
+        );
+      },
+    );
+  }
 }

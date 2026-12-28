@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -160,10 +162,19 @@ class DashboardProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _forwardScheduled = false;
+
+  /// چند تغییر پشت‌سرهم کسب‌وکار/دیتابیس را در یک بازسازی پیشخوان
+  /// یکی می‌کند تا صفحه در هر ذخیره چند بار کامل ساخته نشود.
   void _forward() {
     _aggregatesCache = null;
     _weekPressureCache = null;
-    notifyListeners();
+    if (_forwardScheduled) return;
+    _forwardScheduled = true;
+    scheduleMicrotask(() {
+      _forwardScheduled = false;
+      notifyListeners();
+    });
   }
 
   @override

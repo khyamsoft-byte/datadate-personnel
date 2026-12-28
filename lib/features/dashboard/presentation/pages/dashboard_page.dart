@@ -1072,7 +1072,9 @@ class _GreetingCardState extends State<_GreetingCard> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(milliseconds: 2800), (_) {
-      if (mounted) setState(() => _index = (_index + 1) % 3);
+      // وقتی پیشخوان دیده نمی‌شود، چرخش متن و بازسازی انجام نمی‌شود.
+      if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+      setState(() => _index = (_index + 1) % 3);
     });
   }
 

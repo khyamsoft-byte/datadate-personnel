@@ -168,10 +168,10 @@
     })();
   </script>
   <script>
-    // Cache-busting: version.json is fetched without cache on every load;
-    // the bootstrap (and through it main.dart.js) is requested with the
-    // deployed build number, so a new GitHub Pages deploy is never masked
-    // by a stale browser/Pages cache.
+    // Boot immediately from the cached build; version.json is checked
+    // in the background only, so a repeat load never waits on the
+    // network. A newer deploy is stored for the next load and the
+    // in-app update check offers the reload.
     (function () {
       function loadBootstrap(build) {
         var script = document.createElement('script');
@@ -181,47 +181,16 @@
       }
       var stored = null;
       try { stored = localStorage.getItem('datadate_build'); } catch (e) {}
-      var started = false;
-      function start(build) {
-        if (started) return;
-        started = true;
-        loadBootstrap(build);
-      }
-      // Repeat load: do not wait forever on the network. If the
-      // version check has not answered in 1800ms, boot the cached
-      // build; the fetched build is still stored below so the next
-      // load is the new deploy, never the same stale one forever.
-      if (stored) {
-        window.setTimeout(function () { start(stored); }, 1800);
-      }
-      var deployStamp = '';
+      if (stored) loadBootstrap(stored);
       fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
-        .then(function (res) {
-          if (!res.ok) return null;
-          // GitHub Pages changes ETag/Last-Modified on every deploy
-          // even when pubspec build_number was not bumped; folding it
-          // into the build id gives each deploy a fresh bootstrap and
-          // main.dart.js URL, so the immutable cache cannot mask it.
-          var raw = res.headers.get('etag') ||
-            res.headers.get('last-modified') || '';
-          deployStamp = raw.replace(/[^A-Za-z0-9]/g, '').slice(-24);
-          return res.json();
-        })
+        .then(function (res) { return res.ok ? res.json() : null; })
         .then(function (data) {
-          var base = (data && (data.build_number || data.version)) || null;
-          var build = base
-            ? String(base) + (deployStamp ? '-' + deployStamp : '')
-            : stored || Date.now();
-          try {
-            localStorage.setItem('datadate_build', String(build));
-          } catch (e) { /* storage may be unavailable */ }
-          start(build);
+          var build = data && (data.build_number || data.version);
+          if (!build) { if (!stored) loadBootstrap('offline'); return; }
+          try { localStorage.setItem('datadate_build', String(build)); } catch (e) {}
+          if (!stored) loadBootstrap(String(build));
         })
-        .catch(function () {
-          // Offline: reuse the last deployed build so the service
-          // worker cache serves the exact same files.
-          start(stored || 'offline');
-        });
+        .catch(function () { if (!stored) loadBootstrap('offline'); });
     })();
   </script>
 </body>
