@@ -1374,10 +1374,10 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = <(String, String, String, double)>[
-      ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new', 46),
-      ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance', 51),
-      ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new', 51),
-      ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks', 51),
+      ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new', 56),
+      ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance', 61),
+      ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new', 61),
+      ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks', 61),
     ];
     return Row(
       children: [
