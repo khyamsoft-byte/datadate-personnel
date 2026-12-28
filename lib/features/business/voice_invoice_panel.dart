@@ -734,6 +734,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                     _items[i].qty,
                     'تعداد',
                     keyboard: TextInputType.number,
+                    textAlign: TextAlign.center,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -743,6 +744,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                     _items[i].price,
                     'قیمت واحد (تومان)',
                     keyboard: TextInputType.number,
+                    textAlign: TextAlign.center,
                   ),
                 ),
                 IconButton(
@@ -760,7 +762,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               ],
             ),
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(top: 2, bottom: 12),
               child: Text(
                 '${FaNum.convert(amountText(_items[i].toItem().qty))} × ${_items[i].name.text} = ${Fmt.money(_items[i].toItem().gross)}',
                 style: vazir(11.5, const Color(0xFF76767E)),
@@ -892,31 +894,45 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     );
   }
 
+  /// فیلدهای ردیف‌های پیش‌نمایش دقیقاً مطابق اسکرین‌شات مرجع و مستقل از
+  /// تم سراسری اپ: خاکستری روشن، بدون حاشیه، برچسب خاکستری شناور و
+  /// گوشه‌های گرد؛ تم اپ نباید حاشیه/رنگ لیمویی به این بخش اضافه کند.
   Widget _sheetField(
     TextEditingController controller,
     String label, {
     TextInputType? keyboard,
+    TextAlign textAlign = TextAlign.start,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboard,
-        onChanged: (_) => setState(() {}),
-        style: vazir(13, const Color(0xFF1C1C1E)),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: vazir(11.5, const Color(0xFF76767E)),
-          filled: true,
-          fillColor: context.pal.surfaceAlt,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 10,
-          ),
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    );
+    return TextField(
+      controller: controller,
+      keyboardType: keyboard,
+      textAlign: textAlign,
+      onChanged: (_) => setState(() {}),
+      style: vazir(13, const Color(0xFF1C1C1E)),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: vazir(11.5, const Color(0xFF76767E)),
+        floatingLabelStyle: vazir(11.5, const Color(0xFF76767E)),
+        floatingLabelBehavior: FloatingLabelBehavior.auto,
+        floatingLabelAlignment: FloatingLabelAlignment.start,
+        hintStyle: vazir(13, const Color(0xFF76767E)),
+        filled: true,
+        fillColor: const Color(0xFFF0F0EC),
+        isDense: false,
+        constraints: const BoxConstraints(minHeight: 44),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border,
+        disabledBorder: border,
+        errorBorder: border,
+        focusedErrorBorder: border,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
         ),
       ),
     );

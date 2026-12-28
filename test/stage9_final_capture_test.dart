@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:datetime/app/splash_screen.dart';
 import 'package:datetime/app/theme/app_palette.dart';
+import 'package:datetime/app/theme/app_theme.dart';
 import 'package:datetime/core/responsive/app_shell.dart';
 import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/features/business/business_models.dart';
@@ -62,7 +63,12 @@ Future<void> _capture(WidgetTester tester, GlobalKey key, String path) async {
   });
 }
 
-Widget _app(GlobalKey key, Widget child, BusinessSuiteProvider provider) {
+Widget _app(
+  GlobalKey key,
+  Widget child,
+  BusinessSuiteProvider provider, {
+  bool actualAppTheme = false,
+}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: provider),
@@ -70,11 +76,15 @@ Widget _app(GlobalKey key, Widget child, BusinessSuiteProvider provider) {
     ],
     child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        fontFamily: 'Vazirmatn',
-        scaffoldBackgroundColor: const Color(0xFFF4F4F1),
-        extensions: const [AppPalette.pastelPink],
-      ),
+      // اسکرین‌شات فاکتور صوتی با تم واقعی اپ گرفته می‌شود تا ردیف‌ها
+      // دقیقاً همان چیزی باشند که کاربر در اپ می‌بیند، نه تم سادهٔ تست.
+      theme: actualAppTheme
+          ? AppTheme.build(AppPalette.light)
+          : ThemeData(
+              fontFamily: 'Vazirmatn',
+              scaffoldBackgroundColor: const Color(0xFFF4F4F1),
+              extensions: const [AppPalette.pastelPink],
+            ),
       routerConfig: GoRouter(
         routes: [
           GoRoute(
@@ -144,12 +154,26 @@ void main() {
           ),
         ),
         provider,
+        actualAppTheme: true,
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await _capture(tester, key, 'ui-preview/29-voice-invoice-mobile.png');
     expect(find.text('با صدات می‌درخشه'), findsOneWidget);
+    // ردیف‌ها مثل اسکرین‌شات مرجع: بدون حاشیه و با پس‌زمینهٔ خاکستری روشن،
+    // حتی زیر تم واقعی اپ.
+    final priceField = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == '4000000',
+      ),
+    );
+    expect(priceField.decoration?.fillColor, const Color(0xFFF0F0EC));
+    expect(
+      (priceField.decoration?.enabledBorder as OutlineInputBorder?)?.borderSide,
+      BorderSide.none,
+    );
+    expect(priceField.textAlign, TextAlign.center);
   });
 
   testWidgets('capture 30 reports mobile', (tester) async {
