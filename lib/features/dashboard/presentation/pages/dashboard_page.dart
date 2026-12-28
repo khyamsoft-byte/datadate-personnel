@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -800,8 +801,8 @@ class _Hero extends StatelessWidget {
                 : Opacity(
                     opacity: t.clamp(0, 1),
                     child: Transform.translate(
-                      // ورود نرم از زیر کانتینر و بالا آمدن تا جای نهایی.
-                      offset: Offset(0, 24 * (1 - t)),
+                      // ورود نرم از بالا و پایین آمدن تا جای نهایی.
+                      offset: Offset(0, -24 * (1 - t)),
                       child: child,
                     ),
                   ),
@@ -893,10 +894,13 @@ class _Hero extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      right: 16,
+                      // لبهٔ راست هم‌تراز با کانتینر لیمویی پایینی (۲۴).
+                      right: 24,
                       bottom: heroHeight - notchY,
-                      width: chartWidth,
-                      child: const RepaintBoundary(child: _GreetingCard()),
+                      width: chartWidth - 8,
+                      child: RepaintBoundary(
+                        child: _GreetingCard(dashboard: dashboard),
+                      ),
                     ),
                     Positioned(
                       left: 16,
@@ -1048,8 +1052,31 @@ class _LimeTabText extends StatelessWidget {
 }
 
 /// کانتینر سلام که از داخل هیرو بالا می‌آید؛ نام مجموعه یا فرد.
-class _GreetingCard extends StatelessWidget {
-  const _GreetingCard();
+class _GreetingCard extends StatefulWidget {
+  const _GreetingCard({required this.dashboard});
+  final DashboardProvider dashboard;
+
+  @override
+  State<_GreetingCard> createState() => _GreetingCardState();
+}
+
+class _GreetingCardState extends State<_GreetingCard> {
+  Timer? _timer;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 2800), (_) {
+      if (mounted) setState(() => _index = (_index + 1) % 3);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1070,6 +1097,17 @@ class _GreetingCard extends StatelessWidget {
         : hour < 18
         ? 'سلام، روز بخیر'
         : 'سلام، شب بخیر';
+    final todayChecks = widget.dashboard.weekCheckPressure
+        .where((d) => d.isToday)
+        .fold<int>(0, (sum, d) => sum + d.count);
+    final projectCount = context.select<BusinessSuiteProvider, int>(
+      (p) => p.projects.length,
+    );
+    final rotating = [
+      'امروز ${FaNum.ofInt(todayChecks)} چک سررسید داری',
+      '${FaNum.ofInt(widget.dashboard.presentCount)} پرسنل امروز سر کارن',
+      '${FaNum.ofInt(projectCount)} پروژه در جریانه',
+    ];
     return TweenAnimationBuilder<double>(
       key: const ValueKey('dashboard-greeting-card'),
       tween: Tween(begin: 0, end: 1),
@@ -1083,7 +1121,7 @@ class _GreetingCard extends StatelessWidget {
         child: Opacity(opacity: t.clamp(0, 1), child: child),
       ),
       child: Container(
-        height: 104,
+        height: 118,
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -1139,6 +1177,33 @@ class _GreetingCard extends StatelessWidget {
                 fontSize: 25,
                 height: 1.1,
                 color: _black,
+              ),
+            ),
+            const SizedBox(height: 3),
+            AnimatedSwitcher(
+              duration: AppMotion.reduced(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 550),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, .35),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: Text(
+                rotating[_index],
+                key: ValueKey('dashboard-greeting-rotating-$_index'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF3E5212),
+                ),
               ),
             ),
           ],
