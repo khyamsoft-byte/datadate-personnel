@@ -1046,8 +1046,16 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                                     alignment: movingLeft
                                                         ? Alignment.centerLeft
                                                         : Alignment.centerRight,
+                                                    // لنز هنگام جریان کمی
+                                                    // بلند می‌شود (lift)
                                                     transform:
                                                         Matrix4.identity()
+                                                          ..translateByDouble(
+                                                            0,
+                                                            -2.5 * flow,
+                                                            0,
+                                                            1,
+                                                          )
                                                           ..scaleByDouble(
                                                             stretch,
                                                             squash,
@@ -1237,12 +1245,37 @@ class _LiquidBubble extends StatelessWidget {
     // ته‌رنگ لیمویی. در تم روشن ته‌رنگ لیمویی دارد.
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = dark ? Colors.white : _lime;
+    // لنز کریستالی بلندشدهٔ GlassTabBar (Slow-Motion Macro Refraction):
+    // بر پایهٔ پریست ایندیکیتور iOS27 پکیج liquid_glass_widgets
+    // (لنز پاراکسیال شفاف، rimShade بالا و rimLight داخلی) با ضخامت و
+    // ضریب شکست بیشتر هنگام جریان تا لبهٔ منحنی محتوا را خم کند؛
+    // پراکندگی رنگی ظریف فقط در حرکت دیده می‌شود. در تم شب شفافِ خنثی
+    // (نه سفید توپر، نه ته‌رنگ لیمویی) و در تم روز ته‌رنگ لیمویی دارد.
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.premium,
       shape: const LiquidRoundedSuperellipse(borderRadius: 46),
       color: tint.withValues(alpha: dark ? .03 : .10),
-      settings: LiquidGlassSettings.ios27Clear,
+      settings: LiquidGlassSettings(
+        glassColor: const Color.from(alpha: 0, red: 1, green: 1, blue: 1),
+        thickness: 30 + 16 * flow,
+        refractiveIndex: 1.20 + .09 * flow,
+        lensModel: GlassLensModel.paraxial,
+        blur: 0,
+        frost: 0,
+        saturation: dark ? 1.0 : 1.08,
+        chromaticAberration: .30 * flow,
+        lightAngle: math.pi / 2,
+        lightIntensity: 0,
+        ambientStrength: 0,
+        fresnelStrength: 0,
+        edgeAbsorption: 0,
+        rimShade: 1,
+        rimShadeEnds: .56,
+        rimLight: 1.15,
+        shadowElevation: 0,
+        sizeAdaptive: true,
+      ),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(46),
@@ -1262,22 +1295,12 @@ class _LiquidBubble extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            // برق براق بالای حباب
-            Align(
-              alignment: Alignment.topCenter,
-              child: Container(
-                margin: const EdgeInsets.only(top: 3),
-                height: 9,
-                width: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0),
-                      Colors.white.withValues(alpha: .5),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                  ),
+            // ریم منحنی عکاسی ماکرو: برق آینه‌ای روی لبهٔ بالا و پایین
+            // و نور لبه‌های کناری؛ با جریان قوی‌تر می‌شود.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _BubbleRimPainter(flow: flow, dark: dark),
                 ),
               ),
             ),
@@ -1301,6 +1324,87 @@ class _LiquidBubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// ریم منحنی لنز حباب: قوس برق بالا/پایین و هایلایت لبه‌های کناری،
+/// مثل شکست نور روی لبهٔ خمیدهٔ لنز کریستالی GlassTabBar.
+class _BubbleRimPainter extends CustomPainter {
+  const _BubbleRimPainter({required this.flow, required this.dark});
+
+  final double flow;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(1),
+      const Radius.circular(45),
+    );
+    // برق قوس بالا (پرنورتر در میانه، محو در دو سر)
+    final topPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(
+        colors: [
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: .55 + .35 * flow),
+          Colors.white.withValues(alpha: 0),
+        ],
+      ).createShader(rect);
+    canvas.drawArc(
+      rrect.outerRect,
+      math.pi * 1.08,
+      math.pi * .84,
+      false,
+      topPaint,
+    );
+    // بازتاب قوس پایین، کم‌نورتر؛ در روز ته‌رنگ لیمویی، در شب خنثی
+    final bottomPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(
+        colors: [
+          Colors.white.withValues(alpha: 0),
+          (dark ? Colors.white : _lime).withValues(alpha: .28 + .3 * flow),
+          Colors.white.withValues(alpha: 0),
+        ],
+      ).createShader(rect);
+    canvas.drawArc(
+      rrect.outerRect,
+      math.pi * .12,
+      math.pi * .76,
+      false,
+      bottomPaint,
+    );
+    // هایلایت عمودی لبه‌های کناری لنز
+    for (final x in [2.5, size.width - 2.5]) {
+      final sidePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: .30 + .35 * flow),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(rect);
+      canvas.drawLine(
+        Offset(x, size.height * .30),
+        Offset(x, size.height * .70),
+        sidePaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BubbleRimPainter old) =>
+      old.flow != flow || old.dark != dark;
 }
 
 /// موج سینوسی ظریف داخل حباب؛ دامنه و شفافیتش با شدت جریان است.
@@ -1377,12 +1481,16 @@ class _NavSlot extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AnimatedScale(
-                    scale: selected ? 1.06 : 1,
-                    duration: const Duration(milliseconds: 280),
+                    // بزرگ‌نمایی لنز روی آیکون انتخاب‌شده و پرترشدن آن
+                    // (outline ← filled در GlassTabBar) با خط ضخیم‌تر؛
+                    // HugeIcons فقط استایل stroke دارد.
+                    scale: selected ? 1.12 : 1,
+                    duration: const Duration(milliseconds: 320),
                     curve: Curves.easeOutBack,
                     child: HugeIcon(
                       icon: destination.icon,
                       size: selected ? 25 : 23,
+                      strokeWidth: selected ? 2.6 : 1.7,
                       color: selected ? selectedColor : const Color(0xFFB9B9C0),
                     ),
                   ),

@@ -771,6 +771,21 @@ class _Hero extends StatelessWidget {
                     Positioned.fill(
                       child: CustomPaint(painter: _LHeroPainter()),
                     ),
+                    // همان استایل بقیهٔ کانتینرهای مشکی (BlackGlassContainer):
+                    // لایهٔ GlassPanel تیره روی گرادیان، بریده‌شده به فرم L
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: ClipPath(
+                          clipper: _LHeroClipper(),
+                          child: const GlassPanel(
+                            dark: true,
+                            radius: 36,
+                            padding: EdgeInsets.zero,
+                            child: SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned(
                       left: (width * .42 - clockSize) / 2,
                       top: 25,
@@ -832,35 +847,49 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// سطح مشکی L‌شکل هیرو با لبه‌های بیرونی و گوشهٔ داخلی نرم.
+/// مسیر L‌شکل هیرو؛ بین نقاش سطح و برش لایهٔ گلس مشترک است.
+Path _lHeroPath(Size size) {
+  const radius = 36.0;
+  const innerRadius = 34.0;
+  final innerX = size.width * .42;
+  final notchY = size.height * .575;
+  return Path()
+    ..moveTo(radius, 0)
+    ..lineTo(innerX - radius, 0)
+    ..quadraticBezierTo(innerX, 0, innerX, radius)
+    ..lineTo(innerX, notchY - innerRadius)
+    ..quadraticBezierTo(innerX, notchY, innerX + innerRadius, notchY)
+    ..lineTo(size.width - radius, notchY)
+    ..quadraticBezierTo(size.width, notchY, size.width, notchY + radius)
+    ..lineTo(size.width, size.height - radius)
+    ..quadraticBezierTo(
+      size.width,
+      size.height,
+      size.width - radius,
+      size.height,
+    )
+    ..lineTo(radius, size.height)
+    ..quadraticBezierTo(0, size.height, 0, size.height - radius)
+    ..lineTo(0, radius)
+    ..quadraticBezierTo(0, 0, radius, 0)
+    ..close();
+}
+
+/// برش لایهٔ گلس هیرو به همان فرم L.
+class _LHeroClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => _lHeroPath(size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+/// سطح مشکی L‌شکل هیرو با لبه‌های بیرونی و گوشهٔ داخلی نرم؛ گرادیان
+/// #232B12 تا مشکی دقیقاً مثل BlackGlassContainer بقیهٔ کانتینرها.
 class _LHeroPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    const radius = 36.0;
-    const innerRadius = 34.0;
-    final innerX = size.width * .42;
-    final notchY = size.height * .575;
-    final path = Path()
-      ..moveTo(radius, 0)
-      ..lineTo(innerX - radius, 0)
-      ..quadraticBezierTo(innerX, 0, innerX, radius)
-      ..lineTo(innerX, notchY - innerRadius)
-      ..quadraticBezierTo(innerX, notchY, innerX + innerRadius, notchY)
-      ..lineTo(size.width - radius, notchY)
-      ..quadraticBezierTo(size.width, notchY, size.width, notchY + radius)
-      ..lineTo(size.width, size.height - radius)
-      ..quadraticBezierTo(
-        size.width,
-        size.height,
-        size.width - radius,
-        size.height,
-      )
-      ..lineTo(radius, size.height)
-      ..quadraticBezierTo(0, size.height, 0, size.height - radius)
-      ..lineTo(0, radius)
-      ..quadraticBezierTo(0, 0, radius, 0)
-      ..close();
-
+    final path = _lHeroPath(size);
     canvas.drawPath(
       path,
       Paint()
