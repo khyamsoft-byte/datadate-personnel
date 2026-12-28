@@ -96,6 +96,10 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     vsync: this,
     duration: const Duration(milliseconds: 520),
   );
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  )..repeat();
 
   bool _recording = false;
   bool _parsing = false;
@@ -150,6 +154,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     unawaited(_recognizer.stop());
     _bob.dispose();
     _jiggle.dispose();
+    _spin.dispose();
     _transcript.dispose();
     _customer.dispose();
     _discountPercent.dispose();
@@ -241,9 +246,32 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'برای تبدیل ویس به متن کتابخانه ۳۶ مگ بایتی رو دانلود کنید',
-              style: vazir(13.5, Colors.white, weight: FontWeight.w800),
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: BizColors.lime.withValues(alpha: .18),
+                    border: Border.all(
+                      color: BizColors.lime.withValues(alpha: .55),
+                    ),
+                  ),
+                  child: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedMic01,
+                    size: 20,
+                    color: BizColors.lime,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'برای تبدیل ویس به متن کتابخانه ۳۶ مگ بایتی رو دانلود کنید',
+                    style: vazir(13.5, Colors.white, weight: FontWeight.w800),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             if (downloading)
@@ -482,6 +510,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                       _tinyAsrCard(),
                       const SizedBox(height: 12),
                     ],
+                    // بعد اتمام ویس، ردیف‌های فاکتور جای مثال/متن می‌آیند.
+                    if (_items.isNotEmpty) ...[
+                      _previewSheet(),
+                      const SizedBox(height: 14),
+                    ],
                     _transcriptSheet(provider),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
@@ -501,10 +534,6 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                           style: vazir(12.5, const Color(0xFFFFC9C9)),
                         ),
                       ),
-                    ],
-                    if (_items.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _previewSheet(),
                     ],
                   ],
                 ),
@@ -598,8 +627,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               labelText: _recognizer.supported
                   ? 'متن فاکتور (قابل ویرایش)'
                   : 'متن فاکتور را بنویسید',
-              hintText:
-                  'مثال حوزه ابزار آلات: برای آقای رضایی دو تا دریل شارژی چهار میلیون تومان',
+              hintText: (_recording ||
+                      _items.isNotEmpty ||
+                      _transcript.text.trim().isNotEmpty)
+                  ? null
+                  : 'مثال حوزه ابزار آلات: برای آقای رضایی دو تا دریل شارژی چهار میلیون تومان',
               filled: true,
               fillColor: context.pal.surface,
               border: OutlineInputBorder(
@@ -1000,9 +1032,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                         // می‌کند و بلور بسیار کمی دارد.
                         if (_recording)
                           Positioned(
-                            left: 18,
-                            right: 18,
-                            bottom: 8,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
                             height: boxHeight / 2,
                             child: TweenAnimationBuilder<double>(
                               tween: Tween(end: _level),
@@ -1088,7 +1120,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                             child: Center(
                               child: Transform.translate(
                                 offset: const Offset(0, 2),
-                                child: _listeningIcon(level: _level, size: 32),
+                                child: _orb3dIcon(level: _level, size: 40),
                               ),
                             ),
                           ),
@@ -1153,10 +1185,6 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (_recording) ...[
-                    _listeningIcon(level: _level, size: 22),
-                    const SizedBox(width: 6),
-                  ],
                   Flexible(
                     child: Text(
                       _recording
@@ -1179,16 +1207,25 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     );
   }
 
-  Widget _listeningIcon({required double level, required double size}) {
-    return AnimatedBuilder(
-      animation: _bob,
-      builder: (context, _) => SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _ListeningBarsPainter(
-            level: level,
-            phase: _reduceMotion ? 0 : _bob.value,
+  /// آیکون سه‌بعدی دایره‌ای هنگام ضبط، جای میکروفون؛ با سطح صدا
+  /// کمی بزرگ و کوچک می‌شود.
+  Widget _orb3dIcon({required double level, required double size}) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: level.clamp(0.0, 1.0)),
+      duration: const Duration(milliseconds: 140),
+      builder: (context, value, _) => AnimatedBuilder(
+        animation: _spin,
+        builder: (context, _) => Transform.scale(
+          scale: 1 + value * .14,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: CustomPaint(
+              painter: _Orb3dPainter(
+                level: value,
+                phase: _reduceMotion ? 0 : _spin.value,
+              ),
+            ),
           ),
         ),
       ),
@@ -1228,38 +1265,43 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
 class _VoiceWavePainter extends CustomPainter {
   const _VoiceWavePainter({required this.level});
   final double level;
+
   @override
   void paint(Canvas canvas, Size size) {
-    const colors = [
-      Color(0xFFFF8A2A),
-      Color(0xFFF04BC8),
-      Color(0xFF8F5BFF),
-      Color(0xFF59A2E7),
+    final lvl = level.clamp(0.0, 1.0);
+    // موج رنگی نرم و پرشده، نه خط/میله؛ دامنه و شفافیت با صدا.
+    const layers = <(Color, double, double, double)>[
+      (Color(0xFFFF8A2A), 0.0, 1.0, .50),
+      (Color(0xFFF04BC8), 1.6, .78, .55),
+      (Color(0xFF8F5BFF), 3.1, .58, .60),
+      (Color(0xFF59A2E7), 4.7, .40, .65),
     ];
-    const count = 42;
-    final step = size.width / count;
-    for (var i = 0; i < count; i++) {
-      final t = i / (count - 1);
-      final wave = .35 + .65 * (0.5 + 0.5 * math.sin(i * 1.7 + level * 9));
-      final h = (4 + (size.height - 6) * level.clamp(0.0, 1.0) * wave).clamp(
-        4.0,
-        size.height,
-      );
-      final color = Color.lerp(
-        colors[(t * 3).floor().clamp(0, 2)],
-        colors[(t * 3).ceil().clamp(0, 3)],
-        (t * 3) % 1,
-      )!;
+    for (final (color, phase, ampScale, alpha) in layers) {
+      final amp = (3 + (size.height * .42) * lvl) * ampScale;
+      final midY = size.height - amp - 2;
+      final path = Path()..moveTo(0, size.height);
+      for (var x = 0.0; x <= size.width; x += 4) {
+        final t = x / size.width;
+        final envelope = math.sin(t * math.pi).clamp(0.0, 1.0);
+        final y =
+            midY +
+            math.sin(t * math.pi * 5 + phase + lvl * 4) * amp * envelope +
+            math.sin(t * math.pi * 11 + phase * 2) * amp * .28 * envelope;
+        path.lineTo(x, y);
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
       final paint = Paint()
-        ..color = color.withValues(alpha: .35 + level * .55)
-        ..strokeWidth = math.max(2.0, step * .42)
-        ..strokeCap = StrokeCap.round;
-      final x = step * (i + .5);
-      canvas.drawLine(
-        Offset(x, size.height - h),
-        Offset(x, size.height),
-        paint,
-      );
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            color.withValues(alpha: alpha * (.35 + lvl * .65)),
+            color.withValues(alpha: alpha * (.15 + lvl * .45)),
+          ],
+        ).createShader(Offset.zero & size);
+      canvas.drawPath(path, paint);
     }
   }
 
@@ -1268,30 +1310,68 @@ class _VoiceWavePainter extends CustomPainter {
       oldDelegate.level != level;
 }
 
-class _ListeningBarsPainter extends CustomPainter {
-  const _ListeningBarsPainter({required this.level, required this.phase});
+class _Orb3dPainter extends CustomPainter {
+  const _Orb3dPainter({required this.level, required this.phase});
   final double level;
   final double phase;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = BizColors.lime
-      ..strokeWidth = size.width * .11
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 5; i++) {
-      final wave =
-          .45 + .55 * (0.5 + 0.5 * math.sin(phase * math.pi * 2 + i * 1.25));
-      final h = size.height * (.22 + .68 * level.clamp(0.0, 1.0) * wave);
-      final x = size.width * (.14 + i * .18);
-      canvas.drawLine(
-        Offset(x, (size.height - h) / 2),
-        Offset(x, (size.height + h) / 2),
-        paint,
-      );
-    }
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 1;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    // بدنهٔ کرهٔ شیشه‌ای لیمویی با گرادیان شعاعی سه‌بعدی
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-.45, -.55),
+          radius: 1.15,
+          colors: [
+            Color(0xFFF4FFD6),
+            Color(0xFFBFE35C),
+            Color(0xFF5E7D1E),
+            Color(0xFF141416),
+          ],
+          stops: [0, .38, .78, 1],
+        ).createShader(rect),
+    );
+    // برق کره با چرخش دور آن حرکت می‌کند
+    final angle = phase * math.pi * 2;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center:
+            center +
+            Offset(math.cos(angle) * radius * .38, -radius * .48),
+        width: radius * .85,
+        height: radius * .42,
+      ),
+      Paint()..color = Colors.white.withValues(alpha: .75),
+    );
+    // لبهٔ روشن پایین و حلقهٔ بیرونی
+    canvas.drawCircle(
+      center,
+      radius - .7,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = Colors.white.withValues(alpha: .55 + level * .35),
+    );
+    canvas.drawArc(
+      rect.deflate(2.5),
+      math.pi * .15 + angle,
+      math.pi * .7,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..color = BizColors.lime.withValues(alpha: .8),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _ListeningBarsPainter oldDelegate) =>
+  bool shouldRepaint(covariant _Orb3dPainter oldDelegate) =>
       oldDelegate.level != level || oldDelegate.phase != phase;
 }
