@@ -1377,7 +1377,7 @@ class _QuickActions extends StatelessWidget {
       ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new'),
       ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance'),
       ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new'),
-      ('ثبت چک', 'assets/icons3d/payroll.webp', '/checks'),
+      ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks'),
     ];
     return Row(
       children: [

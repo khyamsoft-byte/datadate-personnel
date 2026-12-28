@@ -163,7 +163,7 @@ void showQuickAddSheet(BuildContext context) {
     ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new'),
     ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance'),
     ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new'),
-    ('ثبت چک', 'assets/icons3d/payroll.webp', '/checks?add=1'),
+    ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks?add=1'),
     ('پیگیری جدید', 'assets/icons3d/reports.webp', '/follow-ups?add=1'),
     (
       'مشتری جدید',
