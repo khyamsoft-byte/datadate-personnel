@@ -401,7 +401,18 @@ class _QuotationFormPageState extends State<QuotationFormPage> {
       customerName: customer?.name ?? existing?.customerName ?? '',
       customerPhone: customer?.phone ?? '',
       customerAddress: customer?.address ?? '',
-      items: _items.map((i) => i.toItem()).toList(),
+      items: _items
+          .map(
+            (i) => i.toItem().copyWith(
+              discountPercent: provider.invoiceSettings.enableRowDiscount
+                  ? i.toItem().discountPercent
+                  : 0,
+              taxPercent: provider.invoiceSettings.enableRowTax
+                  ? i.toItem().taxPercent
+                  : 0,
+            ),
+          )
+          .toList(),
       totalDiscount: parseAmount(_totalDiscount.text),
       notes: _notes.text.trim(),
       status: _status,
@@ -740,29 +751,35 @@ class _QuotationFormPageState extends State<QuotationFormPage> {
                 ),
               ],
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: BizTextField(
-                    controller: item.discount,
-                    label: 'تخفیف',
-                    suffix: '٪',
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: BizTextField(
-                    controller: item.tax,
-                    label: 'مالیات',
-                    suffix: '٪',
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
+            if (provider.invoiceSettings.enableRowDiscount ||
+                provider.invoiceSettings.enableRowTax)
+              Row(
+                children: [
+                  if (provider.invoiceSettings.enableRowDiscount)
+                    Expanded(
+                      child: BizTextField(
+                        controller: item.discount,
+                        label: 'تخفیف',
+                        suffix: '٪',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  if (provider.invoiceSettings.enableRowDiscount &&
+                      provider.invoiceSettings.enableRowTax)
+                    const SizedBox(width: 10),
+                  if (provider.invoiceSettings.enableRowTax)
+                    Expanded(
+                      child: BizTextField(
+                        controller: item.tax,
+                        label: 'مالیات',
+                        suffix: '٪',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                ],
+              ),
           ],
         ),
       ),

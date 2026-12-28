@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show TextInputFormatter, TextEditingValue;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -56,6 +58,46 @@ num parseAmount(String raw) {
 
 String amountText(num value) =>
     value == value.roundToDouble() ? '${value.round()}' : '$value';
+
+/// متن مبلغ با جداکنندهٔ هزارگان: ۱۲۵۰۰۰۰ ← 1,250,000
+String groupedAmountText(String raw) {
+  var cleaned = FaNum.toLatin(raw).replaceAll(RegExp(r'[,٬\s]'), '');
+  final negative = cleaned.startsWith('-');
+  if (negative) cleaned = cleaned.substring(1);
+  cleaned = cleaned.replaceAll('٫', '.');
+  final dot = cleaned.indexOf('.');
+  var intPart = dot < 0 ? cleaned : cleaned.substring(0, dot);
+  final fracPart = dot < 0
+      ? ''
+      : cleaned.substring(dot + 1).replaceAll('.', '');
+  intPart = intPart.replaceAll(RegExp(r'[^0-9]'), '');
+  if (intPart.isEmpty && fracPart.isEmpty) return negative ? '-' : '';
+  if (intPart.isEmpty) intPart = '0';
+  final buffer = StringBuffer(negative ? '-' : '');
+  for (var i = 0; i < intPart.length; i++) {
+    if (i > 0 && (intPart.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(intPart[i]);
+  }
+  if (dot >= 0) buffer.write('.$fracPart');
+  return buffer.toString();
+}
+
+/// هنگام تایپ مبلغ، هر سه رقم یک «,» می‌گذارد: 1000000 ← 1,000,000
+class ThousandSeparatorFormatter extends TextInputFormatter {
+  const ThousandSeparatorFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = groupedAmountText(newValue.text);
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
 
 void showBizSnack(BuildContext context, String message, {bool error = false}) {
   final pal = context.pal;
@@ -614,7 +656,7 @@ class BizButton extends StatelessWidget {
   }
 }
 
-class BizTextField extends StatelessWidget {
+class BizTextField extends StatefulWidget {
   const BizTextField({
     super.key,
     required this.controller,
@@ -647,8 +689,43 @@ class BizTextField extends StatelessWidget {
   final bool autofocus;
 
   @override
+  State<BizTextField> createState() => _BizTextFieldState();
+}
+
+class _BizTextFieldState extends State<BizTextField> {
+  /// فیلدهای مبلغی (پسوند تومان) جداکنندهٔ هزارگان می‌گیرند.
+  bool get _grouped => widget.suffix == 'تومان';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_grouped && widget.controller.text.isNotEmpty) {
+      final grouped = groupedAmountText(widget.controller.text);
+      if (grouped != widget.controller.text) {
+        widget.controller.value = TextEditingValue(
+          text: grouped,
+          selection: TextSelection.collapsed(offset: grouped.length),
+        );
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final pal = context.pal;
+    final label = widget.label;
+    final controller = widget.controller;
+    final focusNode = widget.focusNode;
+    final autofocus = widget.autofocus;
+    final textInputAction = widget.textInputAction;
+    final onSubmitted = widget.onSubmitted;
+    final keyboardType = widget.keyboardType;
+    final maxLines = widget.maxLines;
+    final obscure = widget.obscure;
+    final onChanged = widget.onChanged;
+    final hint = widget.hint;
+    final suffix = widget.suffix;
+    final suffixIcon = widget.suffixIcon;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -673,6 +750,9 @@ class BizTextField extends StatelessWidget {
             maxLines: maxLines,
             obscureText: obscure,
             onChanged: onChanged,
+            inputFormatters: _grouped
+                ? const [ThousandSeparatorFormatter()]
+                : null,
             style: vazir(14, pal.textPrimary),
             decoration: InputDecoration(
               hintText: hint,

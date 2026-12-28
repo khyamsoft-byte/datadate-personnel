@@ -238,6 +238,8 @@ class InvoiceSettings {
     this.printTemplate = InvoicePrintTemplate.brandColor,
     // مالی
     this.defaultTaxPercent = 10,
+    this.enableRowDiscount = true,
+    this.enableRowTax = true,
     // سفارشی
     this.headerTitle = '',
     this.footerTitle = '',
@@ -283,6 +285,12 @@ class InvoiceSettings {
   // مالی
   final num defaultTaxPercent;
 
+  /// فیلد «تخفیف ردیف» در فرم فاکتور فعال باشد؟
+  final bool enableRowDiscount;
+
+  /// فیلد «مالیات ردیف» در فرم فاکتور فعال باشد؟
+  final bool enableRowTax;
+
   // سفارشی
   final String headerTitle;
   final String footerTitle;
@@ -324,6 +332,8 @@ class InvoiceSettings {
     num? defaultRoundingUnit,
     InvoicePrintTemplate? printTemplate,
     num? defaultTaxPercent,
+    bool? enableRowDiscount,
+    bool? enableRowTax,
     String? headerTitle,
     String? footerTitle,
     String? paymentInfoLine1,
@@ -353,6 +363,8 @@ class InvoiceSettings {
     defaultRoundingUnit: defaultRoundingUnit ?? this.defaultRoundingUnit,
     printTemplate: printTemplate ?? this.printTemplate,
     defaultTaxPercent: defaultTaxPercent ?? this.defaultTaxPercent,
+    enableRowDiscount: enableRowDiscount ?? this.enableRowDiscount,
+    enableRowTax: enableRowTax ?? this.enableRowTax,
     headerTitle: headerTitle ?? this.headerTitle,
     footerTitle: footerTitle ?? this.footerTitle,
     paymentInfoLine1: paymentInfoLine1 ?? this.paymentInfoLine1,
@@ -397,6 +409,8 @@ class InvoiceSettings {
     'defaultRoundingUnit': defaultRoundingUnit,
     'printTemplate': printTemplate.name,
     'defaultTaxPercent': defaultTaxPercent,
+    'enableRowDiscount': enableRowDiscount,
+    'enableRowTax': enableRowTax,
     'headerTitle': headerTitle,
     'footerTitle': footerTitle,
     'paymentInfoLine1': paymentInfoLine1,
@@ -439,6 +453,8 @@ class InvoiceSettings {
       defaultTaxPercent: j['defaultTaxPercent'] is num
           ? j['defaultTaxPercent'] as num
           : d.defaultTaxPercent,
+      enableRowDiscount: b('enableRowDiscount', d.enableRowDiscount),
+      enableRowTax: b('enableRowTax', d.enableRowTax),
       headerTitle: _str(j['headerTitle']) ?? '',
       footerTitle: _str(j['footerTitle']) ?? '',
       paymentInfoLine1: _str(j['paymentInfoLine1']) ?? '',

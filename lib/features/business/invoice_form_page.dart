@@ -269,9 +269,17 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   Invoice _draft(AppDatabase db, {InvoiceStatus? status}) {
     final staff = db.employees.where((e) => e.id == _staffId).firstOrNull;
     final existing = _existing;
+    final invSettings = context.read<BusinessSuiteProvider>().invoiceSettings;
     final items = _items
         .where((i) => !i.isBlank)
-        .map((i) => i.toItem())
+        .map(
+          (i) => i.toItem().copyWith(
+            discountPercent: invSettings.enableRowDiscount
+                ? i.toItem().discountPercent
+                : 0,
+            taxPercent: invSettings.enableRowTax ? i.toItem().taxPercent : 0,
+          ),
+        )
         .toList();
     final subtotal = items.fold<num>(0, (s, i) => s + i.gross);
     final itemsDiscount = items.fold<num>(0, (s, i) => s + i.discountAmount);
@@ -1977,7 +1985,16 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     final pal = context.pal;
     final provider = context.read<BusinessSuiteProvider>();
     final item = _items[index];
-    final total = item.toItem().total;
+    final invSettings = provider.invoiceSettings;
+    final total = item
+        .toItem()
+        .copyWith(
+          discountPercent: invSettings.enableRowDiscount
+              ? item.toItem().discountPercent
+              : 0,
+          taxPercent: invSettings.enableRowTax ? item.toItem().taxPercent : 0,
+        )
+        .total;
     final stock = provider.inventoryById(item.inventoryItemId);
     return Padding(
       key: _itemKeys.putIfAbsent(item.id, () => GlobalKey()),
@@ -2061,29 +2078,33 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 ),
               ],
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: BizTextField(
-                    controller: item.discount,
-                    label: 'تخفیف ردیف',
-                    suffix: '٪',
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: BizTextField(
-                    controller: item.tax,
-                    label: 'مالیات ردیف',
-                    suffix: '٪',
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
+            if (invSettings.enableRowDiscount || invSettings.enableRowTax)
+              Row(
+                children: [
+                  if (invSettings.enableRowDiscount)
+                    Expanded(
+                      child: BizTextField(
+                        controller: item.discount,
+                        label: 'تخفیف ردیف',
+                        suffix: '٪',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  if (invSettings.enableRowDiscount && invSettings.enableRowTax)
+                    const SizedBox(width: 10),
+                  if (invSettings.enableRowTax)
+                    Expanded(
+                      child: BizTextField(
+                        controller: item.tax,
+                        label: 'مالیات ردیف',
+                        suffix: '٪',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                ],
+              ),
           ],
         ),
       ),

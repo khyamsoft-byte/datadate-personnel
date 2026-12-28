@@ -2056,6 +2056,31 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _sectionHeader('ردیف‌های فاکتور', sideNote: 'فرم فاکتور جدید'),
+        BizCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(
+            children: [
+              _toggleRow(
+                icon: HugeIcons.strokeRoundedDiscount,
+                title: 'تخفیف ردیف',
+                subtitle: 'فیلد درصد تخفیف برای هر کالا/خدمت',
+                value: inv.enableRowDiscount,
+                onChanged: (v) =>
+                    _saveInvoice(provider, inv.copyWith(enableRowDiscount: v)),
+              ),
+              _divider(),
+              _toggleRow(
+                icon: HugeIcons.strokeRoundedPercent,
+                title: 'مالیات ردیف',
+                subtitle: 'فیلد درصد مالیات برای هر کالا/خدمت',
+                value: inv.enableRowTax,
+                onChanged: (v) =>
+                    _saveInvoice(provider, inv.copyWith(enableRowTax: v)),
+              ),
+            ],
+          ),
+        ),
         _sectionHeader('مالیات پیش‌فرض', sideNote: 'فاکتور جدید'),
         Row(
           children: [
