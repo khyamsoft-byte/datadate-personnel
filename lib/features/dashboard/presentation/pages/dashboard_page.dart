@@ -758,7 +758,7 @@ class _Hero extends StatelessWidget {
               final width = constraints.maxWidth;
               // تناسبات کانسپت تأییدشده: هیرو تقریباً مربعی، ستون ساعت
               // ۴۲٪ عرض و بریدگی بالا-راست ۵۷٪ ارتفاع.
-              final heroHeight = (width * .86).clamp(292.0, 386.0);
+              final heroHeight = (width * .80).clamp(272.0, 360.0);
               final notchY = heroHeight * .575;
               final clockSize = (width * .345).clamp(112.0, 156.0);
               final chartWidth = (width * .545).clamp(178.0, 560.0);
