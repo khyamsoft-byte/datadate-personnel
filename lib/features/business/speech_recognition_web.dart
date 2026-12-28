@@ -13,7 +13,43 @@ class VoiceRecognizer {
   JSObject? _audioContext;
   Timer? _levelTimer;
   bool _levelIsReal = false;
+  bool _usingTinyAsr = false;
   String _finalTranscript = '';
+
+  JSObject? get _tinyBridge {
+    if (!globalContext.hasProperty('DataDateTinyAsr'.toJS).toDart) return null;
+    return globalContext.getProperty('DataDateTinyAsr'.toJS) as JSObject?;
+  }
+
+  bool get tinyAsrSupported => _tinyBridge != null;
+
+  Future<String> tinyAsrStatus() async {
+    final bridge = _tinyBridge;
+    if (bridge == null) return 'unsupported';
+    try {
+      final promise = bridge.callMethod('status'.toJS) as JSPromise<JSString>;
+      return (await promise.toDart).toDart;
+    } catch (_) {
+      return 'unsupported';
+    }
+  }
+
+  Future<bool> downloadTinyAsr(
+    void Function(double progress) onProgress,
+  ) async {
+    final bridge = _tinyBridge;
+    if (bridge == null) return false;
+    try {
+      final promise =
+          bridge.callMethodVarArgs('download'.toJS, [
+                ((JSNumber value) => onProgress(value.toDartDouble)).toJS,
+              ])
+              as JSPromise<JSBoolean>;
+      return (await promise.toDart).toDart;
+    } catch (_) {
+      return false;
+    }
+  }
 
   bool get supported =>
       globalContext.hasProperty('SpeechRecognition'.toJS).toDart ||
@@ -33,6 +69,28 @@ class VoiceRecognizer {
       return false;
     }
     _finalTranscript = '';
+    final tinyStatus = await tinyAsrStatus();
+    if (tinyStatus == 'downloaded' || tinyStatus == 'ready') {
+      try {
+        final bridge = _tinyBridge!;
+        final promise =
+            bridge.callMethodVarArgs('start'.toJS, [
+                  ((JSString text, JSBoolean isFinal) => onResult(
+                    text.toDart,
+                    isFinal.toDart,
+                  )).toJS,
+                  ((JSNumber level) => onLevel(level.toDartDouble)).toJS,
+                  ((JSString error) => onError(error.toDart)).toJS,
+                ])
+                as JSPromise<JSBoolean>;
+        _usingTinyAsr = (await promise.toDart).toDart;
+        _levelIsReal = _usingTinyAsr;
+        return _usingTinyAsr;
+      } catch (_) {
+        _usingTinyAsr = false;
+        // سقوط به تشخیص گفتار مرورگر در ادامه.
+      }
+    }
     try {
       final ctor =
           (globalContext.getProperty('SpeechRecognition'.toJS) ??
@@ -164,6 +222,16 @@ class VoiceRecognizer {
   }
 
   Future<void> stop() async {
+    if (_usingTinyAsr) {
+      _usingTinyAsr = false;
+      _levelIsReal = false;
+      try {
+        final promise =
+            _tinyBridge?.callMethod('stop'.toJS) as JSPromise<JSBoolean>?;
+        if (promise != null) await promise.toDart;
+      } catch (_) {}
+      return;
+    }
     _levelTimer?.cancel();
     _levelTimer = null;
     try {

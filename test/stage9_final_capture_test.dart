@@ -134,6 +134,7 @@ void main() {
                         'برای آقای رضایی دو تا شامپو ۱۸۰ تومن و یه کوتاهی مو ۲۶۰ تومن',
                     autoParseOnInit: true,
                     initiallyRecording: true,
+                    tinyAsrStatusOverride: 'not-downloaded',
                     onSave: (_) async {},
                     onEditManual: (_) {},
                   ),

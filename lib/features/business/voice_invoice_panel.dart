@@ -60,6 +60,7 @@ class VoiceInvoicePanel extends StatefulWidget {
     this.initialTranscript = '',
     this.autoParseOnInit = false,
     this.initiallyRecording = false,
+    this.tinyAsrStatusOverride,
   });
 
   final Future<void> Function(ParsedInvoiceDraft draft) onSave;
@@ -69,6 +70,9 @@ class VoiceInvoicePanel extends StatefulWidget {
 
   /// فقط برای پیش‌نمایش/اسکرین‌شات تست؛ در اپ همیشه نادرست است.
   final bool initiallyRecording;
+
+  /// فقط برای پیش‌نمایش/اسکرین‌شات تست.
+  final String? tinyAsrStatusOverride;
 
   @override
   State<VoiceInvoicePanel> createState() => _VoiceInvoicePanelState();
@@ -104,6 +108,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
   Timer? _levelFallbackTimer;
   String? _error;
   String? _sourceLabel;
+  String _tinyStatus = 'checking';
+  double? _tinyProgress;
   num _discountAmount = 0;
 
   bool get _reduceMotion =>
@@ -118,6 +124,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       _elapsedSeconds = 12;
       _level = .72;
       _startTimers(simulatedLevel: true);
+    }
+    if (widget.tinyAsrStatusOverride != null) {
+      _tinyStatus = widget.tinyAsrStatusOverride!;
+    } else {
+      _refreshTinyStatus();
     }
     if (widget.autoParseOnInit && _transcript.text.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _parse());
@@ -168,6 +179,109 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
         });
       });
     }
+  }
+
+  Future<void> _refreshTinyStatus() async {
+    final status = await _recognizer.tinyAsrStatus();
+    if (mounted) setState(() => _tinyStatus = status);
+  }
+
+  Future<void> _downloadTiny() async {
+    setState(() {
+      _tinyProgress = 0;
+      _error = null;
+    });
+    final ok = await _recognizer.downloadTinyAsr((progress) {
+      if (mounted) setState(() => _tinyProgress = progress);
+    });
+    if (!mounted) return;
+    setState(() {
+      _tinyProgress = null;
+      _tinyStatus = ok ? 'ready' : 'not-downloaded';
+      if (!ok) {
+        _error =
+            'دانلود کتابخانهٔ ویس کامل نشد؛ اینترنت را بررسی و دوباره تلاش کنید. تا آن زمان تشخیص گفتار مرورگر یا متن دستی کار می‌کند.';
+      }
+    });
+  }
+
+  Widget _tinyAsrCard() {
+    final downloaded = _tinyStatus == 'downloaded' || _tinyStatus == 'ready';
+    final downloading = _tinyProgress != null;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: BizColors.black,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: BizColors.lime.withValues(alpha: .45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const HugeIcon(
+                icon: HugeIcons.strokeRoundedMic01,
+                size: 22,
+                color: BizColors.lime,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  downloaded
+                      ? 'کتابخانهٔ ویس فارسی آماده است'
+                      : 'دانلود کتابخانهٔ تبدیل ویس به متن',
+                  style: vazir(13.5, Colors.white, weight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            downloaded
+                ? 'TinyASR روی همین دستگاه و بدون اینترنت متن فارسی می‌سازد؛ بعد هوش مصنوعی یا تجزیهٔ محلی فاکتور را آماده می‌کند.'
+                : 'اختیاری است؛ حدود ۳۶ مگابایت فقط یک بار دانلود و در PWA کش می‌شود. بدون آن، تشخیص گفتار مرورگر یا متن دستی کار می‌کند.',
+            style: vazir(11.5, const Color(0xFFD8D8DE)),
+          ),
+          if (downloading) ...[
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              value: _tinyProgress,
+              color: BizColors.lime,
+              backgroundColor: Colors.white24,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'در حال دانلود… ${FaNum.convert((_tinyProgress! * 100).round().toString())}٪',
+              style: vazir(11.5, BizColors.lime, weight: FontWeight.w700),
+            ),
+          ] else if (!downloaded && _tinyStatus != 'unsupported') ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _downloadTiny,
+              style: FilledButton.styleFrom(
+                backgroundColor: BizColors.lime,
+                foregroundColor: BizColors.black,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              icon: const HugeIcon(
+                icon: HugeIcons.strokeRoundedDownload01,
+                size: 18,
+                color: BizColors.black,
+              ),
+              label: Text(
+                'دانلود کتابخانهٔ ویس',
+                style: vazir(13, BizColors.black, weight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _toggleRecording() async {
@@ -360,6 +474,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
                   children: [
+                    if (_recognizer.tinyAsrSupported ||
+                        widget.tinyAsrStatusOverride != null) ...[
+                      _tinyAsrCard(),
+                      const SizedBox(height: 12),
+                    ],
                     _transcriptSheet(provider),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
@@ -490,10 +609,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
             const Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Center(
-                child: ThinkingOrb(
-                  state: ThinkingOrbState.composing,
-                  size: 64,
-                ),
+                child: ThinkingOrb(state: ThinkingOrbState.composing, size: 64),
               ),
             ),
           BizButton(

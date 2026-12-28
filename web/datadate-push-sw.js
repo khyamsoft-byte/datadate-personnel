@@ -64,6 +64,7 @@ var PWA_SHELL = [
   'icons/Icon-192.png',
   'icons/Icon-512.png',
   'push-bridge.js',
+  'tinyasr-bridge.js',
 ];
 
 self.addEventListener('install', function (event) {

@@ -3,6 +3,13 @@
 class VoiceRecognizer {
   bool get supported => false;
   bool get levelIsReal => false;
+  bool get tinyAsrSupported => false;
+
+  Future<String> tinyAsrStatus() async => 'unsupported';
+
+  Future<bool> downloadTinyAsr(
+    void Function(double progress) onProgress,
+  ) async => false;
 
   Future<bool> start({
     required void Function(String transcript, bool isFinal) onResult,
