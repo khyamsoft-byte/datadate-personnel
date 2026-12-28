@@ -23,7 +23,7 @@ import 'package:datetime/features/dashboard/presentation/providers/dashboard_pro
 import 'package:datetime/features/settings/presentation/providers/settings_provider.dart';
 
 void main() {
-  testWidgets('capture week checks semicircle both themes', (tester) async {
+  testWidgets('capture greeting card both themes', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.runAsync(() async {
       for (final entry in {
@@ -59,6 +59,7 @@ void main() {
       );
     }
     final business = BusinessSuiteProvider()..loaded = true;
+    business.profile = const BusinessProfile(name: 'مجموعهٔ نمونه');
     await tester.pump(const Duration(milliseconds: 500));
     business.loaded = true;
     final weekStart = JalaliDate.today()
@@ -154,10 +155,12 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 700));
       expect(
-        find.byKey(const ValueKey('dashboard-week-checks-chart')),
+        find.byKey(const ValueKey('dashboard-greeting-card')),
         findsOne,
       );
       expect(find.byKey(const ValueKey('dashboard-lens-clock')), findsOne);
+      expect(find.textContaining('سلام'), findsWidgets);
+      expect(find.text('مجموعهٔ نمونه'), findsOne);
       expect(find.byKey(const ValueKey('dashboard-lime-tab-date')), findsOne);
       expect(find.textContaining('ساعت'), findsNothing);
       expect(

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -18,6 +17,7 @@ import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/jalali.dart';
 import '../../../business/business_models.dart';
+import '../../../business/business_provider.dart';
 import '../../../business/widgets.dart' show BlackGlassContainer, GlassPanel;
 import '../providers/dashboard_provider.dart';
 
@@ -856,7 +856,7 @@ class _Hero extends StatelessWidget {
               final heroHeight = (width * .74).clamp(252.0, 336.0);
               final notchY = heroHeight * .575;
               final clockSize = (width * .345).clamp(112.0, 156.0);
-              final chartWidth = (width * .545).clamp(178.0, 560.0);
+              final chartWidth = (width * .545).clamp(178.0, 560.0) - 16;
               return SizedBox(
                 key: const ValueKey('dashboard-l-shaped-hero'),
                 height: heroHeight,
@@ -893,15 +893,10 @@ class _Hero extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      right: width * .018,
-                      top: notchY - (chartWidth / 2 + 18),
+                      right: 16,
+                      bottom: heroHeight - notchY,
                       width: chartWidth,
-                      // انیمیشن ورود چارت از بقیهٔ هیرو جدا کشیده می‌شود.
-                      child: RepaintBoundary(
-                        child: _WeekChecksSemicircle(
-                          days: dashboard.weekCheckPressure,
-                        ),
-                      ),
+                      child: const RepaintBoundary(child: _GreetingCard()),
                     ),
                     Positioned(
                       left: 16,
@@ -1052,169 +1047,104 @@ class _LimeTabText extends StatelessWidget {
   }
 }
 
-/// چارت نیم‌دایره‌ای فشار چک‌های هفته: هفت بخش ردیوس‌دار شنبه تا جمعه،
-/// گلس لیکوئید با ته‌رنگ لیمویی که با فشار چک آن روز پررنگ‌تر می‌شود.
-class _WeekChecksSemicircle extends StatelessWidget {
-  const _WeekChecksSemicircle({required this.days});
-  final List<WeekDayCheckPressure> days;
+/// کانتینر سلام که از داخل هیرو بالا می‌آید؛ نام مجموعه یا فرد.
+class _GreetingCard extends StatelessWidget {
+  const _GreetingCard();
 
   @override
   Widget build(BuildContext context) {
-    final totalCount = days.fold<int>(0, (s, d) => s + d.count);
-    final totalAmount = days.fold<num>(0, (s, d) => s + d.total);
-    return Semantics(
-      label:
-          'فشار چک‌های هفته: ${FaNum.ofInt(totalCount)} چک، ${Fmt.compactMoney(totalAmount)}',
-      child: TweenAnimationBuilder<double>(
-        key: const ValueKey('dashboard-week-checks-chart'),
-        tween: Tween(begin: 0, end: 1),
-        duration: AppMotion.reduced(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 900),
-        curve: Curves.easeOutCubic,
-        builder: (context, progress, _) => LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final height = math.min(116.0, width / 2 + 22);
-            return SizedBox(
-              height: height,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _WeekChecksPainter(
-                        days: days,
-                        progress: progress,
-                      ),
+    final profileName = context.select<BusinessSuiteProvider, String>(
+      (p) => p.profile.name.trim(),
+    );
+    final settingsName = context.select<SettingsProvider, String>(
+      (p) => p.settings?.name.trim() ?? '',
+    );
+    final name = profileName.isNotEmpty
+        ? profileName
+        : settingsName.isNotEmpty
+        ? settingsName
+        : 'مدیر کسب‌وکار';
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12
+        ? 'سلام، صبح بخیر'
+        : hour < 18
+        ? 'سلام، روز بخیر'
+        : 'سلام، شب بخیر';
+    return TweenAnimationBuilder<double>(
+      key: const ValueKey('dashboard-greeting-card'),
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.reduced(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 850),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Transform.translate(
+        // از داخل کانتینر هیرو بالا می‌آید.
+        offset: Offset(0, 56 * (1 - t)),
+        child: Opacity(opacity: t.clamp(0, 1), child: child),
+      ),
+      child: Container(
+        height: 104,
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color(0xFFD8F77E), _lime],
+          ),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(30),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _lime.withValues(alpha: .38),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedHand,
+                  size: 18,
+                  color: _black,
+                ),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    greeting,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF3E5212),
                     ),
                   ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              name,
+              key: const ValueKey('dashboard-greeting-name'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Lalezar',
+                fontSize: 25,
+                height: 1.1,
+                color: _black,
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
-  }
-}
-
-class _WeekChecksPainter extends CustomPainter {
-  const _WeekChecksPainter({required this.days, required this.progress});
-  final List<WeekDayCheckPressure> days;
-  final double progress;
-
-  Path _sector(
-    Offset center,
-    double outer,
-    double inner,
-    double start,
-    double sweep,
-  ) {
-    final path = Path()
-      ..arcTo(
-        Rect.fromCircle(center: center, radius: outer),
-        start,
-        sweep,
-        false,
-      )
-      ..arcTo(
-        Rect.fromCircle(center: center, radius: inner),
-        start + sweep,
-        -sweep,
-        false,
-      )
-      ..close();
-    return path;
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height - 8);
-    final outer = math.min(size.width / 2 - 10, size.height - 10);
-    const thickness = 38.0;
-    final inner = outer - thickness;
-    final segment = math.pi / 7;
-    const gap = .145;
-
-    for (final day in days) {
-      // شنبه راستِ پایین، جمعه چپِ پایین (خوانش راست‌به‌چپ).
-      final start = -segment * (day.weekday + 1) + gap / 2;
-      final sweep = segment - gap;
-      final intensity = (day.intensity * progress).clamp(0.0, 1.0);
-      final sector = _sector(center, outer, inner, start, sweep);
-
-      if (intensity > .04) {
-        canvas.drawPath(
-          sector,
-          Paint()
-            ..color = _lime.withValues(alpha: .26 * intensity)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
-        );
-      }
-      // بدنهٔ گلس لیکوئید بدون بوردر؛ فشار بیشتر = لیمویی پررنگ‌تر.
-      // استروک هم‌گرادیان فقط گوشه‌ها را نرم می‌کند و خط جدا نمی‌سازد.
-      final bodyShader = ui.Gradient.linear(
-        Offset(center.dx, center.dy - outer),
-        Offset(center.dx, center.dy),
-        [
-          Color.lerp(
-            const Color(0xFF718C35).withValues(alpha: .72),
-            const Color(0xFFDFF77E),
-            intensity,
-          )!,
-          Color.lerp(
-            const Color(0xFF4E6B22).withValues(alpha: .78),
-            _lime,
-            intensity,
-          )!,
-        ],
-      );
-      canvas.drawPath(sector, Paint()..shader = bodyShader);
-      canvas.drawPath(
-        sector,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..strokeJoin = StrokeJoin.round
-          ..shader = bodyShader,
-      );
-      // برق شیشه روی نیمهٔ بالایی سگمنت.
-      canvas.save();
-      canvas.clipPath(sector);
-      canvas.drawRect(
-        Rect.fromLTWH(
-          center.dx - outer,
-          center.dy - outer,
-          outer * 2,
-          thickness * .55,
-        ),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset(center.dx, center.dy - outer),
-            Offset(center.dx, center.dy - inner),
-            [
-              Colors.white.withValues(alpha: .26),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ),
-      );
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WeekChecksPainter old) {
-    if (old.progress != progress || old.days.length != days.length) {
-      return true;
-    }
-    for (var i = 0; i < days.length; i++) {
-      if (old.days[i].intensity != days[i].intensity ||
-          old.days[i].isToday != days[i].isToday) {
-        return true;
-      }
-    }
-    return false;
   }
 }
 
