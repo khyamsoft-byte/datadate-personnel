@@ -170,7 +170,7 @@ void showQuickAddSheet(BuildContext context) {
       'assets/icons3d/personnel.webp',
       '/business-customers?add=1',
     ),
-    ('درخواست مرخصی', 'assets/icons3d/attendance.webp', '/leave'),
+    ('درخواست مرخصی', 'assets/icons3d/leave.webp', '/leave'),
   ];
   showModalBottomSheet<void>(
     context: context,

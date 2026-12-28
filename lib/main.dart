@@ -89,6 +89,7 @@ Future<void> main() async {
       'attendance',
       'personnel',
       'cheque',
+      'leave',
       'payroll',
     ]) {
       AssetImage('assets/icons3d/$name.webp')

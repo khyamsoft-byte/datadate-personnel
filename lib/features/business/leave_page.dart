@@ -226,7 +226,7 @@ class _LeaveBodyState extends State<LeaveBody> {
               : '${FaNum.ofInt(pendingCount)} درخواست در انتظار تأیید شماست.',
           trailing: const ClearGlassCircle(
             size: 96,
-            child: Biz3dIcon('shifts', size: 76),
+            child: Biz3dIcon('leave', size: 76),
           ),
         ),
         const SectionTitle('انتخاب پرسنل'),
@@ -295,7 +295,7 @@ class _LeaveBodyState extends State<LeaveBody> {
         const SizedBox(height: 12),
         if (leaves.isEmpty)
           BizEmptyState(
-            icon3d: 'shifts',
+            icon3d: 'leave',
             title: _filter == null
                 ? 'درخواست مرخصی ثبت نشده'
                 : 'درخواستی با این وضعیت نیست',

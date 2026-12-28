@@ -592,6 +592,10 @@ void main() {
     await capture('17-attendance-mobile');
     await tester.drag(find.byType(ListView).first, const Offset(0, -700));
     await capture('17b-attendance-calendar-mobile');
+    router.go('/leave');
+    await capture('79-leave-mobile');
+    // کپچر دوم بعد از دیکد آیکون مرخصی
+    await capture('79-leave-mobile');
     router.go('/payroll');
     await capture('18-payroll-mobile');
 
