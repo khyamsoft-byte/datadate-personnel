@@ -747,54 +747,72 @@ class _Hero extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 29),
-          child: BlackGlassContainer(
-            radius: 28,
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              // تناسبات کانسپت تأییدشده: هیرو تقریباً مربعی، ستون ساعت
+              // ۴۲٪ عرض و بریدگی بالا-راست ۵۷٪ ارتفاع.
+              final heroHeight = (width * .86).clamp(292.0, 386.0);
+              final notchY = heroHeight * .575;
+              final clockSize = (width * .345).clamp(112.0, 156.0);
+              final chartWidth = (width * .545).clamp(178.0, 560.0);
+              return SizedBox(
+                key: const ValueKey('dashboard-l-shaped-hero'),
+                height: heroHeight,
+                child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    // در RTL اولین فرزند راست است: چارت راست، ساعت چپ.
-                    Expanded(
+                    Positioned.fill(
+                      child: CustomPaint(painter: _LHeroPainter()),
+                    ),
+                    Positioned(
+                      left: (width * .42 - clockSize) / 2,
+                      top: 25,
+                      child: LensClock(
+                        key: const ValueKey('dashboard-lens-clock'),
+                        size: clockSize,
+                      ),
+                    ),
+                    Positioned(
+                      right: width * .018,
+                      top: notchY - (chartWidth / 2 + 18),
+                      width: chartWidth,
                       child: _WeekChecksSemicircle(
                         days: dashboard.weekCheckPressure,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    const LensClock(
-                      key: ValueKey('dashboard-lens-clock'),
-                      size: 108,
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 16,
+                      child: Row(
+                        children: [
+                          _HeroStat(
+                            label: salesLabel,
+                            value: dashboard.periodSales.toDouble(),
+                            format: _moneyShort,
+                            limeValue: true,
+                          ),
+                          const SizedBox(width: 10),
+                          _HeroStat(
+                            label: 'پرسنل حاضر',
+                            value: dashboard.presentCount.toDouble(),
+                            format: (v) =>
+                                '${FaNum.ofInt(v.round())} از ${FaNum.ofInt(dashboard.totalEmployees)} نفر',
+                          ),
+                          const SizedBox(width: 10),
+                          _HeroStat(
+                            label: 'فاکتور باز',
+                            value: dashboard.openInvoiceCount.toDouble(),
+                            format: (v) => '${FaNum.ofInt(v.round())} فاکتور',
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _HeroStat(
-                      label: salesLabel,
-                      value: dashboard.periodSales.toDouble(),
-                      format: _moneyShort,
-                      limeValue: true,
-                    ),
-                    const SizedBox(width: 10),
-                    _HeroStat(
-                      label: 'پرسنل حاضر',
-                      value: dashboard.presentCount.toDouble(),
-                      format: (v) =>
-                          '${FaNum.ofInt(v.round())} از ${FaNum.ofInt(dashboard.totalEmployees)} نفر',
-                    ),
-                    const SizedBox(width: 10),
-                    _HeroStat(
-                      label: 'فاکتور باز',
-                      value: dashboard.openInvoiceCount.toDouble(),
-                      format: (v) => '${FaNum.ofInt(v.round())} فاکتور',
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ],
@@ -802,6 +820,64 @@ class _Hero extends StatelessWidget {
   }
 }
 
+/// سطح مشکی L‌شکل هیرو با لبه‌های بیرونی و گوشهٔ داخلی نرم.
+class _LHeroPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const radius = 36.0;
+    const innerRadius = 34.0;
+    final innerX = size.width * .42;
+    final notchY = size.height * .575;
+    final path = Path()
+      ..moveTo(radius, 0)
+      ..lineTo(innerX - radius, 0)
+      ..quadraticBezierTo(innerX, 0, innerX, radius)
+      ..lineTo(innerX, notchY - innerRadius)
+      ..quadraticBezierTo(innerX, notchY, innerX + innerRadius, notchY)
+      ..lineTo(size.width - radius, notchY)
+      ..quadraticBezierTo(size.width, notchY, size.width, notchY + radius)
+      ..lineTo(size.width, size.height - radius)
+      ..quadraticBezierTo(
+        size.width,
+        size.height,
+        size.width - radius,
+        size.height,
+      )
+      ..lineTo(radius, size.height)
+      ..quadraticBezierTo(0, size.height, 0, size.height - radius)
+      ..lineTo(0, radius)
+      ..quadraticBezierTo(0, 0, radius, 0)
+      ..close();
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.black.withValues(alpha: .20)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(size.width, 0),
+          Offset(0, size.height),
+          const [Color(0xFF232B12), _black, _black],
+          const [0, .45, 1],
+        ),
+    );
+    // برق ظریف لبهٔ بالا برای حس گلس، بدون بوردر مشخص.
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, 1.2),
+      Paint()..color = Colors.white.withValues(alpha: .16),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
 /// متن زبانه: فقط تاریخ جلالی؛ بدون ساعت، ثانیه و خلاصه.
 class _LimeTabText extends StatelessWidget {
@@ -923,7 +999,7 @@ class _WeekChecksPainter extends CustomPainter {
     const thickness = 38.0;
     final inner = outer - thickness;
     final segment = math.pi / 7;
-    const gap = .07;
+    const gap = .145;
 
     for (final day in days) {
       // شنبه راستِ پایین، جمعه چپِ پایین (خوانش راست‌به‌چپ).
@@ -940,45 +1016,55 @@ class _WeekChecksPainter extends CustomPainter {
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
         );
       }
-      // بدنهٔ گلس لیکوئید با ته‌رنگ لیمویی؛ فشار بیشتر = لیمویی پررنگ‌تر.
+      // بدنهٔ گلس لیکوئید بدون بوردر؛ فشار بیشتر = لیمویی پررنگ‌تر.
+      // استروک هم‌گرادیان فقط گوشه‌ها را نرم می‌کند و خط جدا نمی‌سازد.
+      final bodyShader = ui.Gradient.linear(
+        Offset(center.dx, center.dy - outer),
+        Offset(center.dx, center.dy),
+        [
+          Color.lerp(
+            const Color(0xFF718C35).withValues(alpha: .72),
+            const Color(0xFFDFF77E),
+            intensity,
+          )!,
+          Color.lerp(
+            const Color(0xFF4E6B22).withValues(alpha: .78),
+            _lime,
+            intensity,
+          )!,
+        ],
+      );
+      canvas.drawPath(sector, Paint()..shader = bodyShader);
       canvas.drawPath(
         sector,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeJoin = StrokeJoin.round
+          ..shader = bodyShader,
+      );
+      // برق شیشه روی نیمهٔ بالایی سگمنت.
+      canvas.save();
+      canvas.clipPath(sector);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          center.dx - outer,
+          center.dy - outer,
+          outer * 2,
+          thickness * .55,
+        ),
         Paint()
           ..shader = ui.Gradient.linear(
             Offset(center.dx, center.dy - outer),
-            Offset(center.dx, center.dy),
+            Offset(center.dx, center.dy - inner),
             [
-              Color.lerp(
-                Colors.white.withValues(alpha: .16),
-                const Color(0xFFDFF77E),
-                .25 + .75 * intensity,
-              )!,
-              Color.lerp(_lime.withValues(alpha: .14), _lime, intensity)!,
+              Colors.white.withValues(alpha: .20),
+              Colors.white.withValues(alpha: 0),
             ],
           ),
       );
-      // گوشه‌های ردیوس‌دار مینیمال هم‌رنگ بدنه.
-      canvas.drawPath(
-        sector,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6
-          ..strokeJoin = StrokeJoin.round
-          ..color = Color.lerp(_lime.withValues(alpha: .20), _lime, intensity)!,
-      );
-      // قاب روشن؛ امروز پررنگ‌تر.
-      canvas.drawPath(
-        sector,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = day.isToday ? 1.8 : 1
-          ..strokeJoin = StrokeJoin.round
-          ..color = day.isToday
-              ? _lime.withValues(alpha: .95)
-              : Colors.white.withValues(alpha: .30),
-      );
+      canvas.restore();
     }
-
   }
 
   @override
@@ -1005,7 +1091,7 @@ class _HeroStat extends StatelessWidget {
       child: GlassPanel(
         dark: true,
         radius: 18,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 17),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
