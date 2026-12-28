@@ -150,6 +150,8 @@ class DashboardProvider extends ChangeNotifier {
   /// بازه یا عوض‌شدن روز باطل می‌شود و در نخستین خواندن بعدی، یک‌جا
   /// و با یک بار محاسبهٔ بازهٔ زمانی دوباره ساخته می‌شود.
   _DashboardAggregates? _aggregatesCache;
+  List<WeekDayCheckPressure>? _weekPressureCache;
+  DateTime? _weekPressureDay;
 
   void setPeriod(DashboardPeriod value) {
     if (_period == value) return;
@@ -160,6 +162,7 @@ class DashboardProvider extends ChangeNotifier {
 
   void _forward() {
     _aggregatesCache = null;
+    _weekPressureCache = null;
     notifyListeners();
   }
 
@@ -421,7 +424,11 @@ class DashboardProvider extends ChangeNotifier {
   // ------------------------------------------------------------ چک و پیگیری
   /// فشار چک‌های در انتظار در هر روز هفتهٔ جاری شمسی، از دادهٔ واقعی.
   List<WeekDayCheckPressure> get weekCheckPressure {
-    final range = DashboardPeriod.week.range();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final cached = _weekPressureCache;
+    if (cached != null && _weekPressureDay == today) return cached;
+    final range = DashboardPeriod.week.range(now);
     final counts = List<int>.filled(7, 0);
     final totals = List<num>.filled(7, 0);
     for (final check in _business.checks) {
@@ -439,7 +446,7 @@ class DashboardProvider extends ChangeNotifier {
     final maxTotal = totals.fold<num>(0, (m, t) => t > m ? t : m);
     final maxCount = counts.fold<int>(0, (m, c) => c > m ? c : m);
     final todayWeekday = JalaliDate.today().weekday;
-    return [
+    final result = List<WeekDayCheckPressure>.unmodifiable([
       for (var weekday = 0; weekday < 7; weekday++)
         WeekDayCheckPressure(
           weekday: weekday,
@@ -454,7 +461,10 @@ class DashboardProvider extends ChangeNotifier {
                     .toDouble(),
           isToday: weekday == todayWeekday,
         ),
-    ];
+    ]);
+    _weekPressureCache = result;
+    _weekPressureDay = today;
+    return result;
   }
 
   List<BizCheck> get upcomingChecks => _business.upcomingChecks;

@@ -1024,8 +1024,8 @@ class _WeekChecksPainter extends CustomPainter {
         canvas.drawPath(
           sector,
           Paint()
-            ..color = _lime.withValues(alpha: .30 * intensity)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
+            ..color = _lime.withValues(alpha: .26 * intensity)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
         );
       }
       // بدنهٔ گلس لیکوئید بدون بوردر؛ فشار بیشتر = لیمویی پررنگ‌تر.
@@ -1070,7 +1070,7 @@ class _WeekChecksPainter extends CustomPainter {
             Offset(center.dx, center.dy - outer),
             Offset(center.dx, center.dy - inner),
             [
-              Colors.white.withValues(alpha: .20),
+              Colors.white.withValues(alpha: .26),
               Colors.white.withValues(alpha: 0),
             ],
           ),
@@ -1080,8 +1080,18 @@ class _WeekChecksPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WeekChecksPainter old) =>
-      old.days != days || old.progress != progress;
+  bool shouldRepaint(_WeekChecksPainter old) {
+    if (old.progress != progress || old.days.length != days.length) {
+      return true;
+    }
+    for (var i = 0; i < days.length; i++) {
+      if (old.days[i].intensity != days[i].intensity ||
+          old.days[i].isToday != days[i].isToday) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
 
 class _HeroStat extends StatelessWidget {
