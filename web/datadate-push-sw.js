@@ -55,7 +55,7 @@ self.addEventListener('notificationclick', function (event) {
    First online load caches the app shell and runtime assets; later
    loads work offline. version.json stays network-only so update
    checks are never masked by the cache. */
-var PWA_CACHE = 'datadate-pwa-v1';
+var PWA_CACHE = 'datadate-pwa-v2';
 var PWA_SHELL = [
   './',
   'index.html',
@@ -93,38 +93,44 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('version.json')) return; // network-only
 
+  function refresh() {
+    return fetch(request).then(function (response) {
+      if (response && response.ok) {
+        var copy = response.clone();
+        caches.open(PWA_CACHE).then(function (cache) {
+          cache.put(request.mode === 'navigate' ? 'index.html' : request, copy);
+        });
+      }
+      return response;
+    });
+  }
+
   if (request.mode === 'navigate') {
-    // Network first for fresh HTML, cached shell when offline.
+    // Repeat loads open instantly from the cached shell and refresh it
+    // in the background; version.json (network-only) still decides
+    // which build's bootstrap/main to load, so updates are not masked.
     event.respondWith(
-      fetch(request)
-        .then(function (response) {
-          var copy = response.clone();
-          caches.open(PWA_CACHE).then(function (cache) {
-            cache.put('index.html', copy);
-          });
-          return response;
-        })
-        .catch(function () {
-          return caches.match('index.html', { ignoreSearch: true });
-        })
+      caches.match('index.html', { ignoreSearch: true }).then(function (cached) {
+        var network = refresh().catch(function () { return cached; });
+        return cached || network;
+      })
     );
     return;
   }
 
-  // Static/runtime assets: cache first, refresh in background.
+  // Versioned or engine/icon assets never change under the same URL:
+  // serve from cache with NO background network fetch, so repeat
+  // loads do not re-download megabytes behind the scenes.
+  var immutable =
+    url.search.indexOf('v=') !== -1 ||
+    url.pathname.indexOf('/canvaskit/') !== -1 ||
+    url.pathname.indexOf('/icons/') !== -1 ||
+    url.pathname.endsWith('favicon.png');
+
   event.respondWith(
     caches.match(request, { ignoreSearch: false }).then(function (cached) {
-      var network = fetch(request)
-        .then(function (response) {
-          if (response && response.ok) {
-            var copy = response.clone();
-            caches.open(PWA_CACHE).then(function (cache) {
-              cache.put(request, copy);
-            });
-          }
-          return response;
-        })
-        .catch(function () { return cached; });
+      if (cached && immutable) return cached;
+      var network = refresh().catch(function () { return cached; });
       return cached || network;
     })
   );

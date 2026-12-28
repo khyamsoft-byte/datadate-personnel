@@ -179,21 +179,36 @@
         script.async = true;
         document.body.appendChild(script);
       }
+      var stored = null;
+      try { stored = localStorage.getItem('datadate_build'); } catch (e) {}
+      var started = false;
+      function start(build) {
+        if (started) return;
+        started = true;
+        loadBootstrap(build);
+      }
+      // Repeat load: do not wait on the network to start. If the
+      // version check has not answered in 700ms, boot the cached
+      // build immediately; the in-app update check still notices a
+      // newer deploy and offers the reload.
+      if (stored) {
+        window.setTimeout(function () { start(stored); }, 700);
+      }
       fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
         .then(function (res) { return res.ok ? res.json() : null; })
         .then(function (data) {
-          var build = (data && (data.build_number || data.version)) || Date.now();
-          try {
-            localStorage.setItem('datadate_build', String(build));
-          } catch (e) { /* storage may be unavailable */ }
-          loadBootstrap(build);
+          var build = (data && (data.build_number || data.version)) || stored || Date.now();
+          if (!started) {
+            try {
+              localStorage.setItem('datadate_build', String(build));
+            } catch (e) { /* storage may be unavailable */ }
+          }
+          start(build);
         })
         .catch(function () {
           // Offline: reuse the last deployed build so the service
           // worker cache serves the exact same files.
-          var stored = null;
-          try { stored = localStorage.getItem('datadate_build'); } catch (e) {}
-          loadBootstrap(stored || 'offline');
+          start(stored || 'offline');
         });
     })();
   </script>

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 const _lime = Color(0xFFBFE35C);
 
-/// فقط بوردر پایین سرچ: خط لیمویی با سرعت متوسط از راست به چپ و
-/// برگشت از چپ به راست حرکت می‌کند و پیوسته تکرار می‌شود.
+/// فقط بوردر پایین سرچ: خط لیمویی هنگام ورود دو بار رفت‌وبرگشت
+/// می‌کند (راست به چپ و برگشت) و بعد می‌ایستد و محو می‌شود؛
+/// انیمیشن پیوسته نیست تا پیشخوان همیشه درگیر بازکشیدن نباشد.
 class AnimatedSearchBottomBorder extends StatefulWidget {
   const AnimatedSearchBottomBorder({
     super.key,
@@ -34,10 +35,33 @@ class _AnimatedSearchBottomBorderState extends State<AnimatedSearchBottomBorder>
   ScrollPosition? _scrollPosition;
   bool _appActive = true;
 
+  /// دو چرخهٔ کامل رفت‌وبرگشت = چهار عبور؛ بعد از آن تمام.
+  static const _maxPasses = 4;
+  int _passesDone = 0;
+  bool _forward = true;
+  bool _finished = false;
+  bool _removed = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _controller.addStatusListener(_onStatus);
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed &&
+        status != AnimationStatus.dismissed) {
+      return;
+    }
+    _passesDone++;
+    if (_passesDone >= _maxPasses) {
+      _finished = true;
+      if (mounted) setState(() {});
+      return;
+    }
+    _forward = !_forward;
+    _syncAnimation();
   }
 
   @override
@@ -75,12 +99,19 @@ class _AnimatedSearchBottomBorderState extends State<AnimatedSearchBottomBorder>
   }
 
   void _syncAnimation() {
-    if (!mounted) return;
+    if (!mounted || _finished) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.stop();
       _controller.value = .5;
     } else if (_appActive && _onScreen) {
-      if (!_controller.isAnimating) _controller.repeat(reverse: true);
+      if (!_controller.isAnimating) {
+        // ادامه از همان‌جا که ایستاده؛ با اسکرول دوباره از اول شروع نمی‌شود.
+        if (_forward) {
+          _controller.forward();
+        } else {
+          _controller.reverse();
+        }
+      }
     } else {
       _controller.stop();
     }
@@ -90,6 +121,7 @@ class _AnimatedSearchBottomBorderState extends State<AnimatedSearchBottomBorder>
   void dispose() {
     _scrollPosition?.removeListener(_syncAnimation);
     WidgetsBinding.instance.removeObserver(this);
+    _controller.removeStatusListener(_onStatus);
     _controller.dispose();
     super.dispose();
   }
@@ -106,64 +138,77 @@ class _AnimatedSearchBottomBorderState extends State<AnimatedSearchBottomBorder>
           )
         else
           widget.child,
-        Positioned(
-          left: widget.inset,
-          right: widget.inset,
-          bottom: 0,
-          height: 3,
-          child: IgnorePointer(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final segment = width * .42;
-                // بازکشیدن خط و سایه‌اش از نوار گلس جدا است.
-                return RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) {
-                      // شروع از راست، پایان در چپ؛ reverse مسیر برگشت است.
-                      final t = Curves.easeInOutCubic.transform(
-                        _controller.value,
-                      );
-                      final right = (width - segment) * t;
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned(
-                            right: right,
-                            top: 0,
-                            width: segment,
-                            height: 3,
-                            child: DecoratedBox(
-                              key: const ValueKey('animated-search-lime-line'),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                gradient: LinearGradient(
-                                  colors: [
-                                    _lime.withValues(alpha: 0),
-                                    _lime,
-                                    _lime.withValues(alpha: 0),
-                                  ],
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: _lime.withValues(alpha: .55),
-                                    blurRadius: 7,
-                                    offset: const Offset(0, -1),
+        if (!_removed)
+          Positioned(
+            left: widget.inset,
+            right: widget.inset,
+            bottom: 0,
+            height: 3,
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final segment = width * .42;
+                  // بازکشیدن خط و سایه‌اش از نوار گلس جدا است.
+                  return RepaintBoundary(
+                    child: AnimatedOpacity(
+                      opacity: _finished ? 0 : 1,
+                      duration: const Duration(milliseconds: 450),
+                      curve: Curves.easeOut,
+                      onEnd: () {
+                        if (_finished && mounted) {
+                          setState(() => _removed = true);
+                        }
+                      },
+                      child: AnimatedBuilder(
+                        animation: _controller,
+                        builder: (context, _) {
+                          // شروع از راست، پایان در چپ؛ reverse مسیر برگشت است.
+                          final t = Curves.easeInOutCubic.transform(
+                            _controller.value,
+                          );
+                          final right = (width - segment) * t;
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                right: right,
+                                top: 0,
+                                width: segment,
+                                height: 3,
+                                child: DecoratedBox(
+                                  key: const ValueKey(
+                                    'animated-search-lime-line',
                                   ),
-                                ],
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        _lime.withValues(alpha: 0),
+                                        _lime,
+                                        _lime.withValues(alpha: 0),
+                                      ],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: _lime.withValues(alpha: .55),
+                                        blurRadius: 7,
+                                        offset: const Offset(0, -1),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                );
-              },
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
-        ),
       ],
     );
   }

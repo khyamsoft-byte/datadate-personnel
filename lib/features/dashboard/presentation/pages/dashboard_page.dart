@@ -144,8 +144,14 @@ class _DashboardBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var index = 0;
-    Widget section(Widget child) =>
-        StaggeredEntrance(index: index++, child: child);
+    // فقط بخش‌های بالای صفحه انیمیشن ورود دارند و هر بخش لایهٔ
+    // بازکشیدن جدا دارد تا ساعت/سرچ/اسکرول بقیه را دوباره نکشد.
+    Widget section(Widget child) {
+      final i = index++;
+      return RepaintBoundary(
+        child: i < 6 ? StaggeredEntrance(index: i, child: child) : child,
+      );
+    }
 
     final bento = _BentoRow(dashboard: dashboard, wide: wide);
     final overdue = _OverdueCard(dashboard: dashboard);
@@ -789,14 +795,16 @@ class _Hero extends StatelessWidget {
                 ? Duration.zero
                 : const Duration(milliseconds: 900),
             curve: const Interval(.12, 1, curve: Curves.easeOutCubic),
-            builder: (context, t, child) => Opacity(
-              opacity: t.clamp(0, 1),
-              child: Transform.translate(
-                // ورود نرم از زیر کانتینر و بالا آمدن تا جای نهایی.
-                offset: Offset(0, 24 * (1 - t)),
-                child: child,
-              ),
-            ),
+            builder: (context, t, child) => t >= 1
+                ? child!
+                : Opacity(
+                    opacity: t.clamp(0, 1),
+                    child: Transform.translate(
+                      // ورود نرم از زیر کانتینر و بالا آمدن تا جای نهایی.
+                      offset: Offset(0, 24 * (1 - t)),
+                      child: child,
+                    ),
+                  ),
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(
                 bottom: Radius.circular(20),
@@ -845,7 +853,7 @@ class _Hero extends StatelessWidget {
               final width = constraints.maxWidth;
               // تناسبات کانسپت تأییدشده: هیرو تقریباً مربعی، ستون ساعت
               // ۴۲٪ عرض و بریدگی بالا-راست ۵۷٪ ارتفاع.
-              final heroHeight = (width * .80).clamp(272.0, 360.0);
+              final heroHeight = (width * .74).clamp(252.0, 336.0);
               final notchY = heroHeight * .575;
               final clockSize = (width * .345).clamp(112.0, 156.0);
               final chartWidth = (width * .545).clamp(178.0, 560.0);

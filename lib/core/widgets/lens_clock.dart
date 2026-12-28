@@ -230,19 +230,22 @@ class _LensClockDialPainter extends CustomPainter {
 
   void _paintNumerals(Canvas canvas, Offset center, double r) {
     // اعداد اصلی بزرگ و کشیده به سمت لبه؛ بخشی از قاب بیرون می‌زند.
-    const items = <(String, double)>[
-      ('12', -math.pi / 2),
-      ('3', 0),
-      ('6', math.pi / 2),
-      ('9', math.pi),
+    // شعاع هر عدد جدا تنظیم شده تا ۱۲ خیلی بالا نرود و زیر ۶ خالی
+    // نماند و هر چهار عدد متعادل دور صفحه بنشینند.
+    const items = <(String, double, double)>[
+      ('12', -math.pi / 2, .66),
+      ('3', 0, .74),
+      ('6', math.pi / 2, .72),
+      ('9', math.pi, .74),
     ];
-    for (final (text, angle) in items) {
+    for (final (text, angle, radiusFactor) in items) {
+      final fontSize = r * .44;
       final tp = TextPainter(
         text: TextSpan(
           text: text,
           style: TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: r * .44,
+            fontSize: fontSize,
             fontWeight: FontWeight.w800,
             color: _cream,
             height: 1,
@@ -252,14 +255,21 @@ class _LensClockDialPainter extends CustomPainter {
       )..layout();
       canvas.save();
       canvas.translate(
-        center.dx + math.cos(angle) * r * .77,
-        center.dy + math.sin(angle) * r * .77,
+        center.dx + math.cos(angle) * r * radiusFactor,
+        center.dy + math.sin(angle) * r * radiusFactor,
       );
       // کشش شعاعی = بادکردن لنزی به سمت لبه
       canvas.rotate(angle + math.pi / 2);
-      canvas.scale(1.12, 1.42);
+      canvas.scale(1.12, 1.38);
       canvas.rotate(-(angle + math.pi / 2));
-      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      // مرکز بصری رقم روی نقطهٔ شعاعی بنشیند، نه مرکز باکس متن:
+      // زیر رقم‌ها در فونت فضای خالی هست و همین ۱۲ را بالا و زیر
+      // ۶ را خالی نشان می‌داد.
+      final baseline = tp.computeDistanceToActualBaseline(
+        TextBaseline.alphabetic,
+      );
+      final capHeight = fontSize * .72;
+      tp.paint(canvas, Offset(-tp.width / 2, capHeight / 2 - baseline));
       canvas.restore();
     }
   }

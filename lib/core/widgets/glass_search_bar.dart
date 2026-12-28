@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../app/theme/app_palette.dart';
 import 'animated_search_border.dart';
@@ -36,16 +35,28 @@ class DatadateGlassSearchBar extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: RepaintBoundary(
-          child: GlassContainer(
-            useOwnLayer: true,
-            quality: GlassQuality.standard,
-            shape: const LiquidRoundedSuperellipse(borderRadius: 999),
-            color: surface.withValues(alpha: .55),
-            settings: LiquidGlassSettings(
-              glassColor: surface.withValues(alpha: .45),
-              blur: 9,
-              saturation: 1.3,
-              backerColor: surface.withValues(alpha: .55),
+          // ظاهر گلس با گرادیان/بوردر/برق ساخته می‌شود، بدون شیدر و
+          // خواندن پس‌زمینه؛ نوار داخل اسکرول است و شیشهٔ واقعی
+          // هر فریم اسکرول را سنگین می‌کرد. حباب ناوبری همچنان
+          // شیشهٔ واقعی پکیج است.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.alphaBlend(
+                    Colors.white.withValues(alpha: dark ? .07 : .35),
+                    surface.withValues(alpha: .92),
+                  ),
+                  surface.withValues(alpha: .88),
+                ],
+              ),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: dark ? .14 : .65),
+                width: .8,
+              ),
             ),
             child: AnimatedSearchBottomBorder(
               borderRadius: 999,

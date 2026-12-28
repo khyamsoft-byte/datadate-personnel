@@ -12,7 +12,11 @@ abstract final class AppMotion {
 
 /// ورود پلکانی کارت‌ها و لیست‌ها.
 class StaggeredEntrance extends StatelessWidget {
-  const StaggeredEntrance({super.key, required this.index, required this.child});
+  const StaggeredEntrance({
+    super.key,
+    required this.index,
+    required this.child,
+  });
   final int index;
   final Widget child;
   @override
@@ -20,15 +24,18 @@ class StaggeredEntrance extends StatelessWidget {
     if (AppMotion.reduced(context)) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.normal + Duration(milliseconds: (index.clamp(0, 10)) * 45),
+      duration:
+          AppMotion.normal + Duration(milliseconds: (index.clamp(0, 10)) * 45),
       curve: AppMotion.spring,
-      builder: (context, t, child) => Opacity(
-        opacity: t.clamp(0, 1),
-        child: Transform.translate(
-          offset: Offset(0, 18 * (1 - t)),
-          child: Transform.scale(scale: 0.97 + 0.03 * t, child: child),
-        ),
-      ),
+      builder: (context, t, child) => t >= 1
+          ? child!
+          : Opacity(
+              opacity: t.clamp(0, 1),
+              child: Transform.translate(
+                offset: Offset(0, 18 * (1 - t)),
+                child: Transform.scale(scale: 0.97 + 0.03 * t, child: child),
+              ),
+            ),
       child: child,
     );
   }
@@ -65,7 +72,12 @@ class _PressScaleState extends State<PressScale> {
 
 /// شمارنده افزایشی اعداد فارسی.
 class CounterUp extends StatelessWidget {
-  const CounterUp({super.key, required this.value, required this.format, this.style});
+  const CounterUp({
+    super.key,
+    required this.value,
+    required this.format,
+    this.style,
+  });
   final double value;
   final String Function(double) format;
   final TextStyle? style;
