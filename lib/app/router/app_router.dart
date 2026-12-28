@@ -46,6 +46,7 @@ import '../../features/business/invoices_page.dart';
 import '../../features/business/import_page.dart';
 import '../../features/business/global_search_page.dart' as biz_search;
 import '../../features/business/payroll_hub_page.dart';
+import '../../features/business/pdf_template_settings_page.dart';
 import '../../features/business/projects_page.dart';
 import '../../features/business/quotations_page.dart';
 import '../../features/business/shifts_page.dart';
@@ -53,6 +54,7 @@ import '../../features/business/subscription_page.dart';
 import '../../features/cloud/auth_page.dart';
 import '../../features/cloud/cloud_settings_page.dart';
 import '../../features/cloud/license_page.dart' as lic;
+import '../../features/notifications/push_notifications_page.dart';
 import '../../features/onboarding/help_center_page.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -273,6 +275,14 @@ GoRouter buildRouter(AppDatabase database) {
           GoRoute(
             path: '/business-reports',
             pageBuilder: (c, st) => _softPage(const BusinessReportsPage()),
+          ),
+          GoRoute(
+            path: '/pdf-templates',
+            pageBuilder: (c, st) => _softPage(const PdfTemplateSettingsPage()),
+          ),
+          GoRoute(
+            path: '/push-notifications',
+            pageBuilder: (c, st) => _softPage(const PushNotificationsPage()),
           ),
           GoRoute(
             path: '/backup',

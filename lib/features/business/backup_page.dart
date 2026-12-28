@@ -7,6 +7,7 @@ import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/jalali.dart';
+import 'backup_integrity.dart';
 import 'backup_service.dart';
 import 'business_provider.dart';
 import 'image_picker_helper.dart';
@@ -50,6 +51,7 @@ class _BackupPageState extends State<BackupPage> {
     try {
       await _service.uploadBackup(provider.exportJson());
       await provider.markBackupDone();
+      await _service.pruneBackups(keep: provider.backupRetentionCount);
       if (mounted) {
         showBizSnack(context, 'پشتیبان‌گیری خودکار انجام شد.');
         await _refreshList();
@@ -95,14 +97,26 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
-  Future<void> _restore(DriveBackupFile file) async {
+  Future<bool> _confirmRestore(BackupSummary summary, String source) async {
+    final counts = BackupIntegrity.countLabelsFa.entries
+        .where((entry) => (summary.counts[entry.key] ?? 0) > 0)
+        .map(
+          (entry) =>
+              '${entry.value}: ${FaNum.ofInt(summary.counts[entry.key] ?? 0)}',
+        )
+        .join('، ');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('بازیابی پشتیبان', style: lalezar(18, ctx.pal.textPrimary)),
         content: Text(
-          'داده‌های فعلی این دستگاه با پشتیبان «${file.name}» جایگزین می‌شود. ادامه می‌دهید؟',
-          style: vazir(13.5, ctx.pal.textPrimary),
+          'منبع: $source\n'
+          'نسخهٔ قالب: ${FaNum.ofInt(summary.schemaVersion)}'
+          '${summary.createdAt == null ? '' : '\nتاریخ ساخت: ${Fmt.jalaliDateTime(summary.createdAt!)}'}\n'
+          'رکوردها: ${counts.isEmpty ? 'بدون رکورد اصلی' : counts}\n'
+          'یکپارچگی: ${summary.checksumVerified ? 'چک‌سام SHA-256 تأیید شد' : summary.checksumShort}\n\n'
+          'داده‌های فعلی این دستگاه با این پشتیبان جایگزین می‌شود. ادامه می‌دهید؟',
+          style: vazir(13.5, ctx.pal.textPrimary, height: 1.8),
         ),
         actions: [
           TextButton(
@@ -116,10 +130,17 @@ class _BackupPageState extends State<BackupPage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    return confirmed == true;
+  }
+
+  Future<void> _restore(DriveBackupFile file) async {
     await _run(() async {
       final json = await _service.downloadBackup(file.id);
-      await context.read<BusinessSuiteProvider>().importJson(json);
+      if (!mounted) return;
+      final provider = context.read<BusinessSuiteProvider>();
+      final summary = provider.inspectBackup(json);
+      if (!await _confirmRestore(summary, file.name) || !mounted) return;
+      await provider.importJson(json);
       if (mounted) showBizSnack(context, 'پشتیبان بازیابی شد.');
     });
   }
@@ -137,7 +158,7 @@ class _BackupPageState extends State<BackupPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'متن JSON پشتیبان را بچسبانید؛ داده فعلی جایگزین می‌شود.',
+              'متن JSON پشتیبان را بچسبانید؛ پیش از جایگزینی، خلاصه و چک‌سام آن بررسی می‌شود.',
               style: vazir(12.5, ctx.pal.textSecondary),
             ),
             const SizedBox(height: 10),
@@ -154,7 +175,7 @@ class _BackupPageState extends State<BackupPage> {
             child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
           ),
           BizButton(
-            label: 'بازیابی',
+            label: 'بررسی فایل',
             onPressed: () => Navigator.pop(ctx, controller.text),
           ),
         ],
@@ -167,7 +188,12 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _importJson(String text) async {
     await _run(() async {
       try {
-        await context.read<BusinessSuiteProvider>().importJson(text.trim());
+        final provider = context.read<BusinessSuiteProvider>();
+        final summary = provider.inspectBackup(text.trim());
+        if (!await _confirmRestore(summary, 'فایل محلی JSON') || !mounted) {
+          return;
+        }
+        await provider.importJson(text.trim());
       } on FormatException catch (e) {
         throw BackupException(e.message);
       }
@@ -324,7 +350,16 @@ class _BackupPageState extends State<BackupPage> {
                                       provider.exportJson(),
                                     );
                                     await provider.markBackupDone();
+                                    final pruned = await _service.pruneBackups(
+                                      keep: provider.backupRetentionCount,
+                                    );
                                     await _refreshList();
+                                    if (pruned > 0 && mounted) {
+                                      showBizSnack(
+                                        context,
+                                        '${FaNum.ofInt(pruned)} نسخهٔ قدیمی طبق سیاست نگهداری حذف شد.',
+                                      );
+                                    }
                                     if (mounted) {
                                       showBizSnack(
                                         context,
@@ -382,6 +417,34 @@ class _BackupPageState extends State<BackupPage> {
                   Text(
                     'هنگام باز شدن برنامه، اگر موعد پشتیبان رسیده و حساب متصل باشد، پشتیبان به‌صورت خودکار گرفته می‌شود.',
                     style: vazir(12, pal.textSecondary),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'نگهداری نسخه‌های درایو',
+                    style: vazir(
+                      13.5,
+                      pal.textPrimary,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final keep in const [3, 5, 10, 20, 50])
+                        BizChip(
+                          label: '${FaNum.ofInt(keep)} نسخهٔ آخر',
+                          color: BizColors.limeDeep,
+                          selected: provider.backupRetentionCount == keep,
+                          onTap: () => provider.setBackupRetentionCount(keep),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'پس از هر پشتیبان‌گیری موفق، نسخه‌های قدیمی‌تر از این تعداد از پوشهٔ پنهان برنامه در درایو حذف می‌شوند.',
+                    style: vazir(12, pal.textSecondary, height: 1.7),
                   ),
                 ],
               ),
@@ -567,7 +630,7 @@ class _BackupPageState extends State<BackupPage> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'رمزگذاری پشتیبان با رمز عبور در نسخه بعدی اضافه می‌شود؛ در این نسخه فایل پشتیبان رمزگذاری نمی‌شود، پس آن را در جای امن نگه دارید. '
+                    'فایل نسخهٔ ۲ مانیفست و چک‌سام SHA-256 دارد و خرابی آن پیش از بازیابی تشخیص داده می‌شود؛ اما رمزگذاری با رمز عبور هنوز فعال نیست، پس فایل را در جای امن نگه دارید. '
                     'تاریخ امروز: ${JalaliDate.today().long}',
                     style: vazir(12, pal.warning),
                   ),

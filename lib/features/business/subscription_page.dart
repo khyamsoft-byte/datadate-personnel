@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
@@ -10,6 +11,7 @@ import '../cloud/license_service.dart';
 import '../cloud/supabase_config_store.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
+import 'subscription_sales.dart';
 import 'widgets.dart';
 
 /// مرحلهٔ ۷: تنها طرح فروش — یک لایسنس سالانه، همهٔ امکانات، دو دستگاه.
@@ -22,11 +24,18 @@ class SubscriptionPage extends StatefulWidget {
 
 class _SubscriptionPageState extends State<SubscriptionPage> {
   final _keyController = TextEditingController();
+  final _orderName = TextEditingController();
+  final _orderPhone = TextEditingController();
   bool _busy = false;
+  bool _orderBusy = false;
+  bool _orderPrefilled = false;
+  String _selectedPlanCode = 'annual_1';
 
   @override
   void dispose() {
     _keyController.dispose();
+    _orderName.dispose();
+    _orderPhone.dispose();
     super.dispose();
   }
 
@@ -92,6 +101,47 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     }
   }
 
+  AnnualSalesPlan _selectedPlan(BusinessSuiteProvider provider) {
+    final plans = AnnualSalesPlan.catalog(provider.annualLicense.annualPrice);
+    return plans.firstWhere(
+      (plan) => plan.code == _selectedPlanCode,
+      orElse: () => plans.first,
+    );
+  }
+
+  String _orderSummary(BusinessSuiteProvider provider) =>
+      _selectedPlan(provider).summary(
+        businessName: provider.profile.name,
+        customerName: _orderName.text,
+        customerPhone: _orderPhone.text,
+      );
+
+  Future<void> _createOrder(BusinessSuiteProvider provider) async {
+    setState(() => _orderBusy = true);
+    try {
+      final result = await SubscriptionOrderService.instance.createPendingOrder(
+        plan: _selectedPlan(provider),
+        customerName: _orderName.text,
+        customerPhone: _orderPhone.text,
+      );
+      if (!mounted) return;
+      showBizSnack(context, result.messageFa, error: !result.ok);
+      if (result.ok && SubscriptionOrderService.instance.hasPaymentUrl) {
+        final opened = await SubscriptionOrderService.instance
+            .openPaymentPage();
+        if (!opened && mounted) {
+          showBizSnack(
+            context,
+            'سفارش ثبت شد، اما صفحه پرداخت باز نشد؛ از پشتیبانی پیگیری کنید.',
+            error: true,
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _orderBusy = false);
+    }
+  }
+
   Future<void> _editPrice(BusinessSuiteProvider provider) async {
     final controller = TextEditingController(
       text: '${provider.annualLicense.annualPrice}',
@@ -132,6 +182,11 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     final pal = context.pal;
     final provider = context.watch<BusinessSuiteProvider>();
     final lic = provider.annualLicense;
+    if (!_orderPrefilled && provider.loaded) {
+      _orderPrefilled = true;
+      _orderName.text = provider.profile.name;
+      _orderPhone.text = provider.profile.phone;
+    }
     return BizScaffold(
       title: 'لایسنس سالانه',
       body: !provider.loaded
@@ -159,6 +214,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 _deviceCard(context, provider, 1),
                 const SizedBox(height: 14),
                 _ticketCard(context, provider, lic),
+                const SectionTitle('خرید یا تمدید لایسنس'),
+                _salesPlans(context, provider),
                 const SectionTitle('همهٔ امکانات، بدون سقف پیچیده'),
                 GlassPanel(
                   child: Wrap(
@@ -185,39 +242,247 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: BizButton(
-                        label: lic.isActive
-                            ? 'تمدید یک‌ساله'
-                            : 'خرید لایسنس سالانه',
-                        icon: HugeIcons.strokeRoundedRepeat,
-                        expand: true,
-                        onPressed: () async {
-                          await provider.renewAnnualLicense();
-                          if (context.mounted) {
-                            showBizSnack(context, 'لایسنس یک سال تمدید شد.');
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: BizButton(
-                        label: 'فعال‌سازی کلید',
-                        icon: HugeIcons.strokeRoundedKey01,
-                        dark: true,
-                        expand: true,
-                        onPressed: _busy ? null : () => _activate(provider),
-                      ),
-                    ),
-                  ],
+                BizButton(
+                  label: 'فعال‌سازی کلید خریداری‌شده',
+                  icon: HugeIcons.strokeRoundedKey01,
+                  dark: true,
+                  expand: true,
+                  onPressed: _busy ? null : () => _activate(provider),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'تمدید فقط بعد از پرداخت و صدور کلید انجام می‌شود؛ '
+                  'دکمه‌ای برای تمدید بدون پرداخت وجود ندارد.',
+                  textAlign: TextAlign.center,
+                  style: vazir(11.5, pal.textMuted, height: 1.7),
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _salesPlans(BuildContext context, BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final plans = AnnualSalesPlan.catalog(provider.annualLicense.annualPrice);
+    final selected = _selectedPlan(provider);
+    final paymentReady = SubscriptionOrderService.instance.hasPaymentUrl;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'هر سه مدت، همان لایسنس کامل دیتادیت است: همهٔ امکانات و حداکثر دو دستگاه. '
+          'تخفیف دوساله و سه‌ساله پیشنهادی است و قبل از فروش نهایی باید تأیید شود.',
+          style: vazir(12.5, pal.textSecondary, height: 1.8),
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cards = [
+              for (final plan in plans) _salesPlanCard(context, plan),
+            ];
+            if (constraints.maxWidth < 620) {
+              return Column(
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    cards[i],
+                    if (i != cards.length - 1) const SizedBox(height: 10),
+                  ],
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < cards.length; i++) ...[
+                  Expanded(child: cards[i]),
+                  if (i != cards.length - 1) const SizedBox(width: 10),
+                ],
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'خلاصه سفارش ${selected.title}',
+                style: lalezar(19, pal.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${Fmt.money(selected.total)} تومان • '
+                'معادل سالی ${Fmt.money(selected.perYear)} تومان • '
+                'دو دستگاه • همهٔ امکانات',
+                style: vazir(12.5, pal.textSecondary, height: 1.8),
+              ),
+              const SizedBox(height: 12),
+              BizTextField(
+                controller: _orderName,
+                label: 'نام خریدار / کسب‌وکار',
+              ),
+              BizTextField(
+                controller: _orderPhone,
+                label: 'شماره موبایل پیگیری',
+                keyboardType: TextInputType.phone,
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: BizButton(
+                      label: _orderBusy
+                          ? 'در حال ثبت…'
+                          : paymentReady
+                          ? 'ثبت سفارش و پرداخت'
+                          : 'ثبت سفارش آنلاین',
+                      icon: HugeIcons.strokeRoundedShoppingCart01,
+                      expand: true,
+                      onPressed: _orderBusy
+                          ? null
+                          : () => _createOrder(provider),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  IconButton(
+                    tooltip: 'کپی خلاصه سفارش',
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: _orderSummary(provider)),
+                      );
+                      if (context.mounted) {
+                        showBizSnack(context, 'خلاصه سفارش کپی شد.');
+                      }
+                    },
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCopy01,
+                      color: pal.textSecondary,
+                      size: 21,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'ارسال خلاصه سفارش',
+                    onPressed: () => Share.share(
+                      _orderSummary(provider),
+                      subject: 'درخواست خرید لایسنس دیتادیت',
+                    ),
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedShare01,
+                      color: pal.textSecondary,
+                      size: 21,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                paymentReady
+                    ? 'بعد از ثبت سفارش، صفحه پرداخت تنظیم‌شده باز می‌شود. '
+                          'فعال‌سازی فقط بعد از تأیید پرداخت و صدور کلید است.'
+                    : 'درگاه پرداخت هنوز تنظیم نشده است؛ سفارش آنلاین در Supabase '
+                          'ثبت می‌شود یا خلاصه را برای پشتیبانی ارسال کنید. '
+                          'بدون تأیید پرداخت، لایسنس فعال نمی‌شود.',
+                style: vazir(11.5, pal.textMuted, height: 1.7),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _salesPlanCard(BuildContext context, AnnualSalesPlan plan) {
+    final pal = context.pal;
+    final selected = plan.code == _selectedPlanCode;
+    return InkWell(
+      onTap: () => setState(() => _selectedPlanCode = plan.code),
+      borderRadius: BorderRadius.circular(22),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: selected ? BizColors.black : pal.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: selected ? BizColors.lime : pal.border,
+            width: selected ? 1.6 : 1,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: BizColors.lime.withValues(alpha: .25),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ]
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    plan.title,
+                    style: lalezar(
+                      20,
+                      selected ? Colors.white : pal.textPrimary,
+                    ),
+                  ),
+                ),
+                if (plan.discountPercent > 0)
+                  BizChip(
+                    label: '${FaNum.ofInt(plan.discountPercent)}٪ تخفیف',
+                    color: BizColors.limeDeep,
+                    selected: true,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${Fmt.money(plan.total)} تومان',
+              style: vazir(
+                15,
+                selected ? BizColors.lime : pal.textPrimary,
+                weight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'معادل سالی ${Fmt.money(plan.perYear)} تومان',
+              style: vazir(
+                11.5,
+                selected ? Colors.white.withValues(alpha: .72) : pal.textMuted,
+              ),
+            ),
+            if (plan.saving > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${Fmt.money(plan.saving)} تومان صرفه‌جویی',
+                style: vazir(
+                  11.5,
+                  selected ? BizColors.lime : BizColors.limeDeep,
+                  weight: FontWeight.w800,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              'همهٔ امکانات • دو دستگاه',
+              style: vazir(
+                11.5,
+                selected
+                    ? Colors.white.withValues(alpha: .78)
+                    : pal.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -290,6 +555,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 'assets/icons3d/license-diamond.png',
                 width: 92,
                 height: 92,
+                cacheWidth: 184,
+                cacheHeight: 184,
               ),
             ],
           ),
@@ -492,6 +759,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 'assets/icons3d/license-ticket.png',
                 width: 74,
                 height: 74,
+                cacheWidth: 148,
+                cacheHeight: 148,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -516,6 +785,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 'assets/icons3d/license-key.png',
                 width: 58,
                 height: 58,
+                cacheWidth: 116,
+                cacheHeight: 116,
               ),
             ],
           ),

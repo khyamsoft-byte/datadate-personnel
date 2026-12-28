@@ -4,6 +4,8 @@ import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sig
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 
+import 'backup_integrity.dart';
+
 /// خطای فارسی پشتیبان‌گیری برای نمایش مستقیم به کاربر.
 class BackupException implements Exception {
   const BackupException(this.message);
@@ -175,19 +177,12 @@ class BackupService {
       }
       final text = utf8.decode(bytes);
       // اعتبارسنجی اولیه پیش از جایگزینی داده محلی.
-      final decoded = jsonDecode(text);
-      if (decoded is! Map || decoded['app'] != 'datadate-personnel') {
-        throw const BackupException(
-          'این فایل، پشتیبان معتبر دیتادیت نیست و بازیابی نشد.',
-        );
-      }
+      BackupIntegrity.inspect(text);
       return text;
     } on BackupException {
       rethrow;
-    } on FormatException {
-      throw const BackupException(
-        'محتوای فایل پشتیبان خراب است و بازیابی نشد.',
-      );
+    } on FormatException catch (e) {
+      throw BackupException(e.message);
     } on drive.DetailedApiRequestError catch (e) {
       throw BackupException(_apiError(e));
     } catch (_) {
@@ -195,6 +190,19 @@ class BackupService {
         'دانلود پشتیبان انجام نشد؛ اینترنت را بررسی کنید.',
       );
     }
+  }
+
+  /// نگه‌داشتن فقط [keep] نسخهٔ آخر و حذف نسخه‌های قدیمی‌تر.
+  /// خروجی: تعداد نسخه‌های حذف‌شده.
+  Future<int> pruneBackups({required int keep}) async {
+    final files = await listBackups();
+    if (files.length <= keep) return 0;
+    var deleted = 0;
+    for (final file in files.skip(keep)) {
+      await deleteBackup(file.id);
+      deleted++;
+    }
+    return deleted;
   }
 
   Future<void> deleteBackup(String fileId) async {

@@ -168,6 +168,50 @@ enum InvoicePrintTemplate {
   );
 }
 
+/// اندازهٔ صفحهٔ خروجی PDF فاکتور و پیش‌فاکتور.
+enum PdfPageSize {
+  a4('A4', 'استاندارد چاپ اداری'),
+  a5('A5', 'جمع‌وجور؛ مناسب فاکتور کوتاه'),
+  letter('Letter', 'استاندارد آمریکایی');
+
+  const PdfPageSize(this.label, this.description);
+  final String label;
+  final String description;
+
+  static PdfPageSize fromKey(String? key) =>
+      values.firstWhere((v) => v.name == key, orElse: () => PdfPageSize.a4);
+}
+
+/// جهت صفحهٔ PDF.
+enum PdfOrientation {
+  portrait('عمودی'),
+  landscape('افقی');
+
+  const PdfOrientation(this.label);
+  final String label;
+
+  static PdfOrientation fromKey(String? key) => values.firstWhere(
+    (v) => v.name == key,
+    orElse: () => PdfOrientation.portrait,
+  );
+}
+
+/// رنگ تأکید قالب PDF؛ در قالب سیاه‌وسفید کم‌مصرف نادیده گرفته می‌شود.
+enum PdfAccent {
+  lime('لایم دیتادیت', 0xFFBFE35C),
+  emerald('زمردی', 0xFF1F9D74),
+  amber('کهربایی', 0xFFE8A33D),
+  violet('بنفش', 0xFF8076DB),
+  graphite('گرافیتی', 0xFF4B5563);
+
+  const PdfAccent(this.label, this.colorValue);
+  final String label;
+  final int colorValue;
+
+  static PdfAccent fromKey(String? key) =>
+      values.firstWhere((v) => v.name == key, orElse: () => PdfAccent.lime);
+}
+
 /// متن پیش‌فرض پیام یادآوری سررسید؛ جای‌نگهدارها هنگام نمایش پر می‌شوند.
 const String defaultReminderMessage =
     'مشتری گرامی {مشتری}، سررسید فاکتور {شماره} به مبلغ {مبلغ} '
@@ -200,6 +244,15 @@ class InvoiceSettings {
     this.paymentInfoLine1 = '',
     this.paymentInfoLine2 = '',
     this.sellerAddress = '',
+    // خروجی PDF
+    this.pdfPageSize = PdfPageSize.a4,
+    this.pdfOrientation = PdfOrientation.portrait,
+    this.pdfMarginMm = 12,
+    this.pdfFontScale = 1,
+    this.pdfAccent = PdfAccent.lime,
+    this.pdfShowPageNumber = true,
+    this.pdfWatermarkText = '',
+    this.pdfWatermarkOpacity = 0.08,
   });
 
   // چاپ: روی فاکتور چاپ شود؟
@@ -239,6 +292,22 @@ class InvoiceSettings {
   /// آدرس فروشنده روی فاکتور؛ خالی یعنی آدرس پروفایل کسب‌وکار.
   final String sellerAddress;
 
+  // خروجی PDF: روی فاکتور و پیش‌فاکتور اعمال می‌شود.
+  final PdfPageSize pdfPageSize;
+  final PdfOrientation pdfOrientation;
+
+  /// حاشیهٔ صفحه به میلی‌متر (۶ تا ۲۴).
+  final num pdfMarginMm;
+
+  /// مقیاس اندازهٔ فونت متن PDF (۰٫۸۵ تا ۱٫۲).
+  final num pdfFontScale;
+  final PdfAccent pdfAccent;
+  final bool pdfShowPageNumber;
+
+  /// واترمارک اختیاری وسط صفحه؛ خالی یعنی بدون واترمارک.
+  final String pdfWatermarkText;
+  final num pdfWatermarkOpacity;
+
   InvoiceSettings copyWith({
     bool? showSellerSignature,
     bool? showStamp,
@@ -260,6 +329,14 @@ class InvoiceSettings {
     String? paymentInfoLine1,
     String? paymentInfoLine2,
     String? sellerAddress,
+    PdfPageSize? pdfPageSize,
+    PdfOrientation? pdfOrientation,
+    num? pdfMarginMm,
+    num? pdfFontScale,
+    PdfAccent? pdfAccent,
+    bool? pdfShowPageNumber,
+    String? pdfWatermarkText,
+    num? pdfWatermarkOpacity,
   }) => InvoiceSettings(
     showSellerSignature: showSellerSignature ?? this.showSellerSignature,
     showStamp: showStamp ?? this.showStamp,
@@ -281,6 +358,15 @@ class InvoiceSettings {
     paymentInfoLine1: paymentInfoLine1 ?? this.paymentInfoLine1,
     paymentInfoLine2: paymentInfoLine2 ?? this.paymentInfoLine2,
     sellerAddress: sellerAddress ?? this.sellerAddress,
+    pdfPageSize: pdfPageSize ?? this.pdfPageSize,
+    pdfOrientation: pdfOrientation ?? this.pdfOrientation,
+    pdfMarginMm: (pdfMarginMm ?? this.pdfMarginMm).clamp(6, 24),
+    pdfFontScale: (pdfFontScale ?? this.pdfFontScale).clamp(0.85, 1.2),
+    pdfAccent: pdfAccent ?? this.pdfAccent,
+    pdfShowPageNumber: pdfShowPageNumber ?? this.pdfShowPageNumber,
+    pdfWatermarkText: pdfWatermarkText ?? this.pdfWatermarkText,
+    pdfWatermarkOpacity: (pdfWatermarkOpacity ?? this.pdfWatermarkOpacity)
+        .clamp(0.03, 0.2),
   );
 
   /// پر کردن جای‌نگهدارهای پیام یادآوری برای یک فاکتور.
@@ -316,6 +402,14 @@ class InvoiceSettings {
     'paymentInfoLine1': paymentInfoLine1,
     'paymentInfoLine2': paymentInfoLine2,
     'sellerAddress': sellerAddress,
+    'pdfPageSize': pdfPageSize.name,
+    'pdfOrientation': pdfOrientation.name,
+    'pdfMarginMm': pdfMarginMm,
+    'pdfFontScale': pdfFontScale,
+    'pdfAccent': pdfAccent.name,
+    'pdfShowPageNumber': pdfShowPageNumber,
+    'pdfWatermarkText': pdfWatermarkText,
+    'pdfWatermarkOpacity': pdfWatermarkOpacity,
   };
 
   factory InvoiceSettings.fromJson(Map<String, dynamic> j) {
@@ -350,6 +444,21 @@ class InvoiceSettings {
       paymentInfoLine1: _str(j['paymentInfoLine1']) ?? '',
       paymentInfoLine2: _str(j['paymentInfoLine2']) ?? '',
       sellerAddress: _str(j['sellerAddress']) ?? '',
+      pdfPageSize: PdfPageSize.fromKey(_str(j['pdfPageSize'])),
+      pdfOrientation: PdfOrientation.fromKey(_str(j['pdfOrientation'])),
+      pdfMarginMm: ((j['pdfMarginMm'] as num?) ?? d.pdfMarginMm).clamp(6, 24),
+      pdfFontScale: ((j['pdfFontScale'] as num?) ?? d.pdfFontScale).clamp(
+        0.85,
+        1.2,
+      ),
+      pdfAccent: PdfAccent.fromKey(_str(j['pdfAccent'])),
+      pdfShowPageNumber: b('pdfShowPageNumber', d.pdfShowPageNumber),
+      pdfWatermarkText: _str(j['pdfWatermarkText']) ?? '',
+      pdfWatermarkOpacity:
+          ((j['pdfWatermarkOpacity'] as num?) ?? d.pdfWatermarkOpacity).clamp(
+            0.03,
+            0.2,
+          ),
     );
   }
 }

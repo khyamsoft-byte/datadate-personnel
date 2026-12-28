@@ -13,6 +13,7 @@ import '../../core/widgets/app_page.dart';
 import '../../core/widgets/feedback.dart';
 import 'license_service.dart';
 import 'supabase_config_store.dart';
+import 'supabase_readiness.dart';
 import 'sync_service.dart';
 import 'update_service.dart';
 
@@ -188,11 +189,13 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
                 const SizedBox(height: 16),
                 CloudEntrance(index: 2, child: _configCard(pal)),
                 const SizedBox(height: 16),
-                CloudEntrance(index: 3, child: _syncCard(pal)),
+                const CloudEntrance(index: 3, child: SupabaseReadinessCard()),
                 const SizedBox(height: 16),
-                CloudEntrance(index: 4, child: _accountCard(pal)),
+                CloudEntrance(index: 4, child: _syncCard(pal)),
                 const SizedBox(height: 16),
-                const CloudEntrance(index: 5, child: UpdateCheckTile()),
+                CloudEntrance(index: 5, child: _accountCard(pal)),
+                const SizedBox(height: 16),
+                const CloudEntrance(index: 6, child: UpdateCheckTile()),
                 if (_errorFa != null) ...[
                   const SizedBox(height: 16),
                   CloudErrorView(
@@ -218,6 +221,8 @@ class _CloudSettingsPageState extends State<CloudSettingsPage> {
             'assets/icons3d/backup.png',
             width: 76,
             height: 76,
+            cacheWidth: 152,
+            cacheHeight: 152,
             errorBuilder: (_, __, ___) => HugeIcon(
               icon: HugeIcons.strokeRoundedCloud,
               size: 56,

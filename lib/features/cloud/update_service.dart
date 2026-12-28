@@ -343,6 +343,8 @@ class UpdateService extends ChangeNotifier {
                     'assets/icons3d/subscription.png',
                     width: 84,
                     height: 84,
+                    cacheWidth: 168,
+                    cacheHeight: 168,
                     errorBuilder: (_, __, ___) => HugeIcon(
                       icon: HugeIcons.strokeRoundedDownload01,
                       size: 56,
@@ -475,6 +477,8 @@ class ForceUpdatePage extends StatelessWidget {
                     'assets/icons3d/subscription.png',
                     width: 120,
                     height: 120,
+                    cacheWidth: 240,
+                    cacheHeight: 240,
                     errorBuilder: (_, __, ___) => HugeIcon(
                       icon: HugeIcons.strokeRoundedAlertCircle,
                       size: 72,

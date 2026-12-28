@@ -79,10 +79,9 @@ class AiService {
     final model = settings.model.trim().isEmpty
         ? settings.provider.defaultModel
         : settings.model.trim();
-    final uri = Uri.tryParse(endpoint);
-    if (uri == null || !uri.hasScheme) {
-      throw const AiServiceException('نشانی سرویس هوش مصنوعی معتبر نیست.');
-    }
+    final endpointError = AiSettings.validateEndpoint(endpoint);
+    if (endpointError != null) throw AiServiceException(endpointError);
+    final uri = Uri.parse(endpoint);
     final isAnthropic = settings.provider == AiProvider.anthropic;
     http.Response response;
     try {
@@ -104,7 +103,7 @@ class AiService {
               isAnthropic
                   ? {
                       'model': model,
-                      'max_tokens': 1024,
+                      'max_tokens': settings.maxTokens,
                       'system': system,
                       'messages': [
                         {'role': 'user', 'content': prompt},
@@ -116,11 +115,12 @@ class AiService {
                         {'role': 'system', 'content': system},
                         {'role': 'user', 'content': prompt},
                       ],
-                      'temperature': 0.3,
+                      'temperature': settings.temperature,
+                      'max_tokens': settings.maxTokens,
                     },
             ),
           )
-          .timeout(const Duration(seconds: 45));
+          .timeout(Duration(seconds: settings.timeoutSeconds));
     } catch (_) {
       throw const AiServiceException(
         'ارتباط با سرویس هوش مصنوعی برقرار نشد؛ اینترنت، نشانی سرویس و محدودیت مرورگر (CORS) را بررسی کنید.',
@@ -153,6 +153,24 @@ class AiService {
     } catch (_) {
       throw const AiServiceException('پاسخ سرویس هوش مصنوعی قابل خواندن نبود.');
     }
+  }
+
+  /// تست اتصال با یک درخواست بسیار کوتاه و بدون هیچ دادهٔ کسب‌وکار.
+  /// سوییچ اصلی برای تست لازم نیست روشن باشد، اما کلید لازم است؛
+  /// این متد فقط با اقدام صریح کاربر در تنظیمات صدا زده می‌شود.
+  static Future<String> testConnection({
+    required AiSettings settings,
+    required String? apiKey,
+  }) async {
+    final answer = await ask(
+      settings: settings.copyWith(enabled: true, maxTokens: 128),
+      apiKey: apiKey,
+      system: 'فقط با واژهٔ «آماده» پاسخ بده.',
+      prompt: 'آماده‌ای؟',
+    );
+    return answer.trim().isEmpty
+        ? 'اتصال برقرار شد، اما پاسخ مدل خالی بود.'
+        : 'اتصال و مدل پاسخ دادند: ${answer.trim()}';
   }
 
   /// تجزیهٔ متن فاکتور: با مدل (اگر روشن و کلیددار) وگرنه محلی.

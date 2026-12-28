@@ -24,33 +24,44 @@ class SettingsProvider extends DbBoundProvider {
   int themeChangeCount = 0;
   String _formThemeId = 'pastel_pink';
   bool _saving = false;
+  bool _navSoundEnabled = true;
 
   BusinessSettings? get settings => _settings;
   bool get loading => _loading;
   bool get saving => _saving;
+  bool get navSoundEnabled => _navSoundEnabled;
   AppPalette get palette => AppPalette.byId(_paletteId);
   AppFormTheme get formTheme => AppFormTheme.byId(_formThemeId);
   Color get formAccentColor => formTheme.accent;
   String get formThemeId => _formThemeId;
   String get paletteId => _paletteId;
-  String get ownerName => _settings?.name.isNotEmpty == true ? _settings!.name : 'مدیر کسب‌وکار';
+  String get ownerName =>
+      _settings?.name.isNotEmpty == true ? _settings!.name : 'مدیر کسب‌وکار';
   String get ownerRole => 'مدیر مجموعه';
   int get totalUnread => 0;
 
   BookingRules get rules => _settings?.bookingRules ?? const BookingRules();
   Map<int, List<Shift>> get workingHours => _settings?.workingHours ?? const {};
   List<int> get holidays => _settings?.holidays ?? const [];
-  List<ScheduleException> get scheduleExceptions => _settings?.scheduleExceptions ?? const [];
-  SmsProviderSettings get smsProvider => _settings?.smsProvider ?? const SmsProviderSettings();
-  NotificationSettings get notifications => _settings?.notifications ?? const NotificationSettings();
+  List<ScheduleException> get scheduleExceptions =>
+      _settings?.scheduleExceptions ?? const [];
+  SmsProviderSettings get smsProvider =>
+      _settings?.smsProvider ?? const SmsProviderSettings();
+  NotificationSettings get notifications =>
+      _settings?.notifications ?? const NotificationSettings();
 
   Future<void> load() async {
     _loading = true;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      _paletteId = AppPalette.byId(prefs.getString('datetime_palette') ?? 'light').id;
-      _formThemeId = AppFormTheme.byId(prefs.getString('datetime_form_theme') ?? 'pastel_pink').id;
+      _paletteId = AppPalette.byId(
+        prefs.getString('datetime_palette') ?? 'light',
+      ).id;
+      _formThemeId = AppFormTheme.byId(
+        prefs.getString('datetime_form_theme') ?? 'pastel_pink',
+      ).id;
+      _navSoundEnabled = prefs.getBool('datetime_nav_sound') ?? true;
       _settings = await _repository.fetchSettings();
     } catch (error, stackTrace) {
       debugPrint('Settings load failed: $error');
@@ -85,11 +96,26 @@ class SettingsProvider extends DbBoundProvider {
     await prefs.setString('datetime_form_theme', _formThemeId);
   }
 
-  Future<void> saveBusiness(BusinessSettings settings, {String? logTitle, String? logDescription}) async {
+  Future<void> setNavSoundEnabled(bool enabled) async {
+    _navSoundEnabled = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('datetime_nav_sound', enabled);
+  }
+
+  Future<void> saveBusiness(
+    BusinessSettings settings, {
+    String? logTitle,
+    String? logDescription,
+  }) async {
     _saving = true;
     notifyListeners();
     try {
-      await _repository.saveSettings(settings, logTitle: logTitle, logDescription: logDescription);
+      await _repository.saveSettings(
+        settings,
+        logTitle: logTitle,
+        logDescription: logDescription,
+      );
       _settings = db.settings;
     } finally {
       _saving = false;
@@ -121,11 +147,18 @@ class SettingsProvider extends DbBoundProvider {
     notifyListeners();
   }
 
-  Future<void> updateWorkingHours(Map<int, List<Shift>> hours, {List<int>? holidays}) async {
+  Future<void> updateWorkingHours(
+    Map<int, List<Shift>> hours, {
+    List<int>? holidays,
+  }) async {
     final current = _settings;
     if (current == null) return;
     await _repository.saveSettings(
-      current.copyWith(workingHours: hours, workSchedules: hours, holidays: holidays ?? current.holidays),
+      current.copyWith(
+        workingHours: hours,
+        workSchedules: hours,
+        holidays: holidays ?? current.holidays,
+      ),
       logTitle: 'تغییر ساعت کاری',
       logDescription: 'شیفت‌های کاری و روزهای تعطیل به‌روزرسانی شد.',
     );
@@ -133,15 +166,25 @@ class SettingsProvider extends DbBoundProvider {
     notifyListeners();
   }
 
-  Future<void> updateScheduleExceptions(List<ScheduleException> exceptions) async {
+  Future<void> updateScheduleExceptions(
+    List<ScheduleException> exceptions,
+  ) async {
     final current = _settings;
     if (current == null) return;
-    await _repository.saveSettings(current.copyWith(scheduleExceptions: List.unmodifiable(exceptions)), logTitle: 'تغییر محدودیت‌های تقویم', logDescription: 'تعطیلات و ساعات ویژه تاریخ‌دار به‌روزرسانی شد.');
+    await _repository.saveSettings(
+      current.copyWith(scheduleExceptions: List.unmodifiable(exceptions)),
+      logTitle: 'تغییر محدودیت‌های تقویم',
+      logDescription: 'تعطیلات و ساعات ویژه تاریخ‌دار به‌روزرسانی شد.',
+    );
     _settings = db.settings;
     notifyListeners();
   }
 
-  Future<void> updateProvider(SmsProviderSettings provider, {String? logTitle, String? logDescription}) async {
+  Future<void> updateProvider(
+    SmsProviderSettings provider, {
+    String? logTitle,
+    String? logDescription,
+  }) async {
     final current = _settings;
     if (current == null) return;
     await _repository.saveSettings(

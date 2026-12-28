@@ -278,6 +278,8 @@ class _AuthPageState extends State<AuthPage> {
                 'assets/icons3d/backup.png',
                 width: 92,
                 height: 92,
+                cacheWidth: 184,
+                cacheHeight: 184,
                 errorBuilder: (_, __, ___) => HugeIcon(
                   icon: HugeIcons.strokeRoundedCloud,
                   size: 64,

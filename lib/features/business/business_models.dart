@@ -1193,6 +1193,11 @@ class AiSettings {
     this.provider = AiProvider.openai,
     this.model = 'gpt-4o-mini',
     this.endpoint = 'https://api.openai.com/v1/chat/completions',
+    this.temperature = 0.3,
+    this.maxTokens = 1024,
+    this.timeoutSeconds = 45,
+    this.includeBusinessData = true,
+    this.confirmBeforeSendingBusinessData = false,
   });
 
   /// سوییچ اصلی؛ پیش‌فرض خاموش. خاموش یعنی هیچ فراخوانی شبکه‌ای و
@@ -1201,16 +1206,44 @@ class AiSettings {
   final AiProvider provider;
   final String model, endpoint;
 
+  /// خلاقیت پاسخ (۰ تا ۱)؛ برای فاکتور و گزارش مقدار پایین دقیق‌تر است.
+  final double temperature;
+
+  /// سقف توکن پاسخ مدل (۱۲۸ تا ۸۱۹۲).
+  final int maxTokens;
+
+  /// مهلت انتظار پاسخ سرویس به ثانیه (۱۰ تا ۱۲۰).
+  final int timeoutSeconds;
+
+  /// اگر خاموش باشد، دستیار فقط پرسش کاربر را می‌فرستد و خلاصهٔ
+  /// داده‌های کسب‌وکار به مدل داده نمی‌شود.
+  final bool includeBusinessData;
+
+  /// پیش از ارسال خلاصهٔ دادهٔ کسب‌وکار، تأیید کاربر گرفته شود.
+  final bool confirmBeforeSendingBusinessData;
+
   AiSettings copyWith({
     bool? enabled,
     AiProvider? provider,
     String? model,
     String? endpoint,
+    double? temperature,
+    int? maxTokens,
+    int? timeoutSeconds,
+    bool? includeBusinessData,
+    bool? confirmBeforeSendingBusinessData,
   }) => AiSettings(
     enabled: enabled ?? this.enabled,
     provider: provider ?? this.provider,
     model: model ?? this.model,
     endpoint: endpoint ?? this.endpoint,
+    temperature: (temperature ?? this.temperature).clamp(0, 1).toDouble(),
+    maxTokens: (maxTokens ?? this.maxTokens).clamp(128, 8192),
+    timeoutSeconds: (timeoutSeconds ?? this.timeoutSeconds).clamp(10, 120),
+    includeBusinessData: includeBusinessData ?? this.includeBusinessData,
+    confirmBeforeSendingBusinessData:
+        confirmBeforeSendingBusinessData ??
+        this.confirmBeforeSendingBusinessData,
   );
 
   Map<String, dynamic> toJson() => {
@@ -1218,6 +1251,11 @@ class AiSettings {
     'provider': provider.name,
     'model': model,
     'endpoint': endpoint,
+    'temperature': temperature,
+    'maxTokens': maxTokens,
+    'timeoutSeconds': timeoutSeconds,
+    'includeBusinessData': includeBusinessData,
+    'confirmBeforeSendingBusinessData': confirmBeforeSendingBusinessData,
   };
 
   factory AiSettings.fromJson(Map<String, dynamic> j) => AiSettings(
@@ -1227,7 +1265,31 @@ class AiSettings {
     endpoint:
         j['endpoint'] as String? ??
         'https://api.openai.com/v1/chat/completions',
+    temperature: ((j['temperature'] as num?) ?? 0.3).clamp(0, 1).toDouble(),
+    maxTokens: ((j['maxTokens'] as num?) ?? 1024).toInt().clamp(128, 8192),
+    timeoutSeconds: ((j['timeoutSeconds'] as num?) ?? 45).toInt().clamp(
+      10,
+      120,
+    ),
+    includeBusinessData: j['includeBusinessData'] as bool? ?? true,
+    confirmBeforeSendingBusinessData:
+        j['confirmBeforeSendingBusinessData'] as bool? ?? false,
   );
+
+  /// اعتبارسنجی فارسی نشانی سرویس؛ null یعنی معتبر.
+  /// HTTP فقط برای سرویس محلی روی همین دستگاه پذیرفته می‌شود.
+  static String? validateEndpoint(String value) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null || uri.host.isEmpty) {
+      return 'نشانی سرویس معتبر نیست؛ نشانی کامل با https وارد کنید.';
+    }
+    final local =
+        uri.host == 'localhost' || uri.host == '127.0.0.1' || uri.host == '::1';
+    if (uri.scheme != 'https' && !(local && uri.scheme == 'http')) {
+      return 'نشانی سرویس باید https باشد تا کلید API امن بماند.';
+    }
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------- مشتری

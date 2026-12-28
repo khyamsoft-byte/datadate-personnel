@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../cloud/supabase_config_store.dart';
 import '../cloud/sync_service.dart';
 import '../../core/utils/jalali.dart';
+import 'backup_integrity.dart';
 import 'business_models.dart';
 import 'excel_import.dart';
 import 'settings_models.dart';
@@ -49,6 +50,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static const _kStockMovements = 'biz_stock_movements';
   static const _kBackupSchedule = 'biz_backup_schedule';
   static const _kLastBackup = 'biz_last_backup';
+  static const _kBackupRetention = 'biz_backup_retention_count';
   static const _kApiKey = 'biz_ai_api_key';
   static const _kFollowUps = 'biz_follow_ups';
   static const _kProductFolders = 'biz_product_folders';
@@ -80,6 +82,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
   List<InventoryItem> inventory = [];
   List<StockMovement> stockMovements = [];
   BackupSchedule backupSchedule = BackupSchedule.off;
+
+  /// چند نسخهٔ آخر در Drive نگه داشته شود (۳ تا ۵۰؛ پیش‌فرض ۱۰).
+  int backupRetentionCount = 10;
   DateTime? lastBackupAt;
   bool hasApiKey = false;
   List<CustomerFollowUp> followUps = [];
@@ -197,9 +202,15 @@ class BusinessSuiteProvider extends ChangeNotifier {
       } catch (_) {}
     }
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
+    backupRetentionCount = (p.getInt(_kBackupRetention) ?? 10).clamp(3, 50);
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
     try {
-      hasApiKey = (await _secure.read(key: _kApiKey))?.isNotEmpty ?? false;
+      hasApiKey =
+          (await _secure
+                  .read(key: _kApiKey)
+                  .timeout(const Duration(seconds: 2)))
+              ?.isNotEmpty ??
+          false;
     } catch (_) {
       hasApiKey = false;
     }
@@ -377,18 +388,6 @@ class BusinessSuiteProvider extends ChangeNotifier {
   Future<void> disconnectLicenseDevice(String id) async {
     annualLicense = annualLicense.copyWith(
       devices: annualLicense.devices.where((d) => d.id != id).toList(),
-    );
-    await _persistLicense();
-    notifyListeners();
-  }
-
-  Future<void> renewAnnualLicense() async {
-    final base = annualLicense.isActive
-        ? annualLicense.expiresAt!
-        : DateTime.now();
-    annualLicense = annualLicense.copyWith(
-      expiresAt: base.add(const Duration(days: AnnualLicense.durationDays)),
-      lastValidatedAt: DateTime.now(),
     );
     await _persistLicense();
     notifyListeners();
@@ -1062,7 +1061,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   Future<String?> readApiKey() async {
     try {
-      return await _secure.read(key: _kApiKey);
+      return await _secure
+          .read(key: _kApiKey)
+          .timeout(const Duration(seconds: 2));
     } catch (_) {
       return null;
     }
@@ -1072,6 +1073,13 @@ class BusinessSuiteProvider extends ChangeNotifier {
   Future<void> setBackupSchedule(BackupSchedule value) async {
     backupSchedule = value;
     await _save(_kBackupSchedule, value.name);
+    notifyListeners();
+  }
+
+  Future<void> setBackupRetentionCount(int value) async {
+    backupRetentionCount = value.clamp(3, 50);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kBackupRetention, backupRetentionCount);
     notifyListeners();
   }
 
@@ -1113,6 +1121,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     'settings': {
       'ai': aiSettings.toJson(),
       'backupSchedule': backupSchedule.name,
+      'backupRetentionCount': backupRetentionCount,
       'checkReminderDays': checkReminderDays,
       'autoStockDeduction': autoStockDeduction,
       'customUnits': customUnits,
@@ -1123,15 +1132,16 @@ class BusinessSuiteProvider extends ChangeNotifier {
     },
   };
 
-  String exportJson() => jsonEncode({
-    'schemaVersion': 1,
-    'createdAt': DateTime.now().toIso8601String(),
-    'app': 'datadate-personnel',
-    'data': exportData(),
-  });
+  String exportJson() => jsonEncode(BackupIntegrity.wrap(exportData()));
+
+  /// اعتبارسنجی و خلاصهٔ فایل پشتیبان بدون تغییر دادهٔ فعلی؛
+  /// رابط کاربری پیش از تأیید بازیابی این خلاصه را نشان می‌دهد.
+  BackupSummary inspectBackup(String raw) => BackupIntegrity.inspect(raw);
 
   /// بازیابی از JSON پشتیبان؛ داده فعلی جایگزین می‌شود. کلید API دست‌نخورده می‌ماند.
   Future<void> importJson(String raw) async {
+    // چک‌سام و مانیفست پیش از هر تغییری بررسی می‌شود.
+    BackupIntegrity.inspect(raw);
     final decoded = jsonDecode(raw);
     if (decoded is! Map) {
       throw const FormatException('فایل پشتیبان معتبر نیست.');
@@ -1188,6 +1198,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
     backupSchedule = BackupSchedule.fromKey(
       settings['backupSchedule'] as String?,
     );
+    backupRetentionCount = ((settings['backupRetentionCount'] as num?) ?? 10)
+        .toInt()
+        .clamp(3, 50);
     checkReminderDays = (settings['checkReminderDays'] as num?)?.toInt() ?? 3;
     autoStockDeduction = settings['autoStockDeduction'] as bool? ?? true;
     customUnits = ((settings['customUnits'] as List?) ?? const [])
@@ -1228,6 +1241,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
     await _save(_kAppSettings, jsonEncode(appSettings.toJson()));
     await prefs.setBool(_kQrAttendance, qrAttendanceEnabled);
     await _save(_kBackupSchedule, backupSchedule.name);
+    await prefs.setInt(_kBackupRetention, backupRetentionCount);
     await _save(_kLastBackup, lastBackupAt?.toIso8601String());
     notifyListeners();
   }

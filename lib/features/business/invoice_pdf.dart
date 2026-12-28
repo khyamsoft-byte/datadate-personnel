@@ -74,14 +74,16 @@ Future<Uint8List> buildInvoicePdf(
       ? PdfColors.white
       : (glassy ? const PdfColor.fromInt(0xFF1D2410) : _black);
   final headerFg = (classic || bw) ? _ink : PdfColors.white;
-  final accent = bw ? const PdfColor.fromInt(0xFF9CA3AF) : _lime;
+  final accent = bw
+      ? const PdfColor.fromInt(0xFF9CA3AF)
+      : PdfColor.fromInt(inv.pdfAccent.colorValue);
   final tableHeadBg = (classic || bw)
       ? const PdfColor.fromInt(0xFFF3F4F6)
-      : _lime;
+      : accent;
   final tableBorder = (classic || bw)
       ? const PdfColor.fromInt(0xFF9CA3AF)
       : const PdfColor.fromInt(0xFFE5E7EB);
-  final fs = compact ? 9.0 : 10.5;
+  final fs = (compact ? 9.0 : 10.5) * inv.pdfFontScale.toDouble();
 
   String l(String fa, String english) => en ? english : fa;
 
@@ -251,10 +253,56 @@ Future<Uint8List> buildInvoicePdf(
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(base: vazir, bold: vazir),
   );
+  final baseFormat = switch (inv.pdfPageSize) {
+    PdfPageSize.a4 => PdfPageFormat.a4,
+    PdfPageSize.a5 => PdfPageFormat.a5,
+    PdfPageSize.letter => PdfPageFormat.letter,
+  };
+  final pageFormat = inv.pdfOrientation == PdfOrientation.landscape
+      ? baseFormat.landscape
+      : baseFormat;
+  final marginPt = inv.pdfMarginMm.toDouble() * PdfPageFormat.mm;
   doc.addPage(
     pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: pw.EdgeInsets.all(compact ? 24 : 32),
+      pageTheme: pw.PageTheme(
+        pageFormat: pageFormat,
+        margin: pw.EdgeInsets.all(marginPt),
+        buildBackground: inv.pdfWatermarkText.trim().isEmpty
+            ? null
+            : (context) => pw.Center(
+                child: pw.Transform.rotate(
+                  angle: -0.55,
+                  child: pw.Opacity(
+                    opacity: inv.pdfWatermarkOpacity.toDouble(),
+                    child: pw.Text(
+                      inv.pdfWatermarkText.trim(),
+                      style: pw.TextStyle(
+                        font: lalezar,
+                        fontSize: 54,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+      footer: inv.pdfShowPageNumber
+          ? (context) => pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 8),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text(profile.name, style: st(fs - 2, color: _grey)),
+                  pw.Text(
+                    en
+                        ? 'Page ${context.pageNumber} of ${context.pagesCount}'
+                        : 'صفحه ${digits('${context.pageNumber}')} از ${digits('${context.pagesCount}')}',
+                    style: st(fs - 2, color: _grey),
+                  ),
+                ],
+              ),
+            )
+          : null,
       build: (context) => [
         pw.Directionality(
           textDirection: en ? pw.TextDirection.ltr : pw.TextDirection.rtl,

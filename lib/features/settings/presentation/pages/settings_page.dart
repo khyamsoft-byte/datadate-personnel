@@ -402,6 +402,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     'assets/icons3d/license-diamond.png',
                     width: 52,
                     height: 52,
+                    cacheWidth: 104,
+                    cacheHeight: 104,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -606,6 +608,20 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        BizCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Consumer<SettingsProvider>(
+            builder: (context, settings, _) => _toggleRow(
+              icon: HugeIcons.strokeRoundedDroplet,
+              title: 'صدای قطرهٔ ناوبری',
+              subtitle:
+                  'هنگام جابه‌جایی بین پیشخوان، فاکتورها، پرسنل و حضور و غیاب',
+              value: settings.navSoundEnabled,
+              onChanged: settings.setNavSoundEnabled,
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -1101,6 +1117,20 @@ class _SettingsPageState extends State<SettingsPage> {
         HugeIcons.strokeRoundedCloudUpload,
         pal.info,
         '/cloud-settings',
+      ),
+      _SettingEntry(
+        'قالب PDF',
+        'اندازه صفحه، حاشیه، رنگ، شماره صفحه و واترمارک',
+        HugeIcons.strokeRoundedPdf01,
+        pal.danger,
+        '/pdf-templates',
+      ),
+      _SettingEntry(
+        'اعلان فشاری',
+        'مجوز مرورگر، دسته‌های یادآوری و ساعت سکوت',
+        HugeIcons.strokeRoundedNotification02,
+        pal.warning,
+        '/push-notifications',
       ),
       _SettingEntry(
         'پشتیبان‌گیری',

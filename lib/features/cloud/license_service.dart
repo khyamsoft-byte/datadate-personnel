@@ -69,19 +69,19 @@ class LicenseState {
   bool hasFeature(String key) => features[key] == true;
 
   Map<String, dynamic> toJson() => {
-        'planCode': planCode,
-        'planNameFa': planNameFa,
-        'status': status,
-        'features': features,
-        'maxDevices': maxDevices,
-        'deviceCount': deviceCount,
-        'expiresAt': expiresAt?.toIso8601String(),
-        'activatedAt': activatedAt?.toIso8601String(),
-        'businessId': businessId,
-        'maxPersonnel': maxPersonnel,
-        'maxBranches': maxBranches,
-        'lastValidatedAt': lastValidatedAt?.toIso8601String(),
-      };
+    'planCode': planCode,
+    'planNameFa': planNameFa,
+    'status': status,
+    'features': features,
+    'maxDevices': maxDevices,
+    'deviceCount': deviceCount,
+    'expiresAt': expiresAt?.toIso8601String(),
+    'activatedAt': activatedAt?.toIso8601String(),
+    'businessId': businessId,
+    'maxPersonnel': maxPersonnel,
+    'maxBranches': maxBranches,
+    'lastValidatedAt': lastValidatedAt?.toIso8601String(),
+  };
 
   static LicenseState? fromJson(Map<String, dynamic> json) {
     try {
@@ -98,8 +98,9 @@ class LicenseState {
         businessId: json['businessId']?.toString(),
         maxPersonnel: (json['maxPersonnel'] as num?)?.toInt(),
         maxBranches: (json['maxBranches'] as num?)?.toInt(),
-        lastValidatedAt:
-            DateTime.tryParse(json['lastValidatedAt']?.toString() ?? ''),
+        lastValidatedAt: DateTime.tryParse(
+          json['lastValidatedAt']?.toString() ?? '',
+        ),
       );
     } catch (_) {
       return null;
@@ -205,18 +206,22 @@ class LicenseService extends ChangeNotifier {
   Future<void> load() async {
     if (_loaded) return;
     try {
-      _licenseKey = await _secure.read(key: _keyKey);
-      final raw = await _secure.read(key: _stateKey);
+      _licenseKey = await _secure
+          .read(key: _keyKey)
+          .timeout(const Duration(seconds: 2));
+      final raw = await _secure
+          .read(key: _stateKey)
+          .timeout(const Duration(seconds: 2));
       if (raw != null && raw.isNotEmpty) {
         _state = LicenseState.fromJson(
-            (jsonDecode(raw) as Map).cast<String, dynamic>());
+          (jsonDecode(raw) as Map).cast<String, dynamic>(),
+        );
       }
     } catch (_) {
       _state = null;
     }
     final prefs = await SharedPreferences.getInstance();
-    final last =
-        DateTime.tryParse(prefs.getString(_lastValidatedKey) ?? '');
+    final last = DateTime.tryParse(prefs.getString(_lastValidatedKey) ?? '');
     if (_state != null && last != null && _state!.lastValidatedAt == null) {
       _state = _state!.copyWith(lastValidatedAt: last);
     }
@@ -227,13 +232,19 @@ class LicenseService extends ChangeNotifier {
   /// اثرانگشت پایدار دستگاه: UUID تصادفی ذخیره‌شده در حافظه امن.
   Future<String> deviceFingerprint() async {
     try {
-      final existing = await _secure.read(key: _fingerprintKey);
+      final existing = await _secure
+          .read(key: _fingerprintKey)
+          .timeout(const Duration(seconds: 2));
       if (existing != null && existing.isNotEmpty) return existing;
-    } catch (_) {/* ادامه با ساخت جدید */}
+    } catch (_) {
+      /* ادامه با ساخت جدید */
+    }
     final uuid = _newUuid();
     try {
       await _secure.write(key: _fingerprintKey, value: uuid);
-    } catch (_) {/* اگر حافظه امن نبود، همین نشست استفاده می‌شود */}
+    } catch (_) {
+      /* اگر حافظه امن نبود، همین نشست استفاده می‌شود */
+    }
     return uuid;
   }
 
@@ -275,13 +286,14 @@ class LicenseService extends ChangeNotifier {
     final key = _licenseKey;
     if (key == null || key.isEmpty) {
       return const LicenseResult(
-          ok: false, messageFa: 'لایسنسی روی این دستگاه فعال نیست.');
+        ok: false,
+        messageFa: 'لایسنسی روی این دستگاه فعال نیست.',
+      );
     }
     return _validate(key, saveKey: false);
   }
 
-  Future<LicenseResult> _validate(String key,
-      {required bool saveKey}) async {
+  Future<LicenseResult> _validate(String key, {required bool saveKey}) async {
     _busy = true;
     _lastErrorFa = null;
     notifyListeners();
@@ -295,17 +307,23 @@ class LicenseService extends ChangeNotifier {
       await _store.initializeIfConfigured();
       final client = _store.client;
       if (client == null) {
-        _lastErrorFa = _store.lastErrorFa ??
+        _lastErrorFa =
+            _store.lastErrorFa ??
             'اتصال به سرور برقرار نشد؛ اینترنت را بررسی و دوباره تلاش کنید.';
         return LicenseResult(ok: false, messageFa: _lastErrorFa!);
       }
       final fingerprint = await deviceFingerprint();
-      final response = await client.rpc('validate_license', params: {
-        'p_key': key,
-        'p_fingerprint': fingerprint,
-        'p_device_name': null,
-        'p_platform': platformName,
-      }).timeout(const Duration(seconds: 15));
+      final response = await client
+          .rpc(
+            'validate_license',
+            params: {
+              'p_key': key,
+              'p_fingerprint': fingerprint,
+              'p_device_name': null,
+              'p_platform': platformName,
+            },
+          )
+          .timeout(const Duration(seconds: 15));
 
       if (response is! Map) {
         _lastErrorFa = 'پاسخ سرور لایسنس نامعتبر بود؛ دوباره تلاش کنید.';
@@ -323,8 +341,7 @@ class LicenseService extends ChangeNotifier {
         maxDevices: (data['max_devices'] as num?)?.toInt() ?? 1,
         deviceCount: (data['device_count'] as num?)?.toInt() ?? 0,
         expiresAt: DateTime.tryParse(data['expires_at']?.toString() ?? ''),
-        activatedAt:
-            DateTime.tryParse(data['activated_at']?.toString() ?? ''),
+        activatedAt: DateTime.tryParse(data['activated_at']?.toString() ?? ''),
         businessId: data['business_id']?.toString(),
         maxPersonnel: (data['max_personnel'] as num?)?.toInt(),
         maxBranches: (data['max_branches'] as num?)?.toInt(),
@@ -334,7 +351,8 @@ class LicenseService extends ChangeNotifier {
       final message = switch (status) {
         'ok' => 'لایسنس پلن «${state.planNameFa}» با موفقیت فعال شد.',
         'not_found' => 'این کلید لایسنس پیدا نشد؛ از درستی آن مطمئن شوید.',
-        'inactive' => 'این لایسنس غیرفعال یا باطل شده است؛ با پشتیبانی تماس بگیرید.',
+        'inactive' =>
+          'این لایسنس غیرفعال یا باطل شده است؛ با پشتیبانی تماس بگیرید.',
         'expired' => 'اعتبار این لایسنس تمام شده است؛ برای تمدید اقدام کنید.',
         'device_limit' =>
           'سقف دستگاه‌های این لایسنس پر شده است (${FaNum.ofInt(state.deviceCount)} از ${FaNum.ofInt(state.maxDevices)}). روی دستگاه دیگری غیرفعال کنید یا پلن را ارتقا دهید.',
@@ -381,13 +399,16 @@ class LicenseService extends ChangeNotifier {
       }
       if (_state != null) {
         await _secure.write(
-            key: _stateKey, value: jsonEncode(_state!.toJson()));
+          key: _stateKey,
+          value: jsonEncode(_state!.toJson()),
+        );
       }
-    } catch (_) {/* کش اختیاری است */}
+    } catch (_) {
+      /* کش اختیاری است */
+    }
     if (validatedAt != null) {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-          _lastValidatedKey, validatedAt.toIso8601String());
+      await prefs.setString(_lastValidatedKey, validatedAt.toIso8601String());
     }
   }
 
@@ -400,7 +421,9 @@ class LicenseService extends ChangeNotifier {
     try {
       await _secure.delete(key: _keyKey);
       await _secure.delete(key: _stateKey);
-    } catch (_) {/* نادیده */}
+    } catch (_) {
+      /* نادیده */
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_lastValidatedKey);
     notifyListeners();

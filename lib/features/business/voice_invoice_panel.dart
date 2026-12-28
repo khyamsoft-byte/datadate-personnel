@@ -534,6 +534,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                 'assets/icons3d/invoice.png',
                 width: 42,
                 height: 42,
+                cacheWidth: 84,
+                cacheHeight: 84,
                 errorBuilder: (_, _, _) => const SizedBox(width: 42),
               ),
               const SizedBox(width: 8),

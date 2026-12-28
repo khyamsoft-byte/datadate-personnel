@@ -28,11 +28,11 @@ enum CloudConnectionStatus {
 
 extension CloudConnectionStatusFa on CloudConnectionStatus {
   String get labelFa => switch (this) {
-        CloudConnectionStatus.notConfigured => 'تنظیم نشده',
-        CloudConnectionStatus.configured => 'ذخیره شده، تست نشده',
-        CloudConnectionStatus.connected => 'متصل',
-        CloudConnectionStatus.error => 'خطای اتصال',
-      };
+    CloudConnectionStatus.notConfigured => 'تنظیم نشده',
+    CloudConnectionStatus.configured => 'ذخیره شده، تست نشده',
+    CloudConnectionStatus.connected => 'متصل',
+    CloudConnectionStatus.error => 'خطای اتصال',
+  };
 }
 
 /// ذخیره و مدیریت تنظیمات Supabase (URL در SharedPreferences،
@@ -103,7 +103,11 @@ class SupabaseConfigStore extends ChangeNotifier {
     _url = prefs.getString(_urlKey) ?? '';
     _updateEndpointUrl = prefs.getString(_updateEndpointKey) ?? '';
     try {
-      _anonKey = await _secure.read(key: _anonKeyKey) ?? '';
+      _anonKey =
+          await _secure
+              .read(key: _anonKeyKey)
+              .timeout(const Duration(seconds: 2)) ??
+          '';
     } catch (_) {
       _anonKey = '';
     }
@@ -129,7 +133,8 @@ class SupabaseConfigStore extends ChangeNotifier {
   static String? validateAnonKey(String value) {
     final v = value.trim();
     if (v.isEmpty) return 'کلید عمومی (anon / publishable) را وارد کنید.';
-    if (v.length < 20) return 'کلید واردشده خیلی کوتاه است؛ کلید کامل را کپی کنید.';
+    if (v.length < 20)
+      return 'کلید واردشده خیلی کوتاه است؛ کلید کامل را کپی کنید.';
     if (v.contains('service_role') || v.startsWith('sb_secret_')) {
       return 'این کلید محرمانه سرور است! فقط کلید عمومی anon/publishable را وارد کنید.';
     }
@@ -185,7 +190,9 @@ class SupabaseConfigStore extends ChangeNotifier {
     await prefs.remove(_updateEndpointKey);
     try {
       await _secure.delete(key: _anonKeyKey);
-    } catch (_) {/* حافظه امن در دسترس نیست */}
+    } catch (_) {
+      /* حافظه امن در دسترس نیست */
+    }
     notifyListeners();
   }
 
@@ -231,10 +238,12 @@ class SupabaseConfigStore extends ChangeNotifier {
     }
     try {
       final uri = Uri.parse('$_url/auth/v1/health');
-      final res = await http.get(uri, headers: {
-        'apikey': _anonKey,
-        'Authorization': 'Bearer $_anonKey',
-      }).timeout(const Duration(seconds: 12));
+      final res = await http
+          .get(
+            uri,
+            headers: {'apikey': _anonKey, 'Authorization': 'Bearer $_anonKey'},
+          )
+          .timeout(const Duration(seconds: 12));
       _lastCheckedAt = DateTime.now();
       if (res.statusCode >= 200 && res.statusCode < 300) {
         await initializeIfConfigured();
@@ -245,17 +254,20 @@ class SupabaseConfigStore extends ChangeNotifier {
       }
       if (res.statusCode == 401 || res.statusCode == 403) {
         _status = CloudConnectionStatus.error;
-        _lastErrorFa = 'کلید عمومی پذیرفته نشد؛ کلید anon/publishable پروژه را بررسی کنید.';
+        _lastErrorFa =
+            'کلید عمومی پذیرفته نشد؛ کلید anon/publishable پروژه را بررسی کنید.';
         notifyListeners();
         return (false, _lastErrorFa!);
       }
       _status = CloudConnectionStatus.error;
-      _lastErrorFa = 'سرور پاسخ نامعتبر داد (کد ${res.statusCode}). آدرس پروژه را بررسی کنید.';
+      _lastErrorFa =
+          'سرور پاسخ نامعتبر داد (کد ${res.statusCode}). آدرس پروژه را بررسی کنید.';
       notifyListeners();
       return (false, _lastErrorFa!);
     } on TimeoutException {
       _status = CloudConnectionStatus.error;
-      _lastErrorFa = 'سرور در زمان مناسب پاسخ نداد؛ اینترنت را بررسی و دوباره تلاش کنید.';
+      _lastErrorFa =
+          'سرور در زمان مناسب پاسخ نداد؛ اینترنت را بررسی و دوباره تلاش کنید.';
       notifyListeners();
       return (false, _lastErrorFa!);
     } catch (e) {
@@ -317,8 +329,10 @@ String cloudErrorFa(Object error) {
     return 'خطای سرور: ${error.message}';
   }
   final s = error.toString().toLowerCase();
-  if (s.contains('socket') || s.contains('failed host lookup') ||
-      s.contains('connection') || s.contains('failed to fetch')) {
+  if (s.contains('socket') ||
+      s.contains('failed host lookup') ||
+      s.contains('connection') ||
+      s.contains('failed to fetch')) {
     return 'اتصال اینترنت برقرار نیست؛ بعد از وصل‌شدن دوباره تلاش کنید.';
   }
   if (s.contains('not initialized') || s.contains('supabase')) {
@@ -333,7 +347,11 @@ String cloudErrorFa(Object error) {
 
 /// بنر وضعیت آفلاین/آنلاین بالای صفحه‌های ابری.
 class CloudOfflineBanner extends StatelessWidget {
-  const CloudOfflineBanner({super.key, required this.store, this.queueCount = 0});
+  const CloudOfflineBanner({
+    super.key,
+    required this.store,
+    this.queueCount = 0,
+  });
 
   final SupabaseConfigStore store;
   final int queueCount;
@@ -343,27 +361,27 @@ class CloudOfflineBanner extends StatelessWidget {
     final pal = context.pal;
     final (icon, text, color) = switch (store.status) {
       CloudConnectionStatus.connected => (
-          HugeIcons.strokeRoundedWifi01,
-          queueCount > 0
-              ? 'آنلاین — ${FaNum.ofInt(queueCount)} تغییر در صف همگام‌سازی است.'
-              : 'آنلاین — همه‌چیز همگام است.',
-          pal.success,
-        ),
+        HugeIcons.strokeRoundedWifi01,
+        queueCount > 0
+            ? 'آنلاین — ${FaNum.ofInt(queueCount)} تغییر در صف همگام‌سازی است.'
+            : 'آنلاین — همه‌چیز همگام است.',
+        pal.success,
+      ),
       CloudConnectionStatus.error => (
-          HugeIcons.strokeRoundedWifiOff01,
-          'آفلاین — تغییرات روی دستگاه ذخیره و بعداً همگام می‌شوند.',
-          pal.warning,
-        ),
+        HugeIcons.strokeRoundedWifiOff01,
+        'آفلاین — تغییرات روی دستگاه ذخیره و بعداً همگام می‌شوند.',
+        pal.warning,
+      ),
       CloudConnectionStatus.configured => (
-          HugeIcons.strokeRoundedCloud,
-          'اتصال ابری ذخیره شده؛ برای اطمینان «تست اتصال» را بزنید.',
-          pal.info,
-        ),
+        HugeIcons.strokeRoundedCloud,
+        'اتصال ابری ذخیره شده؛ برای اطمینان «تست اتصال» را بزنید.',
+        pal.info,
+      ),
       CloudConnectionStatus.notConfigured => (
-          HugeIcons.strokeRoundedCloudOff,
-          'حالت آفلاین — اتصال ابری تنظیم نشده و داده‌ها فقط روی همین دستگاه‌اند.',
-          pal.textMuted,
-        ),
+        HugeIcons.strokeRoundedCloudOff,
+        'حالت آفلاین — اتصال ابری تنظیم نشده و داده‌ها فقط روی همین دستگاه‌اند.',
+        pal.textMuted,
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -403,13 +421,13 @@ class CloudSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.pal;
     Widget bar(double w, double h) => Container(
-          width: w,
-          height: h,
-          decoration: BoxDecoration(
-            color: pal.surfaceAlt,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-        );
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: pal.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -462,9 +480,10 @@ class CloudErrorView extends StatelessWidget {
           Row(
             children: [
               HugeIcon(
-                  icon: HugeIcons.strokeRoundedAlertCircle,
-                  size: 20,
-                  color: pal.danger),
+                icon: HugeIcons.strokeRoundedAlertCircle,
+                size: 20,
+                color: pal.danger,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -484,9 +503,10 @@ class CloudErrorView extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedRefresh,
-                  size: 16,
-                  color: pal.textPrimary),
+                icon: HugeIcons.strokeRoundedRefresh,
+                size: 16,
+                color: pal.textPrimary,
+              ),
               label: const Text('تلاش مجدد'),
             ),
           ],
@@ -530,7 +550,10 @@ class CloudStatusChip extends StatelessWidget {
           Text(
             status.labelFa,
             style: TextStyle(
-                fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ],
       ),

@@ -149,6 +149,8 @@ class _LicensePageState extends State<LicensePage> {
                 'assets/icons3d/license-key.png',
                 width: 110,
                 height: 110,
+                cacheWidth: 220,
+                cacheHeight: 220,
                 errorBuilder: (_, __, ___) => HugeIcon(
                   icon: HugeIcons.strokeRoundedKey01,
                   size: 72,
@@ -251,6 +253,8 @@ class _LicensePageState extends State<LicensePage> {
                 'assets/icons3d/license-key.png',
                 width: 72,
                 height: 72,
+                cacheWidth: 144,
+                cacheHeight: 144,
                 errorBuilder: (_, __, ___) => HugeIcon(
                   icon: HugeIcons.strokeRoundedKey01,
                   size: 52,
@@ -505,6 +509,8 @@ class _LicensePageState extends State<LicensePage> {
                 'assets/icons3d/license-ticket.png',
                 width: 56,
                 height: 56,
+                cacheWidth: 112,
+                cacheHeight: 112,
                 errorBuilder: (_, __, ___) => HugeIcon(
                   icon: HugeIcons.strokeRoundedRepeat,
                   size: 40,

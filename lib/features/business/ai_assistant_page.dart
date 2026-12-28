@@ -146,6 +146,38 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     if (text.isEmpty || _busy) return;
     final provider = context.read<BusinessSuiteProvider>();
     final db = context.read<AppDatabase>();
+    final canCallModel =
+        provider.aiSettings.enabled && provider.hasApiKey && provider.aiAllowed;
+    if (canCallModel &&
+        provider.aiSettings.includeBusinessData &&
+        provider.aiSettings.confirmBeforeSendingBusinessData) {
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            'ارسال خلاصهٔ کسب‌وکار؟',
+            style: lalezar(19, ctx.pal.textPrimary),
+          ),
+          content: Text(
+            'برای پاسخ دقیق‌تر، خلاصهٔ فروش، فاکتورهای اخیر و عملکرد پرسنل '
+            'به سرویس هوش مصنوعی انتخابی شما فرستاده می‌شود. کلید API و '
+            'دادهٔ خام کامل ارسال نمی‌شود.',
+            style: vazir(13, ctx.pal.textSecondary, height: 1.8),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('ارسال نشود'),
+            ),
+            BizButton(
+              label: 'ارسال و پرسش',
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+          ],
+        ),
+      );
+      if (approved != true || !mounted) return;
+    }
     setState(() {
       _messages.add(_ChatMessage(text, fromUser: true));
       _input.clear();
@@ -153,16 +185,15 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       _error = null;
     });
     try {
-      final canCallModel =
-          provider.aiSettings.enabled &&
-          provider.hasApiKey &&
-          provider.aiAllowed;
       if (canCallModel) {
         final answer = await AiService.ask(
           settings: provider.aiSettings,
           apiKey: await provider.readApiKey(),
-          prompt:
-              'داده‌های کسب‌وکار:\n${_contextSummary(provider, db)}\n\nپرسش کاربر: $text',
+          prompt: provider.aiSettings.includeBusinessData
+              ? 'داده‌های کسب‌وکار:\n${_contextSummary(provider, db)}\n\nپرسش کاربر: $text'
+              : 'پرسش کاربر: $text\n'
+                    'توجه: کاربر اجازهٔ ارسال دادهٔ کسب‌وکار را نداده است؛ '
+                    'اگر پاسخ به دادهٔ داخلی نیاز دارد، همین را روشن بگو.',
         );
         if (mounted) {
           setState(
@@ -329,10 +360,14 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                   padding: const EdgeInsets.all(14),
                   constraints: const BoxConstraints(maxWidth: 520),
                   decoration: BoxDecoration(
-                    color: message.fromUser ? BizColors.blackGlass : pal.surface,
+                    color: message.fromUser
+                        ? BizColors.blackGlass
+                        : pal.surface,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: message.fromUser ? BizColors.blackGlass : pal.border,
+                      color: message.fromUser
+                          ? BizColors.blackGlass
+                          : pal.border,
                     ),
                   ),
                   child: Column(

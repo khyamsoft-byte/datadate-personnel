@@ -1,72 +1,127 @@
-# اتصال اختیاری DateTime به Supabase
+# راه‌اندازی Supabase برای دیتادیت
 
-## وضعیت معماری
+برنامه بدون Supabase هم محلی کار می‌کند. اتصال ابری فقط بعد از وارد
+کردن تنظیمات پروژه و ورود کاربر فعال می‌شود.
 
-- برنامه به‌صورت پیش‌فرض با داده‌های محلی `Datamonck` اجرا می‌شود.
-- Supabase فقط وقتی فعال می‌شود که `SUPABASE_ENABLED=true` و URL و Publishable Key در زمان Build تزریق شده باشند.
-- Startup هیچ Query شبکه‌ای اجرا نمی‌کند؛ اگر Supabase غیرفعال یا غیرقابل مقداردهی باشد، برنامه در حالت آفلاین باقی می‌ماند.
-- کلید Publishable برای کلاینت است. هرگز `service_role` یا `sb_secret` را در اپ، فایل env کلاینت یا Git قرار ندهید.
+## قانون امنیتی
 
-## تنظیم محیط
+- در برنامه فقط **Project URL** و کلید **anon/publishable** وارد شود.
+- هرگز `service_role`، `sb_secret`، کلید خصوصی VAPID، کلید درگاه
+  پرداخت یا رمز دیتابیس را در اپ، GitHub یا اسکرین‌شات قرار ندهید.
+- رازهای سمت سرور فقط در Supabase Edge Function secrets یا محیط امن
+  سرور پرداخت باشند.
+- RLS روی همهٔ جدول‌های عمومی فعال بماند.
 
-1. فایل `.env.example` را به `.env` کپی کنید.
-2. مقادیر URL و Publishable Key را از Supabase Dashboard > Connect بردارید.
-3. اجرا:
+## ۱) اجرای اسکیما
 
-```bash
-flutter pub get
-flutter run --dart-define-from-file=.env
-```
+1. در Supabase پروژه بسازید.
+2. در **SQL Editor** فایل `supabase/schema.sql` را کامل اجرا کنید.
+3. برای پروژهٔ موجود، این migration را هم اجرا کنید:
 
-ساخت APK با اتصال فعال:
+   `supabase/migrations/20261228040000_datadate_readiness_push_orders.sql`
 
-```bash
-flutter build apk --release --dart-define-from-file=.env
-```
+این migration پلن‌های `annual_1/annual_2/annual_3` (همهٔ امکانات، دو
+دستگاه)، جدول `device_tokens`، جدول `subscription_orders`، Realtime
+مجموعه‌های همگام‌سازی و تابع بولی `datadate_readiness()` را اضافه
+می‌کند. پلن‌های قدیمی حذف نمی‌شوند و فقط غیرفعال می‌شوند.
 
-برای Build آفلاین و بدون اتصال:
+قیمت seed بر اساس سالانهٔ ۴٬۹۰۰٬۰۰۰ تومان و تخفیف پیشنهادی ۵٪ دوساله
+و ۱۰٪ سه‌ساله است. قبل از فروش نهایی قیمت و تخفیف را تأیید کنید و
+قیمت اپ و `plans.total_price_toman` را یکی نگه دارید؛ RLS مبلغ سفارش
+را با سرور تطبیق می‌دهد.
 
-```bash
-flutter build apk --release
-```
+## ۲) کاربر، کسب‌وکار و پروفایل
 
-در ویندوز PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-## ساختار دیتابیس
-
-Migration `20261120000000_datetime_core_records.sql` شامل موارد زیر است:
-
-- `businesses`: مجموعه‌ها
-- `business_memberships`: عضویت و مجوزهای هر کاربر در هر مجموعه
-- `app_records`: داده‌های ماژول‌ها به شکل JSONB با کلید مجموعه و نوع رکورد
-
-RLS روی تمام جدول‌ها فعال است. کاربران ناشناس دسترسی ندارند. دسترسی خواندن/نوشتن از طریق عضویت فعال و مجوزهای ذخیره‌شده در `business_memberships.permissions` کنترل می‌شود. نقش `owner` دسترسی کامل مجموعه خودش را دارد.
-
-## ایجاد اولین مجموعه و عضویت مالک
-
-ابتدا یک کاربر در Supabase Auth ایجاد کنید. سپس در SQL Editor شناسه Auth همان کاربر را جایگزین کنید:
+در **Authentication > Users** کاربر بسازید و UUID او را بردارید، سپس:
 
 ```sql
-insert into public.businesses (name, created_by)
-values ('DateTime', '<AUTH_USER_UUID>')
+insert into public.businesses (name, owner_id)
+values ('نام کسب‌وکار', '<AUTH_USER_UUID>')
 returning id;
 ```
 
-شناسه برگشتی را در دستور بعدی قرار دهید:
+UUID برگشتی را در دستور بعدی بگذارید:
 
 ```sql
-insert into public.business_memberships (business_id, user_id, role, permissions)
-values ('<BUSINESS_UUID>', '<AUTH_USER_UUID>', 'owner', '{}'::jsonb);
+insert into public.profiles (id, business_id, role, email, is_active)
+values (
+  '<AUTH_USER_UUID>', '<BUSINESS_UUID>', 'owner',
+  'owner@example.com', true
+)
+on conflict (id) do update set
+  business_id = excluded.business_id,
+  role = excluded.role,
+  email = excluded.email,
+  is_active = true;
 ```
 
-برای افزودن کاربران دیگر و تغییر نقش/مجوزها، از مسیر مدیریتی سمت سرور یا Edge Function احراز هویت‌شده استفاده کنید؛ کلید Secret را به Flutter ندهید.
+برای مدیر کل، کاربر جدا با نقش `admin` بسازید. کاربر عادی نباید نقش یا
+`business_id` خودش را تغییر دهد.
 
-## Repository
+## ۳) Auth و آدرس بازگشت
 
-`SupabaseRepository` عملیات عمومی Fetch/Upsert/Delete را برای ماژول‌های مجاز فراهم می‌کند و `SupabaseAuthRepository` ورود، ثبت‌نام، خروج و تغییر وضعیت نشست را مدیریت می‌کند.
+در **Authentication > URL Configuration**، Site URL و Redirect URL
+نسخهٔ وب را تنظیم کنید. برای GitHub Pages فعلی:
 
-این زیرساخت به Provider تزریق شده است؛ Repositoryهای فعلی Mock عمداً پیش‌فرض باقی مانده‌اند تا داده‌های آزمایشی و اجرای آفلاین از بین نروند. مهاجرت هر ماژول به Remote باید مرحله‌ای انجام شود و تنها پس از اضافه شدن نگاشت مدل، تست RLS و راهبرد Cache/Sync آن ماژول فعال شود.
+`https://khyamsoft-byte.github.io/datadate-personnel/`
+
+اگر ثبت‌نام عمومی نمی‌خواهید، آن را محدود و کاربرها را خودتان بسازید.
+
+## ۴) اتصال داخل برنامه
+
+1. **تنظیمات > ابری و همگام‌سازی** را باز کنید.
+2. Project URL، کلید anon/publishable و UUID کسب‌وکار را وارد کنید.
+3. «تست اتصال» را بزنید و با کاربر Auth وارد شوید.
+4. در کارت **چک‌لیست آمادگی Supabase**، «بررسی آمادگی اتصال» را اجرا
+   کنید. وضعیت‌ها از سرور و پروفایل واقعی خوانده می‌شوند.
+5. «همگام‌سازی الان» را اجرا و صف آفلاین و Realtime را با تغییر
+   آزمایشی کنترل کنید.
+
+اگر تنظیمات بعد از مقداردهی عوض شد، برنامه را کامل ببندید و باز کنید.
+
+## ۵) اعلان فشاری وب
+
+1. جفت کلید VAPID بسازید.
+2. فقط کلید عمومی را هنگام build بدهید:
+
+```bash
+flutter build web --release \
+  --dart-define=WEB_PUSH_VAPID_PUBLIC_KEY='<PUBLIC_KEY>'
+```
+
+3. کلید خصوصی فقط در secret یک Edge Function باشد. تابع باید
+   `device_tokens` فعال همان کسب‌وکار، دسته‌ها و ساعت سکوت
+   `preferences` را رعایت و payload `{title, body, route, tag}` ارسال
+   کند.
+4. در **تنظیمات > اعلان فشاری** مجوز بگیرید، تست بفرستید و دستگاه را
+   در سرور ثبت کنید.
+
+Android به Firebase/FCM و iOS به APNs نیاز دارد؛ توکن جعلی ساخته
+نمی‌شود.
+
+## ۶) سفارش و پرداخت
+
+- عضو واردشدهٔ کسب‌وکار فقط سفارش `pending` با مبلغ دقیق پلن سرور
+  می‌سازد و نمی‌تواند آن را پرداخت‌شده کند.
+- webhook درگاه سمت سرور پرداخت را تأیید می‌کند؛ سپس ادمین/سرور کلید
+  لایسنس صادر می‌کند.
+- URL عمومی صفحهٔ پرداخت، اگر آماده است، هنگام build داده شود:
+
+```bash
+flutter build web --release \
+  --dart-define=DATADATE_PAYMENT_URL='https://example.com/pay'
+```
+
+- کلید درگاه و تأیید پرداخت هرگز داخل برنامه نباشد.
+- فعال‌سازی با `validate_license` و سقف دو دستگاه انجام می‌شود.
+
+## چک نهایی
+
+- [ ] اسکیما و migration بدون خطا اجرا شده‌اند.
+- [ ] RLS فعال است و کاربر کسب‌وکار دیگر داده را نمی‌بیند.
+- [ ] پروفایل به `business_id` درست وصل است.
+- [ ] چک‌لیست آمادگی داخل برنامه کامل آماده است.
+- [ ] همگام‌سازی و Realtime با دو نشست تست شده‌اند.
+- [ ] قیمت و تخفیف اپ و سرور یکی و تأییدشده‌اند.
+- [ ] همهٔ رازها فقط سمت سرورند.
+- [ ] قبل از اولین همگام‌سازی از دادهٔ محلی پشتیبان گرفته شده است.
