@@ -125,7 +125,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   LetterheadTemplate _letterhead = LetterheadTemplate.minimal;
   DateTime _issuedAt = DateTime.now();
   DateTime? _dueAt;
-  bool _showPreview = true;
+  bool _showPreview = false;
   final _scroll = ScrollController();
   final Map<String, GlobalKey> _itemKeys = {};
   bool _scrolled = false;
@@ -1191,12 +1191,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'یا صفحه را تا انتها بکشید تا ردیف بعدی بیاید.',
-                            textAlign: TextAlign.center,
-                            style: vazir(11.5, pal.textMuted),
-                          ),
                         ],
                       ),
                     ),
@@ -2029,8 +2023,18 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
               controller: item.name,
               focusNode: item.nameFocus,
               textInputAction: TextInputAction.next,
-              onSubmitted: (_) => item.qtyFocus.requestFocus(),
+              onSubmitted: (_) => item.priceFocus.requestFocus(),
               label: 'نام کالا/خدمت *',
+              onChanged: (_) => setState(() {}),
+            ),
+            BizTextField(
+              controller: item.price,
+              focusNode: item.priceFocus,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => item.qtyFocus.requestFocus(),
+              label: 'قیمت',
+              suffix: 'تومان',
+              keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}),
             ),
             Row(
@@ -2040,7 +2044,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                     controller: item.qty,
                     focusNode: item.qtyFocus,
                     textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => item.priceFocus.requestFocus(),
+                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
                     label: 'تعداد',
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
@@ -2053,20 +2057,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                     value: item.unit,
                     units: provider.units,
                     onChanged: (v) => setState(() => item.unit = v),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: BizTextField(
-                    controller: item.price,
-                    focusNode: item.priceFocus,
-                    textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                    label: 'قیمت واحد',
-                    suffix: 'تومان',
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
                   ),
                 ),
               ],

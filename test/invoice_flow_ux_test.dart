@@ -107,6 +107,24 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('نام کالا/خدمت *'), findsOneWidget);
+    expect(find.textContaining('تا انتها بکشید'), findsNothing);
+    // ترتیب ردیف: نام، قیمت، تعداد و واحد، تخفیف و مالیات.
+    final nameY = tester.getTopLeft(find.text('نام کالا/خدمت *')).dy;
+    final priceY = tester.getTopLeft(find.text('قیمت')).dy;
+    final qtyY = tester.getTopLeft(find.text('تعداد')).dy;
+    final discountY = tester.getTopLeft(find.text('تخفیف ردیف')).dy;
+    expect(nameY, lessThan(priceY));
+    expect(priceY, lessThan(qtyY));
+    expect(qtyY, lessThan(discountY));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 520));
+    await tester.pump(const Duration(milliseconds: 400));
+    await _capture(tester, key, 'ui-preview/75-invoice-item-order.png');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('invoice-add-next-item')),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const ValueKey('invoice-add-next-item')));
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('نام کالا/خدمت *'), findsNWidgets(2));
@@ -190,6 +208,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('پیش‌نمایش زنده سربرگ'), findsOneWidget);
+    // پیش‌نمایش سربرگ پیش‌فرض خاموش است.
+    expect(tester.widget<Switch>(find.byType(Switch).last).value, isFalse);
     expect(find.text('قابل پرداخت'), findsOneWidget);
     await _capture(tester, key, 'ui-preview/37-invoice-form-end.png');
   });

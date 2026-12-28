@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:datetime/app/theme/app_palette.dart';
 import 'package:datetime/app/theme/app_theme.dart';
 import 'package:datetime/data/local/app_database.dart';
+import 'package:datetime/data/models/employee.dart';
 import 'package:datetime/data/repositories/settings_repository.dart';
 import 'package:datetime/features/business/business_models.dart';
 import 'package:datetime/features/business/business_provider.dart';
@@ -45,6 +46,18 @@ void main() {
     addTearDown(tester.view.reset);
 
     final db = AppDatabase();
+    // پرسنل نمونهٔ تست برای دیده‌شدن دایره‌های هم‌پوشان پیشخوان.
+    for (final (id, name, status) in [
+      ('e1', 'امیر رضایی', EmployeeStatus.active),
+      ('e2', 'زهرا محمدی', EmployeeStatus.active),
+      ('e3', 'سارا احمدی', EmployeeStatus.onLeave),
+      ('e4', 'شکوفه کریمی', EmployeeStatus.active),
+      ('e5', 'نگار موسوی', EmployeeStatus.active),
+    ]) {
+      db.addEmployee(
+        Employee(id: id, fullName: name, phone: '0912', status: status),
+      );
+    }
     final business = BusinessSuiteProvider()..loaded = true;
     await tester.pump(const Duration(milliseconds: 500));
     business.loaded = true;
@@ -67,6 +80,20 @@ void main() {
           amount: amount,
           dueAt: weekStart.add(Duration(days: i)),
         ),
+    ];
+    business.attendance = [
+      AttendanceEntry(
+        id: 'a1',
+        employeeId: 'e1',
+        employeeName: 'امیر رضایی',
+        checkIn: DateTime.now(),
+      ),
+      AttendanceEntry(
+        id: 'a2',
+        employeeId: 'e2',
+        employeeName: 'زهرا محمدی',
+        checkIn: DateTime.now(),
+      ),
     ];
     final dashboard = DashboardProvider(business, db);
     final settings = SettingsProvider(LocalSettingsRepository(db), db);
@@ -138,6 +165,24 @@ void main() {
         50,
       );
       await capture('66-dashboard-week-checks-$tag');
+      // کانتینر پرسنل پیشخوان: دایره‌های هم‌پوشان باید با پرسنل دیده شوند.
+      await tester.scrollUntilVisible(
+        find.text('پرسنل حاضر امروز'),
+        500,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('امیر'), findsWidgets);
+      expect(find.textContaining('مرخصی'), findsWidgets);
+      if (tag == 'light') {
+        await capture('76-dashboard-presence-profiles');
+      }
+      // برگشت به بالا برای تم بعدی (لیست تنبل است).
+      await tester.drag(
+        find.byType(Scrollable).first,
+        const Offset(0, 3000),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
     }
   });
 }

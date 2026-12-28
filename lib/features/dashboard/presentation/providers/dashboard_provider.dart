@@ -50,7 +50,7 @@ enum DashboardPeriod {
 }
 
 /// وضعیت حضور یک نفر در نوار «پرسنل حاضر امروز».
-enum PresenceState { present, onLeave }
+enum PresenceState { present, onLeave, absent }
 
 class PresenceItem {
   const PresenceItem({required this.name, required this.state});
@@ -387,7 +387,7 @@ class DashboardProvider extends ChangeNotifier {
     return ids;
   }
 
-  /// نوار حضور: حاضرها اول (سبز)، بعد مرخصی‌ها (خاکستری).
+  /// نوار حضور: حاضرها اول، بعد مرخصی‌ها و غایب‌ها؛ همهٔ پرسنل دیده می‌شوند.
   List<PresenceItem> get presence {
     final presentIds = _presentIds;
     final leaveIds = _leaveIds;
@@ -415,6 +415,16 @@ class DashboardProvider extends ChangeNotifier {
       if (leaveIds.contains(employee.id) && !presentIds.contains(employee.id)) {
         items.add(
           PresenceItem(name: employee.fullName, state: PresenceState.onLeave),
+        );
+        seen.add(employee.id);
+      }
+    }
+    // همهٔ پرسنل در کانتینر پیشخوان دیده می‌شوند؛ نبود ثبت حضور یعنی غایب،
+    // نه پنهان‌شدن دایرهٔ پروفایل.
+    for (final employee in employees) {
+      if (!seen.contains(employee.id)) {
+        items.add(
+          PresenceItem(name: employee.fullName, state: PresenceState.absent),
         );
       }
     }

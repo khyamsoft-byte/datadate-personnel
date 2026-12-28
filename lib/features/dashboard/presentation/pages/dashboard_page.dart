@@ -1597,7 +1597,7 @@ class _OverlappingPresence extends StatelessWidget {
                     context,
                     label: shown[i].initial,
                     color: _colors[i % _colors.length],
-                    present: shown[i].state == PresenceState.present,
+                    state: shown[i].state,
                     tooltip: shown[i].name,
                   ),
                 ),
@@ -1609,7 +1609,7 @@ class _OverlappingPresence extends StatelessWidget {
                     context,
                     label: '+${FaNum.ofInt(extra)}',
                     color: _black,
-                    present: null,
+                    state: null,
                     tooltip: '${FaNum.ofInt(extra)} نفر دیگر',
                   ),
                 ),
@@ -1622,9 +1622,11 @@ class _OverlappingPresence extends StatelessWidget {
             presence
                 .take(3)
                 .map(
-                  (e) => e.state == PresenceState.present
-                      ? e.firstName
-                      : '${e.firstName} · مرخصی',
+                  (e) => switch (e.state) {
+                    PresenceState.present => e.firstName,
+                    PresenceState.onLeave => '${e.firstName} · مرخصی',
+                    PresenceState.absent => '${e.firstName} · غایب',
+                  },
                 )
                 .join('، '),
             maxLines: 2,
@@ -1644,7 +1646,7 @@ class _OverlappingPresence extends StatelessWidget {
     BuildContext context, {
     required String label,
     required Color color,
-    required bool? present,
+    required PresenceState? state,
     required String tooltip,
   }) {
     return Tooltip(
@@ -1672,7 +1674,7 @@ class _OverlappingPresence extends StatelessWidget {
                 ),
               ),
             ),
-            if (present != null)
+            if (state != null)
               Positioned(
                 bottom: 1,
                 left: 1,
@@ -1680,9 +1682,11 @@ class _OverlappingPresence extends StatelessWidget {
                   width: 13,
                   height: 13,
                   decoration: BoxDecoration(
-                    color: present
+                    color: state == PresenceState.present
                         ? const Color(0xFF4CAF7D)
-                        : const Color(0xFF8B7CF0),
+                        : state == PresenceState.onLeave
+                        ? const Color(0xFF8076DB)
+                        : const Color(0xFF9A9AA3),
                     shape: BoxShape.circle,
                     border: Border.all(color: context.pal.surface, width: 2.5),
                   ),
