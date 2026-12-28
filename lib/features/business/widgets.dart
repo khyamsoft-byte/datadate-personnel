@@ -111,14 +111,16 @@ void showBizSnack(BuildContext context, String message, {bool error = false}) {
   );
 }
 
-/// پنل شیشه‌ای با رنگ مشکی/لایم برند برای هیروها، باکس‌های KPI،
-/// خلاصه‌ها، نوار فیلتر و حالت خالی.
+/// پنل لیکوئید گلس با کش رندر برای هیروها، باکس‌های KPI، خلاصه‌ها،
+/// نوار فیلتر/تب و حالت خالی.
 ///
-/// این سطح‌ها داخل اسکرول‌اند و پس‌زمینه‌شان تقریباً ثابت است؛ طبق
-/// راهنمای خود پکیج، شیشهٔ واقعی/شکست نور برای کروم شناور (حباب
-/// ناوبری، دکمهٔ +) است و کارت اسکرولی باید بدون شیدر باشد. پس همان
-/// ظاهر با گرادیان، برق لبهٔ بالا و بوردر ظریف ساخته می‌شود: صفر
-/// شیدر و صفر خواندن پس‌زمینه در هر فریم اسکرول.
+/// ظاهر شیشه (گرادیان، برق لبه، نوار شکست نور و ریم) یک‌بار با
+/// CustomPainter کشیده و داخل RepaintBoundary به‌صورت لایهٔ آماده کش
+/// می‌شود؛ هنگام اسکرول همان لایه جابه‌جا می‌شود و هیچ شیدر یا
+/// خواندن پس‌زمینه‌ای در هر فریم اتفاق نمی‌افتد. ساخت پنل‌ها هم به
+/// لطف لیست‌های تنبل (SliverList.builder) فقط هنگام نزدیک‌شدن به
+/// دید انجام می‌شود. شیشهٔ واقعی پکیج فقط روی کروم ثابت/شناور
+/// (حباب ناوبری، دکمهٔ +، چرخ تاریخ) می‌ماند تا سرعت حفظ شود.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -157,33 +159,22 @@ class GlassPanel extends StatelessWidget {
     final border = BorderRadius.circular(radius);
     return Container(
       margin: margin,
+      decoration: BoxDecoration(
+        borderRadius: border,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? .16 : .05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
       child: RepaintBoundary(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: border,
-            // ترکیب رنگ شیشه روی بکر، مثل خروجی قبلی پکیج.
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.alphaBlend(
-                  Colors.white.withValues(alpha: dark ? .025 : .16),
-                  Color.alphaBlend(color, backer),
-                ),
-                Color.alphaBlend(color, backer),
-              ],
-            ),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: dark ? .10 : .38),
-              width: .8,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? .16 : .05),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+        child: CustomPaint(
+          painter: _CachedGlassPainter(
+            base: Color.alphaBlend(color, backer),
+            dark: dark,
+            radius: radius,
           ),
           child: ClipRRect(
             borderRadius: border,
@@ -193,6 +184,110 @@ class GlassPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// نقاش ایستای سطح گلس؛ خروجی‌اش داخل RepaintBoundary کش می‌شود و
+/// فقط با تغییر رنگ/شعاع/تم دوباره کشیده می‌شود، نه در هر فریم.
+class _CachedGlassPainter extends CustomPainter {
+  const _CachedGlassPainter({
+    required this.base,
+    required this.dark,
+    required this.radius,
+  });
+
+  final Color base;
+  final bool dark;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    canvas.save();
+    canvas.clipRRect(rrect);
+    // بدنهٔ شیشه: گرادیان عمودی با روشنایی لبهٔ بالا.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.alphaBlend(
+              Colors.white.withValues(alpha: dark ? .10 : .22),
+              base,
+            ),
+            base,
+            Color.alphaBlend(
+              Colors.black.withValues(alpha: dark ? .22 : .05),
+              base,
+            ),
+          ],
+          stops: const [0, .45, 1],
+        ).createShader(rect),
+    );
+    // نوار شکست نور مورب، مثل برق لنز لیکوئید گلس.
+    final streak = Path()
+      ..moveTo(size.width * .08, 0)
+      ..lineTo(size.width * .52, 0)
+      ..lineTo(size.width * .30, size.height)
+      ..lineTo(-size.width * .08, size.height)
+      ..close();
+    canvas.drawPath(
+      streak,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: dark ? .035 : .07),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(rect),
+    );
+    // برق نرم بالای سطح.
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, size.height * .38),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: dark ? .08 : .16),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(rect),
+    );
+    canvas.restore();
+    // ریم: بوردر ظریف + خط برق لبهٔ بالا.
+    canvas.drawRRect(
+      rrect.deflate(.4),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .8
+        ..color = Colors.white.withValues(alpha: dark ? .16 : .42),
+    );
+    final rim = RRect.fromRectAndRadius(
+      Rect.fromLTWH(radius * .6, .8, size.width - radius * 1.2, 1.2),
+      const Radius.circular(999),
+    );
+    canvas.drawRRect(
+      rim,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: dark ? .38 : .65),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CachedGlassPainter old) =>
+      old.base != base || old.dark != dark || old.radius != radius;
 }
 
 /// کانتینر مشکی هم‌سبک کانتینر بخش مرخصی: گرادیان تیرهٔ سبز‌مشکی
