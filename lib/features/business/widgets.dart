@@ -811,6 +811,8 @@ class Biz3dIcon extends StatelessWidget {
     'assets/icons3d/$name.png',
     width: size,
     height: size,
+    cacheWidth: size.isFinite && size > 0 ? (size * 2).round() : null,
+    cacheHeight: size.isFinite && size > 0 ? (size * 2).round() : null,
     fit: BoxFit.contain,
     errorBuilder: (_, _, _) => const SizedBox.shrink(),
   );

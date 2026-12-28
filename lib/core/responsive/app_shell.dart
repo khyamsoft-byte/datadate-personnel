@@ -10,11 +10,13 @@ import 'package:provider/provider.dart';
 
 import '../../app/theme/app_palette.dart';
 import '../../app/theme/app_tokens.dart';
+import '../../core/audio/nav_sound_service.dart';
 import '../../core/motion/app_motion.dart';
 import '../../core/utils/fa_num.dart';
 import '../../data/local/app_database.dart';
 import '../../features/business/business_provider.dart';
 import '../../features/cloud/update_service.dart';
+import '../../features/settings/presentation/providers/settings_provider.dart';
 import 'nav_destinations.dart';
 
 const _black = Color(0xFF141416);
@@ -231,7 +233,13 @@ void showQuickAddSheet(BuildContext context) {
                         ),
                         child: Row(
                           children: [
-                            Image.asset(asset, width: 38, height: 38),
+                            Image.asset(
+                              asset,
+                              width: 38,
+                              height: 38,
+                              cacheWidth: 76,
+                              cacheHeight: 76,
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -396,12 +404,16 @@ class _AppShellState extends State<AppShell> {
                                   duration: const Duration(milliseconds: 240),
                                   child: IgnorePointer(
                                     ignoring: navHidden,
-                                    child: MobileBottomNav(
-                                      location: widget.location,
-                                      onSelect: _navigate,
-                                      onAdd: () => runContextAdd(
-                                        context,
-                                        widget.location,
+                                    // حرکت حباب و بلور ناوبری نباید صفحهٔ
+                                    // زیرش را دوباره بکشد.
+                                    child: RepaintBoundary(
+                                      child: MobileBottomNav(
+                                        location: widget.location,
+                                        onSelect: _navigate,
+                                        onAdd: () => runContextAdd(
+                                          context,
+                                          widget.location,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -455,6 +467,8 @@ class _DrawerContent extends StatelessWidget {
                 'assets/icons3d/dashboard.png',
                 width: 42,
                 height: 42,
+                cacheWidth: 84,
+                cacheHeight: 84,
               ),
               const SizedBox(width: 10),
               const Expanded(
@@ -667,6 +681,8 @@ class _SubscriptionCard extends StatelessWidget {
                 'assets/icons3d/license-diamond.png',
                 width: 38,
                 height: 38,
+                cacheWidth: 76,
+                cacheHeight: 76,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1062,9 +1078,21 @@ class _MobileBottomNavState extends State<MobileBottomNav>
                                               destination:
                                                   mobileDestinations[i],
                                               selected: selected == i,
-                                              onTap: () => widget.onSelect(
-                                                mobileDestinations[i].route,
-                                              ),
+                                              onTap: () {
+                                                var sound = true;
+                                                try {
+                                                  sound = context
+                                                      .read<SettingsProvider>()
+                                                      .navSoundEnabled;
+                                                } catch (_) {}
+                                                if (sound) {
+                                                  NavSoundService.instance
+                                                      .playDroplet();
+                                                }
+                                                widget.onSelect(
+                                                  mobileDestinations[i].route,
+                                                );
+                                              },
                                             ),
                                           ),
                                       ],
@@ -1512,6 +1540,8 @@ class AppSidebar extends StatelessWidget {
                         'assets/icons3d/dashboard.png',
                         width: 40,
                         height: 40,
+                        cacheWidth: 80,
+                        cacheHeight: 80,
                       ),
                       if (expanded) ...[
                         const SizedBox(width: 10),

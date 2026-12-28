@@ -38,7 +38,13 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(imageAsset, width: compact ? 72 : 96, height: compact ? 72 : 96),
+            Image.asset(
+              imageAsset,
+              width: compact ? 72 : 96,
+              height: compact ? 72 : 96,
+              cacheWidth: compact ? 144 : 192,
+              cacheHeight: compact ? 144 : 192,
+            ),
             const SizedBox(height: 16),
             Text(
               title,

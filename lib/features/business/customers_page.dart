@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -348,6 +349,20 @@ class CustomersPage extends StatefulWidget {
 
 class _CustomersPageState extends State<CustomersPage> {
   String _query = '';
+
+  Timer? _searchDebounce;
+
+  void _onQueryChanged(String value) {
+    _searchDebounce?.cancel();
+    if (value.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _query = value);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -355,6 +370,12 @@ class _CustomersPageState extends State<CustomersPage> {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => showCustomerFormDialog(context),
       );
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 
   CustomerTag? _tagFilter;
@@ -379,123 +400,166 @@ class _CustomersPageState extends State<CustomersPage> {
       title: 'مشتریان',
       body: !provider.loaded
           ? const BizSkeletonList()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-              children: [
-                Text(
-                  '${FaNum.ofInt(provider.customers.length)} مشتری · '
-                  '${FaNum.ofInt(provider.debtorCustomersCount)} بدهکار',
-                  style: vazir(12.5, pal.textSecondary),
-                ),
-                const SizedBox(height: 12),
-                AnimatedSearchBottomBorder(
-                  child: TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    style: vazir(14, pal.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'جستجو در نام، شماره تماس یا کد ملی…',
-                      hintStyle: vazir(13, pal.textMuted),
-                      prefixIcon: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(
-                          child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedSearch01,
-                            color: pal.textMuted,
-                            size: 20,
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  sliver: SliverList.list(
+                    children: [
+                      Text(
+                        '${FaNum.ofInt(provider.customers.length)} مشتری · '
+                        '${FaNum.ofInt(provider.debtorCustomersCount)} بدهکار',
+                        style: vazir(12.5, pal.textSecondary),
+                      ),
+                      const SizedBox(height: 12),
+                      AnimatedSearchBottomBorder(
+                        child: TextField(
+                          onChanged: _onQueryChanged,
+                          style: vazir(14, pal.textPrimary),
+                          decoration: InputDecoration(
+                            hintText: 'جستجو در نام، شماره تماس یا کد ملی…',
+                            hintStyle: vazir(13, pal.textMuted),
+                            prefixIcon: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedSearch01,
+                                  color: pal.textMuted,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              maxWidth: 48,
+                              maxHeight: 48,
+                            ),
+                            filled: true,
+                            fillColor: pal.surface,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
                           ),
                         ),
                       ),
-                      prefixIconConstraints: const BoxConstraints(
-                        maxWidth: 48,
-                        maxHeight: 48,
+                      const SizedBox(height: 12),
+                      ChipFilterRow(
+                        children: [
+                          TagChip(
+                            label: 'همه',
+                            colorValue: 0xFF141416,
+                            showDot: false,
+                            selected: _allTags,
+                            onTap: () => setState(() {
+                              _allTags = true;
+                              _tagFilter = null;
+                            }),
+                          ),
+                          for (final t in CustomerTag.values)
+                            TagChip(
+                              label: provider.customerTagLabel(t),
+                              colorValue: t.colorValue,
+                              selected: !_allTags && _tagFilter == t,
+                              onTap: () => setState(() {
+                                _allTags = false;
+                                _tagFilter = t;
+                              }),
+                            ),
+                        ],
                       ),
-                      filled: true,
-                      fillColor: pal.surface,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                    ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'مشتریان اخیر',
+                              style: lalezar(17, pal.textPrimary),
+                            ),
+                          ),
+                          Text(
+                            '${FaNum.ofInt(visible.length)} مشتری',
+                            style: vazir(
+                              12,
+                              BizColors.limeDeep,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                ChipFilterRow(
-                  children: [
-                    TagChip(
-                      label: 'همه',
-                      colorValue: 0xFF141416,
-                      showDot: false,
-                      selected: _allTags,
-                      onTap: () => setState(() {
-                        _allTags = true;
-                        _tagFilter = null;
-                      }),
-                    ),
-                    for (final t in CustomerTag.values)
-                      TagChip(
-                        label: provider.customerTagLabel(t),
-                        colorValue: t.colorValue,
-                        selected: !_allTags && _tagFilter == t,
-                        onTap: () => setState(() {
-                          _allTags = false;
-                          _tagFilter = t;
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'مشتریان اخیر',
-                        style: lalezar(17, pal.textPrimary),
-                      ),
-                    ),
-                    Text(
-                      '${FaNum.ofInt(visible.length)} مشتری',
-                      style: vazir(
-                        12,
-                        BizColors.limeDeep,
-                        weight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
                 if (visible.isEmpty)
-                  BizEmptyState(
-                    icon3d: 'personnel',
-                    title: provider.customers.isEmpty
-                        ? 'هنوز مشتری‌ای ثبت نشده'
-                        : 'مشتری‌ای پیدا نشد',
-                    message: provider.customers.isEmpty
-                        ? 'اولین مشتری را اضافه کنید تا فاکتورها به نام او صادر شود.'
-                        : 'عبارت جستجو یا فیلتر تگ را تغییر دهید.',
-                    actionLabel: provider.customers.isEmpty
-                        ? 'افزودن مشتری'
-                        : null,
-                    onAction: provider.customers.isEmpty
-                        ? () => showCustomerFormDialog(context)
-                        : null,
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: SliverToBoxAdapter(
+                      child: BizEmptyState(
+                        icon3d: 'personnel',
+                        title: provider.customers.isEmpty
+                            ? 'هنوز مشتری‌ای ثبت نشده'
+                            : 'مشتری‌ای پیدا نشد',
+                        message: provider.customers.isEmpty
+                            ? 'اولین مشتری را اضافه کنید تا فاکتورها به نام او صادر شود.'
+                            : 'عبارت جستجو یا فیلتر تگ را تغییر دهید.',
+                        actionLabel: provider.customers.isEmpty
+                            ? 'افزودن مشتری'
+                            : null,
+                        onAction: provider.customers.isEmpty
+                            ? () => showCustomerFormDialog(context)
+                            : null,
+                      ),
+                    ),
                   )
                 else
-                  BizCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < visible.length; i++) ...[
-                          if (i > 0) Divider(height: 1, color: pal.border),
-                          _customerRow(visible[i], provider),
-                        ],
-                      ],
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: SliverList.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (context, i) => _listCardSegment(
+                        index: i,
+                        count: visible.length,
+                        child: Column(
+                          children: [
+                            if (i > 0) Divider(height: 1, color: pal.border),
+                            _customerRow(visible[i], provider),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
               ],
             ),
+    );
+  }
+
+  /// قطعهٔ کارت فهرست تنبل: همان سطح/حاشیه/گردی BizCard، ولی هر ردیف
+  /// جدا ساخته می‌شود تا SliverList.builder فقط ردیف‌های دیده‌شده را بسازد.
+  Widget _listCardSegment({
+    required int index,
+    required int count,
+    required Widget child,
+  }) {
+    final pal = context.pal;
+    final first = index == 0;
+    final last = index == count - 1;
+    final side = BorderSide(color: pal.border);
+    return Container(
+      padding: EdgeInsets.fromLTRB(14, first ? 4 : 0, 14, last ? 4 : 0),
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.vertical(
+          top: first ? const Radius.circular(20) : Radius.zero,
+          bottom: last ? const Radius.circular(20) : Radius.zero,
+        ),
+        border: Border(
+          left: side,
+          right: side,
+          top: first ? side : BorderSide.none,
+          bottom: last ? side : BorderSide.none,
+        ),
+      ),
+      child: child,
     );
   }
 

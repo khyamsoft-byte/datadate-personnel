@@ -3,9 +3,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+const _cream = Color(0xFFFBF7EB);
+const _lime = Color(0xFFBFE35C);
+const _dial = Color(0xFF17171A);
+
 /// ساعت آنالوگ زنده به سبک Lens Clock: اعداد کرمی بزرگ که به سمت لبه
 /// باد می‌کنند و از قاب بیرون می‌زنند (اثر لنز چشم‌ماهی)، عقربه‌های کرمی
 /// با سایه و عقربهٔ ثانیهٔ لیمویی. بدون هاور موس؛ فقط زمان واقعی.
+///
+/// صفحهٔ ثابت (هاله، صفحه، اعداد و تیک‌ها) و لایهٔ ثابت گلس و قاب در
+/// نقاش‌های جدا با [RepaintBoundary] کش می‌شوند و هرگز دوباره کشیده
+/// نمی‌شوند؛ فقط عقربه‌ها بازکشیده می‌شوند. تایمر هم فقط در ~۱۷۰
+/// میلی‌ثانیهٔ فنر ثانیه تیک می‌زند و بعد تا ثانیهٔ بعدی می‌خوابد.
+/// در حالت کاهش حرکت، عقربه‌ها هر ثانیه یک بار و بدون فنر جابه‌جا می‌شوند.
 class LensClock extends StatefulWidget {
   const LensClock({super.key, this.size = 96});
 
@@ -16,15 +26,50 @@ class LensClock extends StatefulWidget {
 }
 
 class _LensClockState extends State<LensClock> {
+  /// طول فنر ثانیه و فاصلهٔ تیک‌هایش؛ همان مقادیر قبلی.
+  static const _springMicros = 170000;
+  static const _springTickMicros = 50000;
+
   Timer? _timer;
   DateTime _now = DateTime.now();
+  bool _reduced = false;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (_timer != null && reduced == _reduced) return;
+    _reduced = reduced;
+    _now = DateTime.now();
+    _schedule();
+  }
+
+  /// تیک بعدی را زمان‌بندی می‌کند: داخل پنجرهٔ فنر ثانیه هر ۵۰
+  /// میلی‌ثانیه (و یک تیک پایانی دقیقاً سر ۱۷۰ میلی‌ثانیه تا عقربه
+  /// بنشیند)، بیرون آن فقط سر مرز ثانیهٔ بعدی. در حالت کاهش حرکت
+  /// همیشه فقط سر مرز ثانیهٔ بعدی.
+  void _schedule() {
+    _timer?.cancel();
+    final now = DateTime.now();
+    final elapsedMicros = now.millisecond * 1000 + now.microsecond;
+    final Duration delay;
+    if (!_reduced && elapsedMicros < _springMicros) {
+      final remaining = _springMicros - elapsedMicros;
+      delay = Duration(
+        microseconds: remaining < _springTickMicros
+            ? remaining
+            : _springTickMicros,
+      );
+    } else {
+      delay = Duration(microseconds: 1000000 - elapsedMicros);
+    }
+    _timer = Timer(delay, _tick);
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    setState(() => _now = DateTime.now());
+    _schedule();
   }
 
   @override
@@ -35,37 +80,41 @@ class _LensClockState extends State<LensClock> {
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       label:
           'ساعت ${_now.hour.toString().padLeft(2, '0')}:${_now.minute.toString().padLeft(2, '0')}',
       child: SizedBox(
         width: widget.size,
         height: widget.size,
-        child: CustomPaint(
-          painter: _LensClockPainter(now: _now, reduced: reduced),
+        // هاله از قاب بیرون می‌زند و نباید بریده شود.
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Positioned.fill(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _LensClockDialPainter()),
+              ),
+            ),
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _LensClockHandsPainter(now: _now, reduced: _reduced),
+              ),
+            ),
+            const Positioned.fill(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _LensClockGlassPainter()),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _LensClockPainter extends CustomPainter {
-  _LensClockPainter({required this.now, required this.reduced});
-
-  final DateTime now;
-  final bool reduced;
-
-  static const _cream = Color(0xFFFBF7EB);
-  static const _lime = Color(0xFFBFE35C);
-  static const _dial = Color(0xFF17171A);
-
-  double _easeOutBack(double t) {
-    const c1 = 1.9;
-    const c3 = c1 + 1;
-    final u = t - 1;
-    return 1 + c3 * u * u * u + c1 * u * u;
-  }
+/// لایهٔ ثابت زیر عقربه‌ها: هاله، صفحه، اعداد و تیک‌ها.
+class _LensClockDialPainter extends CustomPainter {
+  const _LensClockDialPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -108,6 +157,88 @@ class _LensClockPainter extends CustomPainter {
 
     _paintNumerals(canvas, center, r);
     _paintTicks(canvas, center, r);
+
+    canvas.restore();
+  }
+
+  void _paintNumerals(Canvas canvas, Offset center, double r) {
+    // اعداد اصلی بزرگ و کشیده به سمت لبه؛ بخشی از قاب بیرون می‌زند.
+    const items = <(String, double)>[
+      ('12', -math.pi / 2),
+      ('3', 0),
+      ('6', math.pi / 2),
+      ('9', math.pi),
+    ];
+    for (final (text, angle) in items) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: 'Vazirmatn',
+            fontSize: r * .44,
+            fontWeight: FontWeight.w800,
+            color: _cream,
+            height: 1,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.save();
+      canvas.translate(
+        center.dx + math.cos(angle) * r * .77,
+        center.dy + math.sin(angle) * r * .77,
+      );
+      // کشش شعاعی = بادکردن لنزی به سمت لبه
+      canvas.rotate(angle + math.pi / 2);
+      canvas.scale(1.12, 1.42);
+      canvas.rotate(-(angle + math.pi / 2));
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      canvas.restore();
+    }
+  }
+
+  void _paintTicks(Canvas canvas, Offset center, double r) {
+    final p = Paint()
+      ..color = _cream.withValues(alpha: .75)
+      ..strokeWidth = r * .018
+      ..strokeCap = StrokeCap.round;
+    for (final deg in const [43.7, 136.5, 229.3, 310.6]) {
+      final a = (deg - 90) * math.pi / 180;
+      canvas.drawLine(
+        center + Offset(math.cos(a), math.sin(a)) * r * .82,
+        center + Offset(math.cos(a), math.sin(a)) * r * .99,
+        p,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LensClockDialPainter oldDelegate) => false;
+}
+
+/// فقط عقربه‌ها و سایه‌شان؛ تنها لایه‌ای که بازکشیده می‌شود.
+class _LensClockHandsPainter extends CustomPainter {
+  _LensClockHandsPainter({required this.now, required this.reduced});
+
+  final DateTime now;
+  final bool reduced;
+
+  double _easeOutBack(double t) {
+    const c1 = 1.9;
+    const c3 = c1 + 1;
+    final u = t - 1;
+    return 1 + c3 * u * u * u + c1 * u * u;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final r = size.shortestSide / 2 * 0.94;
+
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: center, radius: r)),
+    );
 
     // زاویه‌ها
     final ms = now.millisecond / 1000;
@@ -180,6 +311,55 @@ class _LensClockPainter extends CustomPainter {
       Paint()..color = const Color(0xFF070505),
     );
 
+    canvas.restore();
+  }
+
+  void _hand(
+    Canvas canvas,
+    Offset center,
+    double angle,
+    double length,
+    double width,
+    Color color, {
+    double from = 0,
+    Offset offset = Offset.zero,
+    double blur = 0,
+  }) {
+    canvas.save();
+    canvas.translate(center.dx + offset.dx, center.dy + offset.dy);
+    canvas.rotate(angle);
+    final paint = Paint()..color = color;
+    if (blur > 0) {
+      paint.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+    }
+    final rect = RRect.fromRectAndRadius(
+      Rect.fromLTRB(-width / 2, -length, width / 2, -from),
+      Radius.circular(width / 2),
+    );
+    canvas.drawRRect(rect, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LensClockHandsPainter old) =>
+      old.now != now || old.reduced != reduced;
+}
+
+/// لایهٔ ثابت روی عقربه‌ها: شکست نور گلس و حلقهٔ قاب، تا برق شیشه
+/// مثل قبل روی عقربه‌ها بیفتد.
+class _LensClockGlassPainter extends CustomPainter {
+  const _LensClockGlassPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final r = size.shortestSide / 2 * 0.94;
+
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: center, radius: r)),
+    );
+
     // شکست نور گلس لیکوئید: برق پهن بالا چپ، لبهٔ لیمویی پایین راست
     // و سایهٔ داخلی دور قاب تا عدسی برجسته و ذره‌بینی دیده شود.
     canvas.save();
@@ -250,84 +430,6 @@ class _LensClockPainter extends CustomPainter {
     );
   }
 
-  void _paintNumerals(Canvas canvas, Offset center, double r) {
-    // اعداد اصلی بزرگ و کشیده به سمت لبه؛ بخشی از قاب بیرون می‌زند.
-    const items = <(String, double)>[
-      ('12', -math.pi / 2),
-      ('3', 0),
-      ('6', math.pi / 2),
-      ('9', math.pi),
-    ];
-    for (final (text, angle) in items) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            fontFamily: 'Vazirmatn',
-            fontSize: r * .44,
-            fontWeight: FontWeight.w800,
-            color: _cream,
-            height: 1,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      canvas.save();
-      canvas.translate(
-        center.dx + math.cos(angle) * r * .77,
-        center.dy + math.sin(angle) * r * .77,
-      );
-      // کشش شعاعی = بادکردن لنزی به سمت لبه
-      canvas.rotate(angle + math.pi / 2);
-      canvas.scale(1.12, 1.42);
-      canvas.rotate(-(angle + math.pi / 2));
-      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
-      canvas.restore();
-    }
-  }
-
-  void _paintTicks(Canvas canvas, Offset center, double r) {
-    final p = Paint()
-      ..color = _cream.withValues(alpha: .75)
-      ..strokeWidth = r * .018
-      ..strokeCap = StrokeCap.round;
-    for (final deg in const [43.7, 136.5, 229.3, 310.6]) {
-      final a = (deg - 90) * math.pi / 180;
-      canvas.drawLine(
-        center + Offset(math.cos(a), math.sin(a)) * r * .82,
-        center + Offset(math.cos(a), math.sin(a)) * r * .99,
-        p,
-      );
-    }
-  }
-
-  void _hand(
-    Canvas canvas,
-    Offset center,
-    double angle,
-    double length,
-    double width,
-    Color color, {
-    double from = 0,
-    Offset offset = Offset.zero,
-    double blur = 0,
-  }) {
-    canvas.save();
-    canvas.translate(center.dx + offset.dx, center.dy + offset.dy);
-    canvas.rotate(angle);
-    final paint = Paint()..color = color;
-    if (blur > 0) {
-      paint.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
-    }
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTRB(-width / 2, -length, width / 2, -from),
-      Radius.circular(width / 2),
-    );
-    canvas.drawRRect(rect, paint);
-    canvas.restore();
-  }
-
   @override
-  bool shouldRepaint(_LensClockPainter old) =>
-      old.now != now || old.reduced != reduced;
+  bool shouldRepaint(_LensClockGlassPainter oldDelegate) => false;
 }

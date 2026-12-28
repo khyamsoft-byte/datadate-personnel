@@ -75,7 +75,13 @@ class _LoadingOrError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset('assets/icons3d/dashboard.png', width: 72, height: 72),
+            Image.asset(
+              'assets/icons3d/dashboard.png',
+              width: 72,
+              height: 72,
+              cacheWidth: 144,
+              cacheHeight: 144,
+            ),
             const SizedBox(height: 18),
             if (!error) ...[
               const CircularProgressIndicator(color: _limeDeep),
@@ -768,17 +774,23 @@ class _Hero extends StatelessWidget {
                     Positioned(
                       left: (width * .42 - clockSize) / 2,
                       top: 25,
-                      child: LensClock(
-                        key: const ValueKey('dashboard-lens-clock'),
-                        size: clockSize,
+                      // بازکشیدن عقربه‌ها نباید کل هیرو را دوباره بکشد.
+                      child: RepaintBoundary(
+                        child: LensClock(
+                          key: const ValueKey('dashboard-lens-clock'),
+                          size: clockSize,
+                        ),
                       ),
                     ),
                     Positioned(
                       right: width * .018,
                       top: notchY - (chartWidth / 2 + 18),
                       width: chartWidth,
-                      child: _WeekChecksSemicircle(
-                        days: dashboard.weekCheckPressure,
+                      // انیمیشن ورود چارت از بقیهٔ هیرو جدا کشیده می‌شود.
+                      child: RepaintBoundary(
+                        child: _WeekChecksSemicircle(
+                          days: dashboard.weekCheckPressure,
+                        ),
                       ),
                     ),
                     Positioned(
@@ -1257,7 +1269,13 @@ class _QuickActions extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    Image.asset(items[i].$2, width: 46, height: 46),
+                    Image.asset(
+                      items[i].$2,
+                      width: 46,
+                      height: 46,
+                      cacheWidth: 92,
+                      cacheHeight: 92,
+                    ),
                     const SizedBox(height: 7),
                     Text(
                       items[i].$1,
@@ -1965,7 +1983,13 @@ class _InvoiceRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
-            Image.asset('assets/icons3d/invoice.png', width: 42, height: 42),
+            Image.asset(
+              'assets/icons3d/invoice.png',
+              width: 42,
+              height: 42,
+              cacheWidth: 84,
+              cacheHeight: 84,
+            ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(

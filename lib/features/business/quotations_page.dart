@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
@@ -48,7 +49,28 @@ class _QuotationsPageState extends State<QuotationsPage> {
   }
 
   String _query = '';
+
+  Timer? _searchDebounce;
+
+  void _onQueryChanged(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _query = query);
+    });
+  }
+
   QuotationStatus? _status;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,83 +87,100 @@ class _QuotationsPageState extends State<QuotationsPage> {
       title: 'پیش‌فاکتورها',
       body: !provider.loaded
           ? const BizSkeletonList()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              children: [
-                BizHero(
-                  title: '${FaNum.ofInt(visible.length)} پیش‌فاکتور',
-                  subtitle: 'جمع مبالغ: ${Fmt.money(total)}',
-                  trailing: const Biz3dIcon('invoice', size: 80),
-                ),
-                const SizedBox(height: 14),
-                AnimatedSearchBottomBorder(
-                  child: TextField(
-                    onChanged: (v) => setState(() => _query = v.trim()),
-                    style: vazir(14, pal.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'جستجو: مشتری یا شماره پیش‌فاکتور',
-                      hintStyle: vazir(13, pal.textMuted),
-                      prefixIcon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedSearch01,
-                        color: pal.textMuted,
-                        size: 20,
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  sliver: SliverList.list(
+                    children: [
+                      BizHero(
+                        title: '${FaNum.ofInt(visible.length)} پیش‌فاکتور',
+                        subtitle: 'جمع مبالغ: ${Fmt.money(total)}',
+                        trailing: const Biz3dIcon('invoice', size: 80),
                       ),
-                      filled: true,
-                      fillColor: pal.surface,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                    ),
+                      const SizedBox(height: 14),
+                      AnimatedSearchBottomBorder(
+                        child: TextField(
+                          onChanged: _onQueryChanged,
+                          style: vazir(14, pal.textPrimary),
+                          decoration: InputDecoration(
+                            hintText: 'جستجو: مشتری یا شماره پیش‌فاکتور',
+                            hintStyle: vazir(13, pal.textMuted),
+                            prefixIcon: HugeIcon(
+                              icon: HugeIcons.strokeRoundedSearch01,
+                              color: pal.textMuted,
+                              size: 20,
+                            ),
+                            filled: true,
+                            fillColor: pal.surface,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          BizChip(
+                            label: 'همه',
+                            color: pal.textSecondary,
+                            selected: _status == null,
+                            onTap: () => setState(() => _status = null),
+                          ),
+                          for (final s in QuotationStatus.values)
+                            BizChip(
+                              label: s.label,
+                              color: quotationStatusColor(context, s),
+                              selected: _status == s,
+                              onTap: () => setState(() => _status = s),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    BizChip(
-                      label: 'همه',
-                      color: pal.textSecondary,
-                      selected: _status == null,
-                      onTap: () => setState(() => _status = null),
-                    ),
-                    for (final s in QuotationStatus.values)
-                      BizChip(
-                        label: s.label,
-                        color: quotationStatusColor(context, s),
-                        selected: _status == s,
-                        onTap: () => setState(() => _status = s),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
                 if (visible.isEmpty)
-                  BizEmptyState(
-                    icon3d: 'invoice',
-                    title: provider.quotations.isEmpty
-                        ? 'هنوز پیش‌فاکتوری ثبت نشده'
-                        : 'پیش‌فاکتوری پیدا نشد',
-                    message: provider.quotations.isEmpty
-                        ? 'برای مشتری پیش‌فاکتور صادر کنید و با یک ضربه به فاکتور تبدیلش کنید.'
-                        : 'فیلتر یا جستجو را تغییر دهید.',
-                    actionLabel: provider.quotations.isEmpty
-                        ? 'صدور پیش‌فاکتور'
-                        : null,
-                    onAction: provider.quotations.isEmpty
-                        ? () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const QuotationFormPage(),
-                            ),
-                          )
-                        : null,
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: SliverToBoxAdapter(
+                      child: BizEmptyState(
+                        icon3d: 'invoice',
+                        title: provider.quotations.isEmpty
+                            ? 'هنوز پیش‌فاکتوری ثبت نشده'
+                            : 'پیش‌فاکتوری پیدا نشد',
+                        message: provider.quotations.isEmpty
+                            ? 'برای مشتری پیش‌فاکتور صادر کنید و با یک ضربه به فاکتور تبدیلش کنید.'
+                            : 'فیلتر یا جستجو را تغییر دهید.',
+                        actionLabel: provider.quotations.isEmpty
+                            ? 'صدور پیش‌فاکتور'
+                            : null,
+                        onAction: provider.quotations.isEmpty
+                            ? () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const QuotationFormPage(),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
                   )
                 else
-                  for (var i = 0; i < visible.length; i++) ...[
-                    StaggeredEntrance(
-                      index: i,
-                      child: _card(visible[i], provider),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: SliverList.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (context, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: StaggeredEntrance(
+                          index: i,
+                          child: _card(visible[i], provider),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                  ],
+                  ),
               ],
             ),
     );

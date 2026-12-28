@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
@@ -37,10 +38,26 @@ class _ChecksPageState extends State<ChecksPage> {
   CheckStatus? _status;
   bool _onlyUpcoming = false;
   String _query = '';
+
+  Timer? _searchDebounce;
+
+  void _onQueryChanged(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _query = query);
+    });
+  }
+
   final _searchController = TextEditingController();
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -286,160 +303,188 @@ class _ChecksPageState extends State<ChecksPage> {
       title: 'چک‌ها',
       body: !provider.loaded
           ? const BizSkeletonList()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              children: [
-                BizHero(
-                  title: 'چک‌های نزدیک',
-                  subtitle:
-                      'جمع چک‌های نزدیک سررسید و سررسیدگذشته · یادآوری '
-                      '${FaNum.ofInt(provider.checkReminderDays)} روز قبل فعال است',
-                  trailing: const Biz3dIcon('license', size: 76),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  sliver: SliverList.list(
                     children: [
-                      CounterText(
-                        value: provider.upcomingChecksTotal,
-                        money: true,
-                        style: lalezar(28, BizColors.lime),
+                      BizHero(
+                        title: 'چک‌های نزدیک',
+                        subtitle:
+                            'جمع چک‌های نزدیک سررسید و سررسیدگذشته · یادآوری '
+                            '${FaNum.ofInt(provider.checkReminderDays)} روز قبل فعال است',
+                        trailing: const Biz3dIcon('license', size: 76),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            CounterText(
+                              value: provider.upcomingChecksTotal,
+                              money: true,
+                              style: lalezar(28, BizColors.lime),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                _heroGlassBox(
+                                  'دریافتی در انتظار',
+                                  provider.pendingReceivedChecksTotal,
+                                  HugeIcons.strokeRoundedMoneyReceive01,
+                                ),
+                                const SizedBox(width: 9),
+                                _heroGlassBox(
+                                  'پرداختی در انتظار',
+                                  provider.pendingIssuedChecksTotal,
+                                  HugeIcons.strokeRoundedMoneySend01,
+                                ),
+                                const SizedBox(width: 9),
+                                _heroGlassBox(
+                                  'سررسیدگذشته',
+                                  provider.overdueChecksTotal,
+                                  HugeIcons.strokeRoundedAlert02,
+                                  danger: provider.overdueChecksTotal > 0,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          _heroGlassBox(
-                            'دریافتی در انتظار',
-                            provider.pendingReceivedChecksTotal,
-                            HugeIcons.strokeRoundedMoneyReceive01,
-                          ),
-                          const SizedBox(width: 9),
-                          _heroGlassBox(
-                            'پرداختی در انتظار',
-                            provider.pendingIssuedChecksTotal,
-                            HugeIcons.strokeRoundedMoneySend01,
-                          ),
-                          const SizedBox(width: 9),
-                          _heroGlassBox(
-                            'سررسیدگذشته',
-                            provider.overdueChecksTotal,
-                            HugeIcons.strokeRoundedAlert02,
-                            danger: provider.overdueChecksTotal > 0,
-                          ),
-                        ],
+                      const SizedBox(height: 14),
+                      _reminderBanner(provider),
+                      const SizedBox(height: 14),
+                      DatadateInlineGlassSearch(
+                        controller: _searchController,
+                        hint: 'جستجو: مشتری، بانک یا شماره چک',
+                        onChanged: _onQueryChanged,
                       ),
+                      const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            BizChip(
+                              label: 'همه',
+                              icon: HugeIcons.strokeRoundedMoney01,
+                              color: pal.textSecondary,
+                              selected:
+                                  _direction == null &&
+                                  _status == null &&
+                                  !_onlyUpcoming,
+                              onTap: () => setState(() {
+                                _direction = null;
+                                _status = null;
+                                _onlyUpcoming = false;
+                              }),
+                            ),
+                            const SizedBox(width: 8),
+                            for (final d in CheckDirection.values) ...[
+                              BizChip(
+                                label: d.label,
+                                icon: d == CheckDirection.received
+                                    ? HugeIcons.strokeRoundedMoneyReceive01
+                                    : HugeIcons.strokeRoundedMoneySend01,
+                                color: BizColors.limeDeep,
+                                selected: _direction == d,
+                                onTap: () => setState(
+                                  () => _direction = _direction == d ? null : d,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            for (final s in CheckStatus.values) ...[
+                              BizChip(
+                                label: s.label,
+                                icon: _statusIcon(s),
+                                color: _statusColor(s),
+                                selected: _status == s,
+                                onTap: () => setState(
+                                  () => _status = _status == s ? null : s,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            BizChip(
+                              label: 'نزدیک سررسید',
+                              icon: HugeIcons.strokeRoundedNotification01,
+                              color: pal.warning,
+                              selected: _onlyUpcoming,
+                              onTap: () => setState(
+                                () => _onlyUpcoming = !_onlyUpcoming,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                _reminderBanner(provider),
-                const SizedBox(height: 14),
-                DatadateInlineGlassSearch(
-                  controller: _searchController,
-                  hint: 'جستجو: مشتری، بانک یا شماره چک',
-                  onChanged: (v) => setState(() => _query = v.trim()),
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      BizChip(
-                        label: 'همه',
-                        icon: HugeIcons.strokeRoundedMoney01,
-                        color: pal.textSecondary,
-                        selected:
-                            _direction == null &&
-                            _status == null &&
-                            !_onlyUpcoming,
-                        onTap: () => setState(() {
-                          _direction = null;
-                          _status = null;
-                          _onlyUpcoming = false;
-                        }),
-                      ),
-                      const SizedBox(width: 8),
-                      for (final d in CheckDirection.values) ...[
-                        BizChip(
-                          label: d.label,
-                          icon: d == CheckDirection.received
-                              ? HugeIcons.strokeRoundedMoneyReceive01
-                              : HugeIcons.strokeRoundedMoneySend01,
-                          color: BizColors.limeDeep,
-                          selected: _direction == d,
-                          onTap: () => setState(
-                            () => _direction = _direction == d ? null : d,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      for (final s in CheckStatus.values) ...[
-                        BizChip(
-                          label: s.label,
-                          icon: _statusIcon(s),
-                          color: _statusColor(s),
-                          selected: _status == s,
-                          onTap: () =>
-                              setState(() => _status = _status == s ? null : s),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      BizChip(
-                        label: 'نزدیک سررسید',
-                        icon: HugeIcons.strokeRoundedNotification01,
-                        color: pal.warning,
-                        selected: _onlyUpcoming,
-                        onTap: () =>
-                            setState(() => _onlyUpcoming = !_onlyUpcoming),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
                 if (visible.isEmpty)
-                  BizEmptyState(
-                    icon3d: 'license',
-                    title: provider.checks.isEmpty
-                        ? 'هنوز چکی ثبت نشده'
-                        : 'چکی با این فیلترها نیست',
-                    message: provider.checks.isEmpty
-                        ? 'چک دریافتی یا پرداختی را با سررسید شمسی ثبت کنید تا یادآوری بگیرید.'
-                        : 'فیلترها را تغییر دهید.',
-                    actionLabel: provider.checks.isEmpty ? 'ثبت چک' : null,
-                    onAction: provider.checks.isEmpty ? _createCheck : null,
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverToBoxAdapter(
+                      child: BizEmptyState(
+                        icon3d: 'license',
+                        title: provider.checks.isEmpty
+                            ? 'هنوز چکی ثبت نشده'
+                            : 'چکی با این فیلترها نیست',
+                        message: provider.checks.isEmpty
+                            ? 'چک دریافتی یا پرداختی را با سررسید شمسی ثبت کنید تا یادآوری بگیرید.'
+                            : 'فیلترها را تغییر دهید.',
+                        actionLabel: provider.checks.isEmpty ? 'ثبت چک' : null,
+                        onAction: provider.checks.isEmpty ? _createCheck : null,
+                      ),
+                    ),
                   )
                 else
-                  for (var i = 0; i < visible.length; i++) ...[
-                    StaggeredEntrance(
-                      index: i,
-                      child: _checkCard(visible[i], provider),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                const SectionTitle('یادآوری سررسید'),
-                BizCard(
-                  glass: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final days in [0, 1, 3, 7, 14])
-                            BizChip(
-                              label: days == 0
-                                  ? 'فقط سررسیدگذشته'
-                                  : '${FaNum.ofInt(days)} روز قبل',
-                              icon: HugeIcons.strokeRoundedNotification01,
-                              color: BizColors.limeDeep,
-                              selected: provider.checkReminderDays == days,
-                              onTap: () => provider.setCheckReminderDays(days),
-                            ),
-                        ],
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (context, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: StaggeredEntrance(
+                          index: i,
+                          child: _checkCard(visible[i], provider),
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'یادآوری در این نسخه درون‌برنامه‌ای است و هنگام باز کردن برنامه نمایش داده می‌شود؛ اعلان سیستمی گوشی فعال نیست.',
-                        style: vazir(12, pal.textSecondary),
+                    ),
+                  ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                  sliver: SliverList.list(
+                    children: [
+                      const SectionTitle('یادآوری سررسید'),
+                      BizCard(
+                        glass: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final days in [0, 1, 3, 7, 14])
+                                  BizChip(
+                                    label: days == 0
+                                        ? 'فقط سررسیدگذشته'
+                                        : '${FaNum.ofInt(days)} روز قبل',
+                                    icon: HugeIcons.strokeRoundedNotification01,
+                                    color: BizColors.limeDeep,
+                                    selected:
+                                        provider.checkReminderDays == days,
+                                    onTap: () =>
+                                        provider.setCheckReminderDays(days),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'یادآوری در این نسخه درون‌برنامه‌ای است و هنگام باز کردن برنامه نمایش داده می‌شود؛ اعلان سیستمی گوشی فعال نیست.',
+                              style: vazir(12, pal.textSecondary),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

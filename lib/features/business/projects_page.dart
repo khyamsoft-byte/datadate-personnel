@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -208,10 +209,26 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   String _query = '';
+
+  Timer? _searchDebounce;
+
+  void _onQueryChanged(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _query = query);
+    });
+  }
+
   final _searchController = TextEditingController();
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -260,120 +277,137 @@ class _ProjectsPageState extends State<ProjectsPage> {
       ],
       body: !provider.loaded
           ? const BizSkeletonList()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              children: [
-                BizHero(
-                  title: 'سود خالص پروژه‌ها',
-                  subtitle:
-                      '${FaNum.ofInt(provider.projects.length)} پروژه · '
-                      '${FaNum.ofInt(provider.activeProjectsCount)} در حال اجرا',
-                  trailing: const Biz3dIcon('dashboard', size: 76),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  sliver: SliverList.list(
                     children: [
-                      CounterText(
-                        value: provider.totalProjectsProfit,
-                        money: true,
-                        style: lalezar(
-                          28,
-                          provider.totalProjectsProfit >= 0
-                              ? BizColors.lime
-                              : const Color(0xFFFF9D9D),
+                      BizHero(
+                        title: 'سود خالص پروژه‌ها',
+                        subtitle:
+                            '${FaNum.ofInt(provider.projects.length)} پروژه · '
+                            '${FaNum.ofInt(provider.activeProjectsCount)} در حال اجرا',
+                        trailing: const Biz3dIcon('dashboard', size: 76),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            CounterText(
+                              value: provider.totalProjectsProfit,
+                              money: true,
+                              style: lalezar(
+                                28,
+                                provider.totalProjectsProfit >= 0
+                                    ? BizColors.lime
+                                    : const Color(0xFFFF9D9D),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                _heroGlassBox(
+                                  'درآمد پروژه‌ها',
+                                  provider.totalProjectsIncome,
+                                  HugeIcons.strokeRoundedMoneyReceive01,
+                                ),
+                                const SizedBox(width: 9),
+                                _heroGlassBox(
+                                  'مواد اولیه',
+                                  provider.totalProjectsMaterialsCost,
+                                  HugeIcons.strokeRoundedPackage,
+                                ),
+                                const SizedBox(width: 9),
+                                _heroGlassBox(
+                                  'هزینه پرسنل',
+                                  provider.totalProjectsPersonnelCost,
+                                  HugeIcons.strokeRoundedUserGroup,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          _heroGlassBox(
-                            'درآمد پروژه‌ها',
-                            provider.totalProjectsIncome,
-                            HugeIcons.strokeRoundedMoneyReceive01,
+                      const SizedBox(height: 14),
+                      DatadateInlineGlassSearch(
+                        controller: _searchController,
+                        hint: 'جستجو: نام پروژه یا مشتری',
+                        onChanged: _onQueryChanged,
+                      ),
+                      const SizedBox(height: 10),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          children: [
+                            for (final f in _ProjectFilter.values) ...[
+                              BizChip(
+                                label: f.label,
+                                icon: f.icon,
+                                color: BizColors.limeDeep,
+                                selected: _filter == f,
+                                onTap: () => setState(() => _filter = f),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                          ],
+                        ),
+                      ),
+                      SectionTitle(
+                        _filter == _ProjectFilter.topProfit
+                            ? 'رتبه‌بندی سود پروژه‌ها'
+                            : 'پروژه‌ها',
+                        action: Text(
+                          'رتبه‌بندی سود',
+                          style: vazir(
+                            12,
+                            BizColors.limeDeep,
+                            weight: FontWeight.w700,
                           ),
-                          const SizedBox(width: 9),
-                          _heroGlassBox(
-                            'مواد اولیه',
-                            provider.totalProjectsMaterialsCost,
-                            HugeIcons.strokeRoundedPackage,
-                          ),
-                          const SizedBox(width: 9),
-                          _heroGlassBox(
-                            'هزینه پرسنل',
-                            provider.totalProjectsPersonnelCost,
-                            HugeIcons.strokeRoundedUserGroup,
-                          ),
-                        ],
+                        ),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                DatadateInlineGlassSearch(
-                  controller: _searchController,
-                  hint: 'جستجو: نام پروژه یا مشتری',
-                  onChanged: (v) => setState(() => _query = v.trim()),
-                ),
-                const SizedBox(height: 10),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Row(
-                    children: [
-                      for (final f in _ProjectFilter.values) ...[
-                        BizChip(
-                          label: f.label,
-                          icon: f.icon,
-                          color: BizColors.limeDeep,
-                          selected: _filter == f,
-                          onTap: () => setState(() => _filter = f),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                    ],
-                  ),
-                ),
-                SectionTitle(
-                  _filter == _ProjectFilter.topProfit
-                      ? 'رتبه‌بندی سود پروژه‌ها'
-                      : 'پروژه‌ها',
-                  action: Text(
-                    'رتبه‌بندی سود',
-                    style: vazir(
-                      12,
-                      BizColors.limeDeep,
-                      weight: FontWeight.w700,
-                    ),
                   ),
                 ),
                 if (ranking.isEmpty)
-                  BizEmptyState(
-                    icon3d: 'dashboard',
-                    title: provider.projects.isEmpty
-                        ? 'هنوز پروژه‌ای ثبت نشده'
-                        : 'پروژه‌ای پیدا نشد',
-                    message: provider.projects.isEmpty
-                        ? 'پروژه بسازید، مواد و هزینه پرسنل را ثبت کنید و سود را زنده ببینید.'
-                        : 'فیلتر یا جستجو را تغییر دهید.',
-                    actionLabel: provider.projects.isEmpty
-                        ? 'ساخت پروژه'
-                        : null,
-                    onAction: provider.projects.isEmpty
-                        ? () => showProjectFormDialog(context)
-                        : null,
-                  )
-                else
-                  for (var i = 0; i < ranking.length; i++) ...[
-                    StaggeredEntrance(
-                      index: i,
-                      child: _projectCard(
-                        ranking[i],
-                        rank: _filter == _ProjectFilter.topProfit
-                            ? i + 1
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: SliverToBoxAdapter(
+                      child: BizEmptyState(
+                        icon3d: 'dashboard',
+                        title: provider.projects.isEmpty
+                            ? 'هنوز پروژه‌ای ثبت نشده'
+                            : 'پروژه‌ای پیدا نشد',
+                        message: provider.projects.isEmpty
+                            ? 'پروژه بسازید، مواد و هزینه پرسنل را ثبت کنید و سود را زنده ببینید.'
+                            : 'فیلتر یا جستجو را تغییر دهید.',
+                        actionLabel: provider.projects.isEmpty
+                            ? 'ساخت پروژه'
+                            : null,
+                        onAction: provider.projects.isEmpty
+                            ? () => showProjectFormDialog(context)
                             : null,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                  ],
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: SliverList.builder(
+                      itemCount: ranking.length,
+                      itemBuilder: (context, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: StaggeredEntrance(
+                          index: i,
+                          child: _projectCard(
+                            ranking[i],
+                            rank: _filter == _ProjectFilter.topProfit
+                                ? i + 1
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
     );

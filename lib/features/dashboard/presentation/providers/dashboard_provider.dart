@@ -146,13 +146,22 @@ class DashboardProvider extends ChangeNotifier {
   DashboardPeriod _period = DashboardPeriod.today;
   DashboardPeriod get period => _period;
 
+  /// کش شاخص‌های تجمیعی فاکتورها؛ با اعلان کسب‌وکار/دیتابیس، تغییر
+  /// بازه یا عوض‌شدن روز باطل می‌شود و در نخستین خواندن بعدی، یک‌جا
+  /// و با یک بار محاسبهٔ بازهٔ زمانی دوباره ساخته می‌شود.
+  _DashboardAggregates? _aggregatesCache;
+
   void setPeriod(DashboardPeriod value) {
     if (_period == value) return;
     _period = value;
+    _aggregatesCache = null;
     notifyListeners();
   }
 
-  void _forward() => notifyListeners();
+  void _forward() {
+    _aggregatesCache = null;
+    notifyListeners();
+  }
 
   @override
   void dispose() {
@@ -166,104 +175,176 @@ class DashboardProvider extends ChangeNotifier {
   Future<void> retry() => _business.load();
 
   // ------------------------------------------------------------ فروش و فاکتور
-  List<Invoice> get _periodInvoices =>
-      _business.invoices.where((i) => _period.contains(i.issuedAt)).toList();
+  /// شاخص‌های تجمیعی، یک‌جا محاسبه و کش می‌شوند تا هر بازسازی پیشخوان
+  /// دوباره روی همهٔ فاکتورها و پرداخت‌ها حلقه نزند. بازهٔ دوره و بازهٔ
+  /// امروز در هر محاسبه فقط یک بار ساخته می‌شوند، نه برای هر رکورد.
+  /// ترتیب جمع‌ها دقیقاً مثل محاسبهٔ مستقیم قبلی است (ترتیب فاکتورها و
+  /// زیردستهٔ پرداخت‌های هر فاکتور حفظ می‌شود) تا مقادیر عوض نشوند.
+  _DashboardAggregates get _aggregates {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final cached = _aggregatesCache;
+    if (cached != null && cached.period == _period && cached.day == day) {
+      return cached;
+    }
+    final built = _buildAggregates(now, day);
+    _aggregatesCache = built;
+    return built;
+  }
+
+  _DashboardAggregates _buildAggregates(DateTime now, DateTime day) {
+    final periodRange = _period.range(now);
+    final todayRange = DashboardPeriod.today.range(now);
+    bool inRange(DateTime value, ({DateTime start, DateTime end}) range) =>
+        !value.isBefore(range.start) && value.isBefore(range.end);
+
+    final periodInvoices = <Invoice>[];
+    final openInvoices = <Invoice>[];
+    final overdueInvoices = <Invoice>[];
+    num periodSales = 0;
+    num periodCollected = 0;
+    num periodRemaining = 0;
+    num todaySales = 0;
+    var todayInvoiceCount = 0;
+    var paidCount = 0, partialCount = 0, unpaidCount = 0;
+    final weekTotals = List<num>.filled(7, 0);
+    final todayUtc = DateTime.utc(day.year, day.month, day.day);
+
+    for (final invoice in _business.invoices) {
+      final issuedAt = invoice.issuedAt;
+      final grandTotal = invoice.grandTotal;
+      final remaining = invoice.remaining;
+      final effectiveStatus = invoice.effectiveStatus;
+
+      if (inRange(issuedAt, periodRange)) {
+        periodInvoices.add(invoice);
+        periodSales += grandTotal;
+        periodRemaining += remaining;
+        switch (effectiveStatus) {
+          case InvoiceStatus.paid:
+            paidCount++;
+          case InvoiceStatus.partial:
+            partialCount++;
+          case InvoiceStatus.unpaid:
+            unpaidCount++;
+          case InvoiceStatus.draft:
+            break;
+        }
+      }
+
+      // دریافتی بازه از همهٔ فاکتورها؛ جمع پرداخت‌های هر فاکتور جدا
+      // حساب و بعد به کل اضافه می‌شود، مثل محاسبهٔ قبلی.
+      num collected = 0;
+      for (final payment in invoice.payments) {
+        if (inRange(payment.date, periodRange)) collected += payment.amount;
+      }
+      periodCollected += collected;
+
+      if (inRange(issuedAt, todayRange)) {
+        todaySales += grandTotal;
+        todayInvoiceCount++;
+      }
+
+      if (effectiveStatus == InvoiceStatus.unpaid ||
+          effectiveStatus == InvoiceStatus.partial) {
+        openInvoices.add(invoice);
+      }
+
+      // همان شرط Invoice.isOverdue، با «اکنون» یکسان برای همهٔ رکوردها.
+      final dueAt = invoice.dueAt;
+      if (dueAt != null &&
+          remaining > 0 &&
+          invoice.status != InvoiceStatus.draft &&
+          dueAt.isBefore(now)) {
+        overdueInvoices.add(invoice);
+      }
+
+      // فروش ۷ روز اخیر: سطل هر روز بر اساس تاریخ تقویمی صدور.
+      final offsetDays = todayUtc
+          .difference(DateTime.utc(issuedAt.year, issuedAt.month, issuedAt.day))
+          .inDays;
+      if (offsetDays >= 0 && offsetDays <= 6) {
+        weekTotals[6 - offsetDays] += grandTotal;
+      }
+    }
+
+    openInvoices.sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+    overdueInvoices.sort(
+      (a, b) => (a.dueAt ?? a.issuedAt).compareTo(b.dueAt ?? b.issuedAt),
+    );
+    final overdueRemaining = overdueInvoices.fold<num>(
+      0,
+      (sum, i) => sum + i.remaining,
+    );
+
+    final weekSales = List<WeekDaySales>.unmodifiable([
+      for (var offset = 6; offset >= 0; offset--)
+        WeekDaySales(
+          date: day.subtract(Duration(days: offset)),
+          total: weekTotals[6 - offset],
+          isToday: offset == 0,
+        ),
+    ]);
+
+    return _DashboardAggregates(
+      period: _period,
+      day: day,
+      periodInvoices: List<Invoice>.unmodifiable(periodInvoices),
+      periodSales: periodSales,
+      periodCollected: periodCollected,
+      periodRemaining: periodRemaining,
+      todaySales: todaySales,
+      todayInvoiceCount: todayInvoiceCount,
+      openInvoices: List<Invoice>.unmodifiable(openInvoices),
+      overdueInvoices: List<Invoice>.unmodifiable(overdueInvoices),
+      overdueRemaining: overdueRemaining,
+      paymentStatusCounts: (
+        paid: paidCount,
+        partial: partialCount,
+        unpaid: unpaidCount,
+      ),
+      weekSales: weekSales,
+      weekSalesTotal: weekSales.fold<num>(0, (sum, d) => sum + d.total),
+    );
+  }
+
+  List<Invoice> get _periodInvoices => _aggregates.periodInvoices;
 
   /// فروش بازهٔ انتخاب‌شده = جمع مبلغ نهایی فاکتورهای صادرشده در بازه.
-  num get periodSales =>
-      _periodInvoices.fold<num>(0, (sum, i) => sum + i.grandTotal);
+  num get periodSales => _aggregates.periodSales;
 
   int get periodInvoiceCount => _periodInvoices.length;
 
   /// دریافتی بازه = جمع پرداخت‌های ثبت‌شده با تاریخ داخل بازه.
-  num get periodCollected => _business.invoices.fold<num>(
-    0,
-    (sum, i) =>
-        sum +
-        i.payments
-            .where((p) => _period.contains(p.date))
-            .fold<num>(0, (s, p) => s + p.amount),
-  );
+  num get periodCollected => _aggregates.periodCollected;
 
   /// ماندهٔ فاکتورهای صادرشده در بازه.
-  num get periodRemaining =>
-      _periodInvoices.fold<num>(0, (sum, i) => sum + i.remaining);
+  num get periodRemaining => _aggregates.periodRemaining;
 
   /// فروش امروز (مستقل از فیلتر، برای برچسب هیرو وقتی بازه «امروز» است).
-  num get todaySales => _business.invoices
-      .where((i) => DashboardPeriod.today.contains(i.issuedAt))
-      .fold<num>(0, (sum, i) => sum + i.grandTotal);
+  num get todaySales => _aggregates.todaySales;
 
   /// تعداد فاکتورهای صادرشدهٔ امروز (برای زبانهٔ خلاصهٔ هیرو).
-  int get todayInvoiceCount => _business.invoices
-      .where((i) => DashboardPeriod.today.contains(i.issuedAt))
-      .length;
+  int get todayInvoiceCount => _aggregates.todayInvoiceCount;
 
   /// فاکتورهای باز (پرداخت‌نشده یا نیمه‌پرداخت)، جدیدترین اول.
-  List<Invoice> get openInvoices {
-    final list =
-        _business.invoices
-            .where(
-              (i) =>
-                  i.effectiveStatus == InvoiceStatus.unpaid ||
-                  i.effectiveStatus == InvoiceStatus.partial,
-            )
-            .toList()
-          ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
-    return list;
-  }
+  List<Invoice> get openInvoices => _aggregates.openInvoices;
 
   int get openInvoiceCount => openInvoices.length;
 
   /// فاکتورهای سررسیدگذشته و جمع ماندهٔ آن‌ها.
-  List<Invoice> get overdueInvoices =>
-      _business.invoices.where((i) => i.isOverdue).toList()..sort(
-        (a, b) => (a.dueAt ?? a.issuedAt).compareTo(b.dueAt ?? b.issuedAt),
-      );
+  List<Invoice> get overdueInvoices => _aggregates.overdueInvoices;
 
-  num get overdueRemaining =>
-      overdueInvoices.fold<num>(0, (sum, i) => sum + i.remaining);
+  num get overdueRemaining => _aggregates.overdueRemaining;
 
   /// توزیع وضعیت پرداخت فاکتورهای بازه (برای نوارهای وضعیت).
-  ({int paid, int partial, int unpaid}) get paymentStatusCounts {
-    var paid = 0, partial = 0, unpaid = 0;
-    for (final invoice in _periodInvoices) {
-      switch (invoice.effectiveStatus) {
-        case InvoiceStatus.paid:
-          paid++;
-        case InvoiceStatus.partial:
-          partial++;
-        case InvoiceStatus.unpaid:
-          unpaid++;
-        case InvoiceStatus.draft:
-          break;
-      }
-    }
-    return (paid: paid, partial: partial, unpaid: unpaid);
-  }
+  ({int paid, int partial, int unpaid}) get paymentStatusCounts =>
+      _aggregates.paymentStatusCounts;
 
   /// فروش ۷ روز اخیر (امروز آخرین ستون).
-  List<WeekDaySales> get weekSales {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return [
-      for (var offset = 6; offset >= 0; offset--)
-        () {
-          final day = today.subtract(Duration(days: offset));
-          final total = _business.invoices
-              .where(
-                (i) =>
-                    i.issuedAt.year == day.year &&
-                    i.issuedAt.month == day.month &&
-                    i.issuedAt.day == day.day,
-              )
-              .fold<num>(0, (sum, i) => sum + i.grandTotal);
-          return WeekDaySales(date: day, total: total, isToday: offset == 0);
-        }(),
-    ];
-  }
+  List<WeekDaySales> get weekSales => _aggregates.weekSales;
 
-  num get weekSalesTotal => weekSales.fold<num>(0, (sum, d) => sum + d.total);
+  num get weekSalesTotal => _aggregates.weekSalesTotal;
 
   // ------------------------------------------------------------ پرسنل و حضور
   List<Employee> get employees => _db.employees;
@@ -582,4 +663,43 @@ class DashboardProvider extends ChangeNotifier {
   SubscriptionPlan get plan => _business.plan;
   bool get isTrialActive => _business.isTrialActive;
   int get trialDaysLeft => _business.trialDaysLeft;
+}
+
+/// نتیجهٔ یک محاسبهٔ شاخص‌های تجمیعی پیشخوان برای یک بازه و یک روز مشخص.
+/// فهرست‌ها تغییرناپذیرند تا مصرف‌کننده کش را خراب نکند.
+class _DashboardAggregates {
+  const _DashboardAggregates({
+    required this.period,
+    required this.day,
+    required this.periodInvoices,
+    required this.periodSales,
+    required this.periodCollected,
+    required this.periodRemaining,
+    required this.todaySales,
+    required this.todayInvoiceCount,
+    required this.openInvoices,
+    required this.overdueInvoices,
+    required this.overdueRemaining,
+    required this.paymentStatusCounts,
+    required this.weekSales,
+    required this.weekSalesTotal,
+  });
+
+  final DashboardPeriod period;
+
+  /// روز محلی محاسبه؛ با عوض‌شدن روز کش باطل می‌شود.
+  final DateTime day;
+
+  final List<Invoice> periodInvoices;
+  final num periodSales;
+  final num periodCollected;
+  final num periodRemaining;
+  final num todaySales;
+  final int todayInvoiceCount;
+  final List<Invoice> openInvoices;
+  final List<Invoice> overdueInvoices;
+  final num overdueRemaining;
+  final ({int paid, int partial, int unpaid}) paymentStatusCounts;
+  final List<WeekDaySales> weekSales;
+  final num weekSalesTotal;
 }

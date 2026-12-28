@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +31,16 @@ import 'features/settings/presentation/providers/business_settings_provider.dart
 import 'features/business/business_provider.dart';
 import 'features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'features/cloud/supabase_config_store.dart';
+
+/// مقداردهی Supabase در پس‌زمینه، بعد از اولین فریم. نتیجه‌اش شروع
+/// برنامه را نگه نمی‌دارد؛ اگر تنظیم نشده باشد یا خطا بدهد، حالت
+/// آفلاین دیتادیت سر جایش می‌ماند.
+Future<void> _initializeSupabaseInBackground() async {
+  await SupabaseService.initialize();
+  try {
+    await SupabaseConfigStore.instance.initializeIfConfigured();
+  } catch (_) {}
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,11 +75,13 @@ Future<void> main() async {
     }
   };
 
-  // Supabase is opt-in and initialized locally only. No network request is
-  // required for startup; if configuration or local session restoration fails,
-  // the app continues in its دیتادیت offline mode.
-  await SupabaseService.initialize();
-  try { await SupabaseConfigStore.instance.initializeIfConfigured(); } catch (_) {}
+  // Supabase is opt-in and must not block the first frame: startup never
+  // awaits it. Initialization starts unawaited after the first frame, and
+  // the repositories below are built with the offline/local fallback, so
+  // the app is fully usable even if Supabase is unconfigured or fails.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_initializeSupabaseInBackground());
+  });
 
   if (!kIsWeb) {
     try {

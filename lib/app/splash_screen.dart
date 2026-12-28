@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 /// اسپلش شروع دیتادیت: «DateTime» با پاپ فنری می‌آید و به
 /// «دیتادیت / DataDate» تبدیل می‌شود، بعد محو می‌شود.
 /// در هیچ جای دیگر رابط کاربری برند DateTime دیده نمی‌شود.
+///
+/// حداکثر حدود ۱٫۱ ثانیه طول می‌کشد و با یک ضربه (تپ) هم رد می‌شود؛
+/// فازهای انیمیشن درصدی از کل مدت‌اند، پس با کوتاه‌شدن مدت،
+/// نسبت فازها به‌صورت متناسب حفظ می‌شود.
 class DataDateSplash extends StatefulWidget {
   const DataDateSplash({super.key, required this.onDone});
 
@@ -18,7 +22,7 @@ class _DataDateSplashState extends State<DataDateSplash>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1900),
+    duration: const Duration(milliseconds: 1100),
   );
 
   bool _finished = false;
@@ -40,6 +44,7 @@ class _DataDateSplashState extends State<DataDateSplash>
   void _finish() {
     if (_finished || !mounted) return;
     _finished = true;
+    _controller.stop();
     widget.onDone();
   }
 
@@ -156,6 +161,17 @@ class _DataDateSplashState extends State<DataDateSplash>
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                    ),
+                    // ضربه روی هر جای اسپلش، آن را رد می‌کند.
+                    Positioned.fill(
+                      child: Semantics(
+                        button: true,
+                        label: 'رد کردن اسپلش',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _finish,
                         ),
                       ),
                     ),

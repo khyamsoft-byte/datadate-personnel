@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
@@ -67,6 +68,20 @@ class _InventoryPageState extends State<InventoryPage> {
   late int _tab = widget.initialTab;
   String _query = '';
 
+  Timer? _searchDebounce;
+
+  void _onQueryChanged(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _query = query);
+    });
+  }
+
   /// null = همه پوشه‌ها، '' = بدون پوشه، وگرنه شناسهٔ پوشه.
   String? _folderFilter;
   bool _archivedTab = false;
@@ -83,6 +98,12 @@ class _InventoryPageState extends State<InventoryPage> {
             ? _pickProductForMovement(context.read<BusinessSuiteProvider>())
             : _productForm(),
       );
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 
   @override
@@ -606,19 +627,25 @@ class _InventoryPageState extends State<InventoryPage> {
       title: _tab == 0 ? 'کالا و انبار' : 'گردش انبار',
       body: !provider.loaded
           ? const BizSkeletonList()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
-              children: [
-                Text(
-                  _tab == 0
-                      ? '${FaNum.ofInt(activeCount)} کالا'
-                            '${low.isEmpty ? '' : ' · ${FaNum.ofInt(low.length)} کالا کم‌موجود'}'
-                      : 'ورود و خروج کالا',
-                  style: vazir(12.5, pal.textSecondary),
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  sliver: SliverList.list(
+                    children: [
+                      Text(
+                        _tab == 0
+                            ? '${FaNum.ofInt(activeCount)} کالا'
+                                  '${low.isEmpty ? '' : ' · ${FaNum.ofInt(low.length)} کالا کم‌موجود'}'
+                            : 'ورود و خروج کالا',
+                        style: vazir(12.5, pal.textSecondary),
+                      ),
+                      const SizedBox(height: 12),
+                      _mainTabs(pal),
+                      const SizedBox(height: 14),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 12),
-                _mainTabs(pal),
-                const SizedBox(height: 14),
                 if (_tab == 0)
                   ..._productsTab(provider, low)
                 else
@@ -716,217 +743,274 @@ class _InventoryPageState extends State<InventoryPage> {
     final hasUnfiled = provider.inventory.any((e) => e.folderId == null);
 
     return [
-      AnimatedSearchBottomBorder(
-        child: TextField(
-          onChanged: (v) => setState(() => _query = v.trim()),
-          style: vazir(14, pal.textPrimary),
-          decoration: InputDecoration(
-            hintText: 'جستجو در نام کالا یا بارکد…',
-            hintStyle: vazir(13, pal.textMuted),
-            prefixIcon: SizedBox(
-              width: 44,
-              height: 44,
-              child: Center(
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedSearch01,
-                  color: pal.textMuted,
-                  size: 20,
-                ),
-              ),
-            ),
-            prefixIconConstraints: const BoxConstraints(
-              maxWidth: 48,
-              maxHeight: 48,
-            ),
-            filled: true,
-            fillColor: pal.surface,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
-      ChipFilterRow(
-        children: [
-          _folderChip(
-            label: 'همه پوشه‌ها',
-            icon: HugeIcons.strokeRoundedLayers01,
-            selected: _folderFilter == null,
-            onTap: () => setState(() => _folderFilter = null),
-          ),
-          for (var i = 0; i < provider.productFolders.length; i++)
-            _folderChip(
-              label: provider.productFolders[i].name,
-              icon: _folderChipIcons[i % _folderChipIcons.length],
-              selected: _folderFilter == provider.productFolders[i].id,
-              onTap: () =>
-                  setState(() => _folderFilter = provider.productFolders[i].id),
-              onEdit: () => _folderForm(provider.productFolders[i]),
-            ),
-          if (hasUnfiled && provider.productFolders.isNotEmpty)
-            _folderChip(
-              label: 'بدون پوشه',
-              icon: HugeIcons.strokeRoundedFolder02,
-              selected: _folderFilter == '',
-              onTap: () => setState(() => _folderFilter = ''),
-            ),
-          InkWell(
-            onTap: () => _folderForm(),
-            borderRadius: BorderRadius.circular(99),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: BizColors.lime.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(
-                  color: BizColors.limeDeep.withValues(alpha: .55),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const HugeIcon(
-                    icon: HugeIcons.strokeRoundedFolderAdd,
-                    color: BizColors.limeDeep,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    'پوشه جدید',
-                    style: vazir(
-                      12.5,
-                      BizColors.limeDeep,
-                      weight: FontWeight.w800,
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverList.list(
+          children: [
+            AnimatedSearchBottomBorder(
+              child: TextField(
+                onChanged: _onQueryChanged,
+                style: vazir(14, pal.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'جستجو در نام کالا یا بارکد…',
+                  hintStyle: vazir(13, pal.textMuted),
+                  prefixIcon: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedSearch01,
+                        color: pal.textMuted,
+                        size: 20,
+                      ),
                     ),
                   ),
-                ],
+                  prefixIconConstraints: const BoxConstraints(
+                    maxWidth: 48,
+                    maxHeight: 48,
+                  ),
+                  filled: true,
+                  fillColor: pal.surface,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      _activeArchivedTabs(provider),
-      if (!_archivedTab && low.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        InkWell(
-          onTap: () => setState(() => _onlyLow = !_onlyLow),
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: pal.isDark
-                  ? pal.warning.withValues(alpha: .16)
-                  : const Color(0xFFFBF0DC),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: pal.warning.withValues(alpha: .5)),
-            ),
-            child: Row(
+            const SizedBox(height: 12),
+            ChipFilterRow(
               children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: pal.warning,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedAlert02,
-                      color: Colors.white,
-                      size: 17,
-                    ),
-                  ),
+                _folderChip(
+                  label: 'همه پوشه‌ها',
+                  icon: HugeIcons.strokeRoundedLayers01,
+                  selected: _folderFilter == null,
+                  onTap: () => setState(() => _folderFilter = null),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '${FaNum.ofInt(low.length)} کالا به حداقل موجودی رسیده‌اند',
-                    style: vazir(
-                      13,
-                      pal.isDark ? pal.warning : const Color(0xFF9A6414),
-                      weight: FontWeight.w800,
+                for (var i = 0; i < provider.productFolders.length; i++)
+                  _folderChip(
+                    label: provider.productFolders[i].name,
+                    icon: _folderChipIcons[i % _folderChipIcons.length],
+                    selected: _folderFilter == provider.productFolders[i].id,
+                    onTap: () => setState(
+                      () => _folderFilter = provider.productFolders[i].id,
                     ),
+                    onEdit: () => _folderForm(provider.productFolders[i]),
                   ),
-                ),
-                Text(
-                  _onlyLow ? 'نمایش همه' : 'مشاهده ←',
-                  style: vazir(
-                    12,
-                    pal.isDark ? pal.warning : const Color(0xFF9A6414),
-                    weight: FontWeight.w700,
+                if (hasUnfiled && provider.productFolders.isNotEmpty)
+                  _folderChip(
+                    label: 'بدون پوشه',
+                    icon: HugeIcons.strokeRoundedFolder02,
+                    selected: _folderFilter == '',
+                    onTap: () => setState(() => _folderFilter = ''),
+                  ),
+                InkWell(
+                  onTap: () => _folderForm(),
+                  borderRadius: BorderRadius.circular(99),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: BizColors.lime.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: BizColors.limeDeep.withValues(alpha: .55),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const HugeIcon(
+                          icon: HugeIcons.strokeRoundedFolderAdd,
+                          color: BizColors.limeDeep,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'پوشه جدید',
+                          style: vazir(
+                            12.5,
+                            BizColors.limeDeep,
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-        ),
-      ],
-      Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                _archivedTab ? 'کالاهای بایگانی‌شده' : 'کالاهای فعال',
-                style: lalezar(17, pal.textPrimary),
-              ),
-            ),
-            InkWell(
-              onTap: () => setState(() {
-                _sort = _ProductSort
-                    .values[(_sort.index + 1) % _ProductSort.values.length];
-              }),
-              borderRadius: BorderRadius.circular(99),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const HugeIcon(
-                      icon: HugeIcons.strokeRoundedArrowUpDown,
-                      color: BizColors.limeDeep,
-                      size: 15,
+            const SizedBox(height: 12),
+            _activeArchivedTabs(provider),
+            if (!_archivedTab && low.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () => setState(() => _onlyLow = !_onlyLow),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pal.isDark
+                        ? pal.warning.withValues(alpha: .16)
+                        : const Color(0xFFFBF0DC),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: pal.warning.withValues(alpha: .5),
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'مرتب‌سازی: ${_sort.label}',
-                      style: vazir(
-                        12,
-                        BizColors.limeDeep,
-                        weight: FontWeight.w800,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: pal.warning,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Center(
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedAlert02,
+                            color: Colors.white,
+                            size: 17,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${FaNum.ofInt(low.length)} کالا به حداقل موجودی رسیده‌اند',
+                          style: vazir(
+                            13,
+                            pal.isDark ? pal.warning : const Color(0xFF9A6414),
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _onlyLow ? 'نمایش همه' : 'مشاهده ←',
+                        style: vazir(
+                          12,
+                          pal.isDark ? pal.warning : const Color(0xFF9A6414),
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.only(top: 18, bottom: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _archivedTab ? 'کالاهای بایگانی‌شده' : 'کالاهای فعال',
+                      style: lalezar(17, pal.textPrimary),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => setState(() {
+                      _sort =
+                          _ProductSort.values[(_sort.index + 1) %
+                              _ProductSort.values.length];
+                    }),
+                    borderRadius: BorderRadius.circular(99),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedArrowUpDown,
+                            color: BizColors.limeDeep,
+                            size: 15,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'مرتب‌سازی: ${_sort.label}',
+                            style: vazir(
+                              12,
+                              BizColors.limeDeep,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
       if (visible.isEmpty)
-        _productsEmptyState(provider)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+          sliver: SliverToBoxAdapter(child: _productsEmptyState(provider)),
+        )
       else
-        BizCard(
-          padding: EdgeInsets.zero,
-          radius: 24,
-          child: Column(
-            children: [
-              for (var i = 0; i < visible.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    indent: 16,
-                    endIndent: 16,
-                    color: pal.border,
-                  ),
-                _productRow(visible[i], provider),
-              ],
-            ],
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+          sliver: SliverList.builder(
+            itemCount: visible.length,
+            itemBuilder: (context, i) => _listCardSegment(
+              index: i,
+              count: visible.length,
+              child: Column(
+                children: [
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 16,
+                      endIndent: 16,
+                      color: pal.border,
+                    ),
+                  _productRow(visible[i], provider),
+                ],
+              ),
+            ),
           ),
         ),
     ];
+  }
+
+  /// قطعهٔ کارت فهرست تنبل: همان سطح/حاشیه/گردی BizCard، ولی هر ردیف
+  /// جدا ساخته می‌شود تا SliverList.builder فقط ردیف‌های دیده‌شده را بسازد.
+  Widget _listCardSegment({
+    required int index,
+    required int count,
+    required Widget child,
+  }) {
+    final pal = context.pal;
+    final first = index == 0;
+    final last = index == count - 1;
+    final side = BorderSide(color: pal.border);
+    return Container(
+      padding: EdgeInsets.fromLTRB(0, first ? 0 : 0, 0, last ? 0 : 0),
+      decoration: BoxDecoration(
+        color: pal.surface,
+        borderRadius: BorderRadius.vertical(
+          top: first ? const Radius.circular(24) : Radius.zero,
+          bottom: last ? const Radius.circular(24) : Radius.zero,
+        ),
+        border: Border(
+          left: side,
+          right: side,
+          top: first ? side : BorderSide.none,
+          bottom: last ? side : BorderSide.none,
+        ),
+      ),
+      child: child,
+    );
   }
 
   Widget _productsEmptyState(BusinessSuiteProvider provider) {
@@ -955,11 +1039,14 @@ class _InventoryPageState extends State<InventoryPage> {
           ? 'کالای کم‌موجودی در این پوشه نیست؛ فیلتر هشدار را بردارید.'
           : 'جستجو یا پوشهٔ انتخاب‌شده را تغییر دهید.',
       actionLabel: 'نمایش همه کالاها',
-      onAction: () => setState(() {
-        _query = '';
-        _folderFilter = null;
-        _onlyLow = false;
-      }),
+      onAction: () {
+        _searchDebounce?.cancel();
+        setState(() {
+          _query = '';
+          _folderFilter = null;
+          _onlyLow = false;
+        });
+      },
     );
   }
 
@@ -1306,31 +1393,32 @@ class _InventoryPageState extends State<InventoryPage> {
               ),
               const SizedBox(height: 10),
               Flexible(
-                child: ListView(
+                child: ListView.builder(
                   shrinkWrap: true,
-                  children: [
-                    for (final item in provider.activeInventory)
-                      ListTile(
-                        title: Text(
-                          item.name,
-                          style: vazir(
-                            14,
-                            ctx.pal.textPrimary,
-                            weight: FontWeight.w700,
-                          ),
+                  itemCount: provider.activeInventory.length,
+                  itemBuilder: (ctx, i) {
+                    final item = provider.activeInventory[i];
+                    return ListTile(
+                      title: Text(
+                        item.name,
+                        style: vazir(
+                          14,
+                          ctx.pal.textPrimary,
+                          weight: FontWeight.w700,
                         ),
-                        subtitle: Text(
-                          'موجودی ${FaNum.convert(amountText(item.stockQty))} ${item.unit}',
-                          style: vazir(12, ctx.pal.textSecondary),
-                        ),
-                        trailing: HugeIcon(
-                          icon: HugeIcons.strokeRoundedArrowUpDown,
-                          color: BizColors.limeDeep,
-                          size: 20,
-                        ),
-                        onTap: () => Navigator.pop(ctx, item),
                       ),
-                  ],
+                      subtitle: Text(
+                        'موجودی ${FaNum.convert(amountText(item.stockQty))} ${item.unit}',
+                        style: vazir(12, ctx.pal.textSecondary),
+                      ),
+                      trailing: HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowUpDown,
+                        color: BizColors.limeDeep,
+                        size: 20,
+                      ),
+                      onTap: () => Navigator.pop(ctx, item),
+                    );
+                  },
                 ),
               ),
             ],
@@ -1349,179 +1437,215 @@ class _InventoryPageState extends State<InventoryPage> {
     final movements = provider.stockMovements
         .where((m) => _movementFilter == null || m.type == _movementFilter)
         .toList();
+    final shown = movements.take(50).toList();
     return [
-      Container(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: pal.heroGradient,
-            begin: Alignment.centerRight,
-            end: Alignment.centerLeft,
-          ),
-          borderRadius: BorderRadius.circular(26),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverList.list(
           children: [
-            Text(
-              'ارزش کل انبار',
-              style: vazir(12.5, Colors.white.withValues(alpha: .65)),
-            ),
-            const SizedBox(height: 2),
-            CounterText(
-              value: provider.inventoryPurchaseValue,
-              money: true,
-              style: lalezar(30, BizColors.lime),
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: pal.heroGradient,
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                ),
+                borderRadius: BorderRadius.circular(26),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'ارزش کل انبار',
+                    style: vazir(12.5, Colors.white.withValues(alpha: .65)),
+                  ),
+                  const SizedBox(height: 2),
+                  CounterText(
+                    value: provider.inventoryPurchaseValue,
+                    money: true,
+                    style: lalezar(30, BizColors.lime),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      _glassStat(
+                        'کالای فعال',
+                        '${FaNum.ofInt(provider.activeInventory.length)} قلم',
+                      ),
+                      const SizedBox(width: 10),
+                      _glassStat(
+                        'موجودی کل',
+                        '${FaNum.convert(amountText(provider.totalStockQty))} واحد',
+                      ),
+                      const SizedBox(width: 10),
+                      _glassStat(
+                        'کم‌موجود',
+                        '${FaNum.ofInt(low.length)} کالا',
+                        accent: low.isEmpty ? null : pal.warning,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
-            Row(
+            ChipFilterRow(
               children: [
-                _glassStat(
-                  'کالای فعال',
-                  '${FaNum.ofInt(provider.activeInventory.length)} قلم',
+                _folderChip(
+                  label: 'همه گردش‌ها',
+                  icon: HugeIcons.strokeRoundedArrowLeftRight,
+                  selected: _movementFilter == null,
+                  onTap: () => setState(() => _movementFilter = null),
                 ),
-                const SizedBox(width: 10),
-                _glassStat(
-                  'موجودی کل',
-                  '${FaNum.convert(amountText(provider.totalStockQty))} واحد',
-                ),
-                const SizedBox(width: 10),
-                _glassStat(
-                  'کم‌موجود',
-                  '${FaNum.ofInt(low.length)} کالا',
-                  accent: low.isEmpty ? null : pal.warning,
-                ),
+                for (final t in [
+                  StockMovementType.inStock,
+                  StockMovementType.outStock,
+                  StockMovementType.purchase,
+                  StockMovementType.sale,
+                  StockMovementType.projectUse,
+                ])
+                  _folderChip(
+                    label: t.label,
+                    icon: _movementIcon(t),
+                    selected: _movementFilter == t,
+                    onTap: () => setState(() => _movementFilter = t),
+                  ),
               ],
             ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 14),
-      ChipFilterRow(
-        children: [
-          _folderChip(
-            label: 'همه گردش‌ها',
-            icon: HugeIcons.strokeRoundedArrowLeftRight,
-            selected: _movementFilter == null,
-            onTap: () => setState(() => _movementFilter = null),
-          ),
-          for (final t in [
-            StockMovementType.inStock,
-            StockMovementType.outStock,
-            StockMovementType.purchase,
-            StockMovementType.sale,
-            StockMovementType.projectUse,
-          ])
-            _folderChip(
-              label: t.label,
-              icon: _movementIcon(t),
-              selected: _movementFilter == t,
-              onTap: () => setState(() => _movementFilter = t),
-            ),
-        ],
-      ),
-      Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text('آخرین گردش‌ها', style: lalezar(17, pal.textPrimary)),
-            ),
-            InkWell(
-              onTap: provider.activeInventory.isEmpty
-                  ? null
-                  : () => _valueReportSheet(provider),
-              borderRadius: BorderRadius.circular(99),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  'گزارش ارزش انبار ←',
-                  style: vazir(12, BizColors.limeDeep, weight: FontWeight.w800),
-                ),
+            Padding(
+              padding: const EdgeInsets.only(top: 18, bottom: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'آخرین گردش‌ها',
+                      style: lalezar(17, pal.textPrimary),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: provider.activeInventory.isEmpty
+                        ? null
+                        : () => _valueReportSheet(provider),
+                    borderRadius: BorderRadius.circular(99),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'گزارش ارزش انبار ←',
+                        style: vazir(
+                          12,
+                          BizColors.limeDeep,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
       if (movements.isEmpty)
-        BizEmptyState(
-          icon3d: 'reports',
-          title: provider.stockMovements.isEmpty
-              ? 'گردشی ثبت نشده'
-              : 'گردشی با این فیلتر نیست',
-          message: provider.stockMovements.isEmpty
-              ? 'ورود، خروج، خرید، فروش و مصرف پروژه اینجا ثبت می‌شود.'
-              : 'فیلتر دیگری انتخاب کنید یا همه گردش‌ها را ببینید.',
-          actionLabel: provider.stockMovements.isEmpty ? null : 'همه گردش‌ها',
-          onAction: provider.stockMovements.isEmpty
-              ? null
-              : () => setState(() => _movementFilter = null),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(
+            child: BizEmptyState(
+              icon3d: 'reports',
+              title: provider.stockMovements.isEmpty
+                  ? 'گردشی ثبت نشده'
+                  : 'گردشی با این فیلتر نیست',
+              message: provider.stockMovements.isEmpty
+                  ? 'ورود، خروج، خرید، فروش و مصرف پروژه اینجا ثبت می‌شود.'
+                  : 'فیلتر دیگری انتخاب کنید یا همه گردش‌ها را ببینید.',
+              actionLabel: provider.stockMovements.isEmpty
+                  ? null
+                  : 'همه گردش‌ها',
+              onAction: provider.stockMovements.isEmpty
+                  ? null
+                  : () => setState(() => _movementFilter = null),
+            ),
+          ),
         )
       else
-        BizCard(
-          padding: EdgeInsets.zero,
-          radius: 24,
-          child: Column(
-            children: [
-              for (var i = 0; i < movements.take(50).length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    indent: 16,
-                    endIndent: 16,
-                    color: pal.border,
-                  ),
-                _movementRow(movements[i], provider),
-              ],
-            ],
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.builder(
+            itemCount: shown.length,
+            itemBuilder: (context, i) => _listCardSegment(
+              index: i,
+              count: shown.length,
+              child: Column(
+                children: [
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 16,
+                      endIndent: 16,
+                      color: pal.border,
+                    ),
+                  _movementRow(shown[i], provider),
+                ],
+              ),
+            ),
           ),
         ),
-      const SizedBox(height: 14),
-      BizCard(
-        radius: 22,
-        child: Row(
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+        sliver: SliverList.list(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 14),
+            BizCard(
+              radius: 22,
+              child: Row(
                 children: [
-                  Text(
-                    'کسر خودکار موجودی',
-                    style: vazir(
-                      14.5,
-                      pal.textPrimary,
-                      weight: FontWeight.w800,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'کسر خودکار موجودی',
+                          style: vazir(
+                            14.5,
+                            pal.textPrimary,
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'با ثبت فاکتور و مصرف مواد پروژه، از انبار کم می‌شود.',
+                          style: vazir(12, pal.textSecondary),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'با ثبت فاکتور و مصرف مواد پروژه، از انبار کم می‌شود.',
-                    style: vazir(12, pal.textSecondary),
+                  const SizedBox(width: 12),
+                  Switch(
+                    value: provider.autoStockDeduction,
+                    activeThumbColor: BizColors.onLime,
+                    activeTrackColor: BizColors.lime,
+                    onChanged: (v) async {
+                      await provider.setAutoStockDeduction(v);
+                      if (mounted) {
+                        showBizSnack(
+                          context,
+                          v
+                              ? 'کسر خودکار موجودی روشن شد.'
+                              : 'کسر خودکار موجودی خاموش شد؛ موجودی فقط دستی تغییر می‌کند.',
+                        );
+                      }
+                    },
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Switch(
-              value: provider.autoStockDeduction,
-              activeThumbColor: BizColors.onLime,
-              activeTrackColor: BizColors.lime,
-              onChanged: (v) async {
-                await provider.setAutoStockDeduction(v);
-                if (mounted) {
-                  showBizSnack(
-                    context,
-                    v
-                        ? 'کسر خودکار موجودی روشن شد.'
-                        : 'کسر خودکار موجودی خاموش شد؛ موجودی فقط دستی تغییر می‌کند.',
-                  );
-                }
-              },
-            ),
+            ..._unitsSection(provider),
           ],
         ),
       ),
-      ..._unitsSection(provider),
     ];
   }
 

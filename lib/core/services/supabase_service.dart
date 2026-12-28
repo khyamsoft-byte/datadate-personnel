@@ -15,9 +15,21 @@ class SupabaseService {
   static SupabaseClient? get client =>
       _initialized ? Supabase.instance.client : null;
 
+  /// مقداردهی کلاینت Supabase. اگر تنظیمات کامل و معتبر نباشد
+  /// (از جمله وقتی placeholderهای hardcoded هنوز خالی‌اند یا کلید
+  /// محرمانهٔ service_role/sb_secret_ وارد شده باشد) بدون هیچ تلاشی
+  /// برای اتصال، false برمی‌گرداند و برنامه آفلاین ادامه می‌دهد.
   static Future<bool> initialize() async {
+    if (_initialized) return true;
+
     if (!SupabaseConfig.isConfigured) {
-      debugPrint('[DataDate] Supabase disabled; using local دیتادیت data.');
+      debugPrint(
+        SupabaseConfig.hasValues
+            ? '[DataDate] Supabase config is incomplete or rejected '
+                  '(https URL + anon/publishable key only; never '
+                  'service_role/sb_secret_); using local دیتادیت data.'
+            : '[DataDate] Supabase not configured; using local دیتادیت data.',
+      );
       return false;
     }
 
@@ -30,10 +42,20 @@ class SupabaseService {
       debugPrint('[DataDate] Supabase client initialized (network is lazy).');
       return true;
     } catch (error, stackTrace) {
-      _initialized = false;
-      debugPrint('[DataDate] Supabase initialization failed; offline mode stays active: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      return false;
+      // اگر جای دیگری (مثلاً SupabaseConfigStore) زودتر مقداردهی کرده
+      // باشد، همان کلاینت موجود معتبر است.
+      try {
+        Supabase.instance.client;
+        _initialized = true;
+        return true;
+      } catch (_) {
+        _initialized = false;
+        debugPrint(
+          '[DataDate] Supabase initialization failed; offline mode stays active: $error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+        return false;
+      }
     }
   }
 }
