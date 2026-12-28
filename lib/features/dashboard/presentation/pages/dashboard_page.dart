@@ -859,13 +859,27 @@ class _Hero extends StatelessWidget {
               final heroHeight = (width * .74).clamp(252.0, 336.0);
               final notchY = heroHeight * .575;
               final clockSize = (width * .345).clamp(112.0, 156.0);
-              final chartWidth = (width * .545).clamp(178.0, 560.0) - 16;
+              // کانتینر سلام از سمت چپ بزرگ‌تر است: لبهٔ چپش از ستون
+              // ساعت رد می‌شود و گوشهٔ پایینش زیر کانتینر مشکی می‌رود،
+              // پس قبل از سطح مشکی کشیده می‌شود تا مشکی رویش بیفتد.
+              const greetingTuck = 28.0;
+              final greetingWidth = (width * .58 + 4).clamp(190.0, 620.0);
               return SizedBox(
                 key: const ValueKey('dashboard-l-shaped-hero'),
                 height: heroHeight,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
+                    Positioned(
+                      // لبهٔ راست هم‌تراز با کانتینر لیمویی پایینی (۲۴)؛
+                      // پایینش به اندازهٔ tuck زیر سطح مشکی فرو می‌رود.
+                      right: 24,
+                      bottom: heroHeight - notchY - greetingTuck,
+                      width: greetingWidth,
+                      child: RepaintBoundary(
+                        child: _GreetingCard(dashboard: dashboard),
+                      ),
+                    ),
                     Positioned.fill(
                       child: CustomPaint(painter: _LHeroPainter()),
                     ),
@@ -893,15 +907,6 @@ class _Hero extends StatelessWidget {
                           key: const ValueKey('dashboard-lens-clock'),
                           size: clockSize,
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      // لبهٔ راست هم‌تراز با کانتینر لیمویی پایینی (۲۴).
-                      right: 24,
-                      bottom: heroHeight - notchY,
-                      width: chartWidth - 8,
-                      child: RepaintBoundary(
-                        child: _GreetingCard(dashboard: dashboard),
                       ),
                     ),
                     Positioned(
@@ -1123,8 +1128,10 @@ class _GreetingCardState extends State<_GreetingCard> {
         child: Opacity(opacity: t.clamp(0, 1), child: child),
       ),
       child: Container(
-        height: 118,
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        // ۲۸ پیکسل پایینی زیر کانتینر مشکی هیرو پنهان است؛ ارتفاع و
+        // پدینگ پایین به همان اندازه بیشتر تا متن در بخش دیده‌شده بماند.
+        height: 146,
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 42),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topRight,
@@ -1146,27 +1153,15 @@ class _GreetingCardState extends State<_GreetingCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              children: [
-                const HugeIcon(
-                  icon: HugeIcons.strokeRoundedHand,
-                  size: 18,
-                  color: _black,
-                ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    greeting,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF3E5212),
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              greeting,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF3E5212),
+              ),
             ),
             const SizedBox(height: 5),
             Text(
