@@ -91,6 +91,7 @@ Future<void> main() async {
       'cheque',
       'leave',
       'payroll',
+      'menu',
     ]) {
       AssetImage('assets/icons3d/$name.webp')
           .resolve(const ImageConfiguration())

@@ -564,6 +564,13 @@ void main() {
     router.go('/dashboard');
     await capture('08-dashboard-new-mobile');
 
+    // کشو با آیکون برند جدید
+    await tester.tap(find.bySemanticsLabel('منو').first);
+    await capture('80-drawer-mobile');
+    await capture('80-drawer-mobile');
+    await tester.tapAt(const Offset(360, 420));
+    await tester.pump(const Duration(milliseconds: 400));
+
     tester.view.physicalSize = const Size(1280, 800);
     router.go('/dashboard');
     await capture('09-dashboard-new-desktop');
@@ -597,6 +604,8 @@ void main() {
     // کپچر دوم بعد از دیکد آیکون مرخصی
     await capture('79-leave-mobile');
     router.go('/payroll');
+    await capture('18-payroll-mobile');
+    // کپچر دوم بعد از دیکد آیکون حقوق
     await capture('18-payroll-mobile');
 
     // مرحلهٔ ۵: پروژه‌ها، چک‌ها و تقویم پیگیری روزانه (دادهٔ صرفاً تستی بالا)

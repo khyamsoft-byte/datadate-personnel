@@ -468,7 +468,7 @@ class _DrawerContent extends StatelessWidget {
           child: Row(
             children: [
               Image.asset(
-                'assets/icons3d/dashboard.webp',
+                'assets/icons3d/menu.webp',
                 width: 42,
                 height: 42,
                 cacheWidth: 84,
@@ -1525,7 +1525,7 @@ class AppSidebar extends StatelessWidget {
                         : MainAxisAlignment.center,
                     children: [
                       Image.asset(
-                        'assets/icons3d/dashboard.webp',
+                        'assets/icons3d/menu.webp',
                         width: 40,
                         height: 40,
                         cacheWidth: 80,
