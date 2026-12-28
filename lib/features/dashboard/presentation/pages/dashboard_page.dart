@@ -1374,31 +1374,31 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = <(String, String, String, double)>[
-      ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new', 56),
-      ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance', 61),
-      ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new', 61),
-      ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks', 61),
+      ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new', 76),
+      ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance', 81),
+      ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new', 81),
+      ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks', 81),
     ];
     return Row(
       children: [
         for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
+          if (i > 0) const SizedBox(width: 6),
           Expanded(
             child: PressScale(
               onTap: () => context.push(items[i].$3),
               child: _WhiteCard(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 14,
-                  horizontal: 4,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Column(
                   children: [
-                    Image.asset(
-                      items[i].$2,
-                      width: items[i].$4,
-                      height: items[i].$4,
-                      cacheWidth: (items[i].$4 * 2).round(),
-                      cacheHeight: (items[i].$4 * 2).round(),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Image.asset(
+                        items[i].$2,
+                        width: items[i].$4,
+                        height: items[i].$4,
+                        cacheWidth: (items[i].$4 * 2).round(),
+                        cacheHeight: (items[i].$4 * 2).round(),
+                      ),
                     ),
                     const SizedBox(height: 7),
                     Text(
