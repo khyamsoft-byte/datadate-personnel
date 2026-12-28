@@ -32,10 +32,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          brightness: Brightness.dark,
-          fontFamily: 'Vazirmatn',
-        ),
+        theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Vazirmatn'),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: RepaintBoundary(
@@ -83,6 +80,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('nav-liquid-bubble')), findsOneWidget);
+    final navLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(MobileBottomNav),
+        matching: find.text('پیشخوان'),
+      ),
+    );
+    expect(navLabel.style?.color, const Color(0xFFBFE35C));
     final boundary =
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await tester.runAsync(() async {

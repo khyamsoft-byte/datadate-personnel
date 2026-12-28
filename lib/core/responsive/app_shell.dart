@@ -1340,8 +1340,9 @@ class _NavSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // روی حباب شفاف تم شب، آیکون و برچسب انتخاب‌شده سفید و خوانا‌اند.
-    final selectedColor = Theme.of(context).brightness == Brightness.dark
+    // برچسب انتخاب‌شده در هر دو تم لیمویی است؛ آیکون روی حباب شفاف
+    // تم شب سفید می‌ماند تا خوانایی‌اش روی قرص مشکی حفظ شود.
+    final selectedIconColor = Theme.of(context).brightness == Brightness.dark
         ? Colors.white
         : _lime;
     return Semantics(
@@ -1371,7 +1372,9 @@ class _NavSlot extends StatelessWidget {
                       icon: destination.icon,
                       size: selected ? 25 : 23,
                       strokeWidth: selected ? 2.6 : 1.7,
-                      color: selected ? selectedColor : const Color(0xFFB9B9C0),
+                      color: selected
+                          ? selectedIconColor
+                          : const Color(0xFFB9B9C0),
                     ),
                   ),
                   AnimatedSize(
@@ -1398,7 +1401,7 @@ class _NavSlot extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
-                                  color: selectedColor,
+                                  color: _lime,
                                 ),
                               ),
                             ),
