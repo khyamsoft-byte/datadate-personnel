@@ -1373,11 +1373,11 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = <(String, String, String)>[
-      ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new'),
-      ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance'),
-      ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new'),
-      ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks'),
+    const items = <(String, String, String, double)>[
+      ('فاکتور جدید', 'assets/icons3d/invoice.webp', '/invoices/new', 46),
+      ('ثبت حضور', 'assets/icons3d/attendance.webp', '/attendance', 51),
+      ('افزودن پرسنل', 'assets/icons3d/personnel.webp', '/employees/new', 51),
+      ('ثبت چک', 'assets/icons3d/cheque.webp', '/checks', 51),
     ];
     return Row(
       children: [
@@ -1395,10 +1395,10 @@ class _QuickActions extends StatelessWidget {
                   children: [
                     Image.asset(
                       items[i].$2,
-                      width: 46,
-                      height: 46,
-                      cacheWidth: 92,
-                      cacheHeight: 92,
+                      width: items[i].$4,
+                      height: items[i].$4,
+                      cacheWidth: (items[i].$4 * 2).round(),
+                      cacheHeight: (items[i].$4 * 2).round(),
                     ),
                     const SizedBox(height: 7),
                     Text(
