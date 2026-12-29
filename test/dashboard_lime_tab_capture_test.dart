@@ -93,6 +93,24 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('dashboard-lime-tab'))).height,
         50,
       );
+      await tester.pump(const Duration(milliseconds: 600));
+      // سلکتور تب دوره: شب لیمویی با متن سفید، روشن مشکی با متن لیمویی.
+      final selectedPeriod = find.byKey(const ValueKey('selected-period'));
+      expect(selectedPeriod, findsOne);
+      final periodText = tester.widget<Text>(
+        find.descendant(of: selectedPeriod, matching: find.byType(Text)),
+      );
+      expect(
+        periodText.style?.color,
+        pal.isDark ? Colors.white : const Color(0xFFBFE35C),
+      );
+      if (pal.isDark) {
+        final selector = tester.widget<Container>(selectedPeriod);
+        expect(
+          (selector.decoration as BoxDecoration).color,
+          const Color(0xFFBFE35C),
+        );
+      }
       await capture('60-dashboard-lime-tab-$tag');
     }
   });

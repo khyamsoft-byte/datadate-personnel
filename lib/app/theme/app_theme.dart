@@ -35,7 +35,11 @@ class AppTheme {
       primaryTextTheme: text,
       extensions: [palette],
       dividerColor: palette.border,
-      dividerTheme: DividerThemeData(color: palette.border, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: palette.border,
+        thickness: 1,
+        space: 1,
+      ),
       iconTheme: IconThemeData(color: palette.textSecondary, size: 20),
       appBarTheme: AppBarTheme(
         backgroundColor: palette.backgroundAlt,
@@ -63,15 +67,26 @@ class AppTheme {
         filled: true,
         fillColor: formAccent.withValues(alpha: palette.isDark ? 0.12 : 0.08),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
         hintStyle: TextStyle(
           fontFamily: fontFamily,
           fontSize: 13.5,
           color: palette.textMuted,
           fontWeight: FontWeight.w400,
         ),
-        labelStyle: TextStyle(fontFamily: fontFamily, color: palette.textSecondary, fontSize: 13),
-        floatingLabelStyle: TextStyle(fontFamily: fontFamily, color: formAccent, fontSize: 13),
+        labelStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: palette.textSecondary,
+          fontSize: 13,
+        ),
+        floatingLabelStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: formAccent,
+          fontSize: 13,
+        ),
         border: OutlineInputBorder(
           borderRadius: AppRadius.brMd,
           borderSide: BorderSide(color: palette.border),
@@ -105,7 +120,11 @@ class AppTheme {
           foregroundColor: palette.onPrimary,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 14, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.brMd),
         ),
       ),
@@ -115,38 +134,69 @@ class AppTheme {
           side: BorderSide(color: palette.borderStrong),
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.brMd),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
           foregroundColor: palette.primaryBright,
-          textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: palette.surfaceAlt,
+        // سلکتور تب‌های چیپی در تم شب: لیمویی با متن و تیک سفید.
+        selectedColor: palette.isDark ? const Color(0xFFBFE35C) : null,
+        secondaryLabelStyle: palette.isDark
+            ? TextStyle(
+                fontFamily: fontFamily,
+                fontSize: 12.5,
+                color: Colors.white,
+              )
+            : null,
+        checkmarkColor: palette.isDark ? Colors.white : null,
         side: BorderSide(color: palette.border),
-        labelStyle: TextStyle(fontFamily: fontFamily, fontSize: 12.5, color: palette.textSecondary),
+        labelStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 12.5,
+          color: palette.textSecondary,
+        ),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? Colors.white : palette.textMuted,
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : palette.textMuted,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? palette.primary : palette.surfaceHigh,
+          (states) => states.contains(WidgetState.selected)
+              ? palette.primary
+              : palette.surfaceHigh,
         ),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? formAccent : Colors.transparent,
+          (states) => states.contains(WidgetState.selected)
+              ? formAccent
+              : Colors.transparent,
         ),
         side: BorderSide(color: palette.borderStrong),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(6)),
+        ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: palette.surface,
@@ -189,16 +239,26 @@ class AppTheme {
           borderRadius: AppRadius.brMd,
           side: BorderSide(color: palette.border),
         ),
-        textStyle: TextStyle(fontFamily: fontFamily, fontSize: 13, color: palette.textPrimary),
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 13,
+          color: palette.textPrimary,
+        ),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: palette.surfaceHigh,
           borderRadius: AppRadius.brSm,
         ),
-        textStyle: TextStyle(fontFamily: fontFamily, fontSize: 11.5, color: palette.textPrimary),
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 11.5,
+          color: palette.textPrimary,
+        ),
       ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(color: palette.primary),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: palette.primary,
+      ),
       listTileTheme: ListTileThemeData(
         iconColor: palette.textSecondary,
         textColor: palette.textPrimary,
@@ -208,27 +268,41 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           color: palette.textPrimary,
         ),
-        subtitleTextStyle: TextStyle(fontFamily: fontFamily, fontSize: 12, color: palette.textMuted),
+        subtitleTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 12,
+          color: palette.textMuted,
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: palette.backgroundAlt,
         indicatorColor: palette.primary.withValues(alpha: 0.16),
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.all(
-          TextStyle(fontFamily: fontFamily, fontSize: 11, fontWeight: FontWeight.w600),
+          TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
   }
 
   static TextTheme _textTheme(ThemeData base, AppPalette palette) {
-    TextStyle s(double size, FontWeight weight, {double height = 1.5, Color? color, bool display = false}) => TextStyle(
-          fontFamily: display ? displayFontFamily : fontFamily,
-          fontSize: size,
-          fontWeight: weight,
-          height: height,
-          color: color ?? palette.textPrimary,
-        );
+    TextStyle s(
+      double size,
+      FontWeight weight, {
+      double height = 1.5,
+      Color? color,
+      bool display = false,
+    }) => TextStyle(
+      fontFamily: display ? displayFontFamily : fontFamily,
+      fontSize: size,
+      fontWeight: weight,
+      height: height,
+      color: color ?? palette.textPrimary,
+    );
     return base.textTheme.copyWith(
       displayLarge: s(34, FontWeight.w800, height: 1.3, display: true),
       displayMedium: s(28, FontWeight.w800, height: 1.3, display: true),
@@ -239,9 +313,24 @@ class AppTheme {
       titleLarge: s(16, FontWeight.w700, height: 1.5),
       titleMedium: s(14.5, FontWeight.w600, height: 1.5),
       titleSmall: s(13.5, FontWeight.w600, height: 1.5),
-      bodyLarge: s(15, FontWeight.w400, height: 1.7, color: palette.textSecondary),
-      bodyMedium: s(14, FontWeight.w400, height: 1.7, color: palette.textSecondary),
-      bodySmall: s(12.5, FontWeight.w400, height: 1.7, color: palette.textMuted),
+      bodyLarge: s(
+        15,
+        FontWeight.w400,
+        height: 1.7,
+        color: palette.textSecondary,
+      ),
+      bodyMedium: s(
+        14,
+        FontWeight.w400,
+        height: 1.7,
+        color: palette.textSecondary,
+      ),
+      bodySmall: s(
+        12.5,
+        FontWeight.w400,
+        height: 1.7,
+        color: palette.textMuted,
+      ),
       labelLarge: s(13, FontWeight.w600),
       labelMedium: s(12, FontWeight.w500, color: palette.textSecondary),
       labelSmall: s(11.5, FontWeight.w500, color: palette.textMuted),

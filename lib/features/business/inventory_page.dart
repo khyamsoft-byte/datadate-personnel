@@ -667,7 +667,9 @@ class _InventoryPageState extends State<InventoryPage> {
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(vertical: 11),
             decoration: BoxDecoration(
-              color: selected ? BizColors.blackGlass : Colors.transparent,
+              color: selected
+                  ? (pal.isDark ? BizColors.lime : BizColors.blackGlass)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -675,7 +677,9 @@ class _InventoryPageState extends State<InventoryPage> {
               children: [
                 HugeIcon(
                   icon: icon,
-                  color: selected ? BizColors.lime : pal.textSecondary,
+                  color: selected
+                      ? (pal.isDark ? Colors.white : BizColors.lime)
+                      : pal.textSecondary,
                   size: 18,
                 ),
                 const SizedBox(width: 7),
@@ -1110,7 +1114,9 @@ class _InventoryPageState extends State<InventoryPage> {
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: selected ? pal.surface : Colors.transparent,
+              color: selected
+                  ? (pal.isDark ? BizColors.lime : pal.surface)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
               boxShadow: selected
                   ? [
@@ -1128,7 +1134,9 @@ class _InventoryPageState extends State<InventoryPage> {
                 HugeIcon(
                   icon: icon,
                   size: 17,
-                  color: selected ? BizColors.limeDeep : pal.textSecondary,
+                  color: selected
+                      ? (pal.isDark ? Colors.white : BizColors.limeDeep)
+                      : pal.textSecondary,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -1136,7 +1144,9 @@ class _InventoryPageState extends State<InventoryPage> {
                   textAlign: TextAlign.center,
                   style: vazir(
                     13,
-                    selected ? pal.textPrimary : pal.textSecondary,
+                    selected
+                        ? (pal.isDark ? Colors.white : pal.textPrimary)
+                        : pal.textSecondary,
                     weight: FontWeight.w800,
                   ),
                 ),

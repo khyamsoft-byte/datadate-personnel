@@ -84,8 +84,10 @@ class _AuthPageState extends State<AuthPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final client = _store.client;
     if (client == null) {
-      setState(() => _errorFa =
-          'اتصال ابری آماده نیست؛ ابتدا در تنظیمات ابری آن را فعال کنید.');
+      setState(
+        () => _errorFa =
+            'اتصال ابری آماده نیست؛ ابتدا در تنظیمات ابری آن را فعال کنید.',
+      );
       return;
     }
     setState(() {
@@ -97,11 +99,15 @@ class _AuthPageState extends State<AuthPage> {
       switch (_tab) {
         case _AuthTab.login:
           await client.auth.signInWithPassword(
-              email: email, password: _password.text);
+            email: email,
+            password: _password.text,
+          );
           if (mounted) AppToast.show(context, 'با موفقیت وارد شدید.');
         case _AuthTab.signup:
-          final res = await client.auth
-              .signUp(email: email, password: _password.text);
+          final res = await client.auth.signUp(
+            email: email,
+            password: _password.text,
+          );
           if (mounted) {
             AppToast.show(
               context,
@@ -120,11 +126,16 @@ class _AuthPageState extends State<AuthPage> {
           } else {
             final code = FaNum.toLatin(_otpCode.text.trim());
             if (code.length < 6) {
-              setState(() => _errorFa = 'کد ۶ رقمی ارسال‌شده را کامل وارد کنید.');
+              setState(
+                () => _errorFa = 'کد ۶ رقمی ارسال‌شده را کامل وارد کنید.',
+              );
               return;
             }
             await client.auth.verifyOTP(
-                email: email, token: code, type: OtpType.email);
+              email: email,
+              token: code,
+              type: OtpType.email,
+            );
             if (mounted) AppToast.show(context, 'با موفقیت وارد شدید.');
           }
       }
@@ -236,8 +247,10 @@ class _AuthPageState extends State<AuthPage> {
                       textDirection: TextDirection.ltr,
                       child: Text(
                         _store.currentUserEmail ?? '',
-                        style:
-                            TextStyle(fontSize: 12, color: pal.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: pal.textSecondary,
+                        ),
                       ),
                     ),
                   ],
@@ -370,7 +383,8 @@ class _AuthPageState extends State<AuthPage> {
                 label: switch (_tab) {
                   _AuthTab.login => 'ورود',
                   _AuthTab.signup => 'ساخت حساب',
-                  _AuthTab.otp => _otpSent ? 'تأیید کد و ورود' : 'ارسال کد ورود',
+                  _AuthTab.otp =>
+                    _otpSent ? 'تأیید کد و ورود' : 'ارسال کد ورود',
                 },
                 icon: HugeIcons.strokeRoundedLogin01,
                 loading: _busy,
@@ -383,9 +397,9 @@ class _AuthPageState extends State<AuthPage> {
                 onPressed: _busy
                     ? null
                     : () => setState(() {
-                          _otpSent = false;
-                          _otpCode.clear();
-                        }),
+                        _otpSent = false;
+                        _otpCode.clear();
+                      }),
                 child: const Text('ارسال دوباره کد'),
               ),
             ],
@@ -410,7 +424,9 @@ class _AuthPageState extends State<AuthPage> {
                 : const Duration(milliseconds: 220),
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: selected ? pal.primaryDeep : Colors.transparent,
+              color: selected
+                  ? (pal.isDark ? const Color(0xFFBFE35C) : pal.primaryDeep)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Row(
@@ -419,7 +435,9 @@ class _AuthPageState extends State<AuthPage> {
                 HugeIcon(
                   icon: icon,
                   size: 16,
-                  color: selected ? pal.primaryBright : pal.textMuted,
+                  color: selected
+                      ? (pal.isDark ? Colors.white : pal.primaryBright)
+                      : pal.textMuted,
                 ),
                 const SizedBox(width: 6),
                 Flexible(

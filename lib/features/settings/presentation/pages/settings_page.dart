@@ -168,6 +168,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   // ---------------------------------------------------------- نوار تب اصلی
   Widget _mainTabBar() {
+    final pal = context.pal;
     const tabs = [
       (_SettingsTab.subscription, 'اشتراک'),
       (_SettingsTab.general, 'عمومی'),
@@ -209,7 +210,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: vazir(
                         13.5,
                         _tab == tab
-                            ? BizColors.onLime
+                            ? (pal.isDark ? Colors.white : BizColors.onLime)
                             : Colors.white.withValues(alpha: .85),
                         weight: FontWeight.w800,
                       ),
@@ -223,7 +224,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// چیپ‌های زیرتب (سفید، انتخاب‌شده مشکی با متن لایم).
+  /// چیپ‌های زیرتب (روشن: انتخاب‌شده مشکی با متن لایم؛ شب: لیمویی با متن سفید).
   Widget _subTabChips(
     List<String> labels,
     int current,
@@ -246,17 +247,23 @@ class _SettingsPageState extends State<SettingsPage> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: current == i ? BizColors.blackGlass : pal.surface,
+                  color: current == i
+                      ? (pal.isDark ? BizColors.lime : BizColors.blackGlass)
+                      : pal.surface,
                   borderRadius: BorderRadius.circular(99),
                   border: Border.all(
-                    color: current == i ? BizColors.blackGlass : pal.border,
+                    color: current == i
+                        ? (pal.isDark ? BizColors.lime : BizColors.blackGlass)
+                        : pal.border,
                   ),
                 ),
                 child: Text(
                   labels[i],
                   style: vazir(
                     13,
-                    current == i ? BizColors.lime : pal.textSecondary,
+                    current == i
+                        ? (pal.isDark ? Colors.white : BizColors.lime)
+                        : pal.textSecondary,
                     weight: FontWeight.w800,
                   ),
                 ),

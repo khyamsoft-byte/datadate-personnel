@@ -295,7 +295,8 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
   }
 
   /// سلکتور تب‌ها هم‌سبک تب‌های دورهٔ پیشخوان: کانتینر سفید/سطحی با
-  /// بوردر و سایهٔ نرم، گزینهٔ انتخاب‌شده قرص مشکی گلس با متن لیمویی و
+  /// بوردر و سایهٔ نرم؛ در تم روشن گزینهٔ انتخاب‌شده قرص مشکی گلس با متن
+  /// لیمویی و در تم شب قرص لیمویی با متن و آیکون سفید و
   /// ۵ پیکسل پدینگ بیشتر از بقیه؛ جابه‌جایی با انیمیشن نرم و آرام.
   Widget _tabBar() {
     final pal = context.pal;
@@ -335,7 +336,9 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
           HugeIcon(
             icon: _tabs[i].$2,
             size: 14,
-            color: selected ? BizColors.lime : pal.textMuted,
+            color: selected
+                ? (pal.isDark ? Colors.white : BizColors.lime)
+                : pal.textMuted,
           ),
           const SizedBox(width: 4),
           Text(
@@ -343,7 +346,9 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
             maxLines: 1,
             style: vazir(
               11.5,
-              selected ? BizColors.lime : pal.textMuted,
+              selected
+                  ? (pal.isDark ? Colors.white : BizColors.lime)
+                  : pal.textMuted,
               weight: selected ? FontWeight.w800 : FontWeight.w600,
             ),
           ),
@@ -377,16 +382,30 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
             ),
           ),
           child: selected
-              ? BlackGlassContainer(
-                  key: const ValueKey('selected-tab'),
-                  radius: 999,
-                  // پدینگ تب پیشخوان (۸/۱۰) + ۵ پیکسل برای گزینهٔ انتخاب‌شده.
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 15,
-                  ),
-                  child: Center(child: content),
-                )
+              ? (pal.isDark
+                    ? Container(
+                        key: const ValueKey('selected-tab'),
+                        // پدینگ تب پیشخوان (۸/۱۰) + ۵ پیکسل برای گزینهٔ انتخاب‌شده.
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 15,
+                        ),
+                        decoration: BoxDecoration(
+                          color: BizColors.lime,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Center(child: content),
+                      )
+                    : BlackGlassContainer(
+                        key: const ValueKey('selected-tab'),
+                        radius: 999,
+                        // پدینگ تب پیشخوان (۸/۱۰) + ۵ پیکسل برای گزینهٔ انتخاب‌شده.
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 15,
+                        ),
+                        child: Center(child: content),
+                      ))
               : Container(
                   key: const ValueKey('unselected-tab'),
                   padding: const EdgeInsets.symmetric(

@@ -472,6 +472,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   }
 
   Widget _modeTabs() {
+    final pal = context.pal;
     Widget tab(String label, bool ai) {
       final selected = _aiTab == ai;
       return Expanded(
@@ -494,7 +495,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                   HugeIcon(
                     icon: HugeIcons.strokeRoundedSparkles,
                     size: 15,
-                    color: selected ? BizColors.onLime : Colors.white,
+                    color: selected
+                        ? (pal.isDark ? Colors.white : BizColors.onLime)
+                        : Colors.white,
                   ),
                   const SizedBox(width: 5),
                 ],
@@ -502,7 +505,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                   label,
                   style: vazir(
                     13,
-                    selected ? BizColors.onLime : Colors.white,
+                    selected
+                        ? (pal.isDark ? Colors.white : BizColors.onLime)
+                        : Colors.white,
                     weight: FontWeight.w800,
                   ),
                 ),

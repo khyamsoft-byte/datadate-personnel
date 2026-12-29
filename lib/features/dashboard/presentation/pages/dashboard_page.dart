@@ -1317,7 +1317,9 @@ class _PeriodChip extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-        color: selected ? _lime : context.pal.textMuted,
+        color: selected
+            ? (context.pal.isDark ? Colors.white : _lime)
+            : context.pal.textMuted,
       ),
     );
     return Semantics(
@@ -1339,15 +1341,28 @@ class _PeriodChip extends StatelessWidget {
             ),
           ),
           child: selected
-              ? BlackGlassContainer(
-                  key: const ValueKey('selected-period'),
-                  radius: 999,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 10,
-                  ),
-                  child: Center(child: text),
-                )
+              ? (context.pal.isDark
+                    ? Container(
+                        key: const ValueKey('selected-period'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _lime,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Center(child: text),
+                      )
+                    : BlackGlassContainer(
+                        key: const ValueKey('selected-period'),
+                        radius: 999,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 10,
+                        ),
+                        child: Center(child: text),
+                      ))
               : Container(
                   key: const ValueKey('unselected-period'),
                   padding: const EdgeInsets.symmetric(
