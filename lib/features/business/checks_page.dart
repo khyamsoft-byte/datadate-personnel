@@ -30,7 +30,15 @@ class _ChecksPageState extends State<ChecksPage> {
   void initState() {
     super.initState();
     if (widget.autoAdd) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _createCheck());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openCheckForm());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ChecksPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.autoAdd && !oldWidget.autoAdd && !_showCheckForm) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openCheckForm());
     }
   }
 
@@ -54,202 +62,97 @@ class _ChecksPageState extends State<ChecksPage> {
   }
 
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
+  final _checkFormKey = GlobalKey();
+
+  bool _showCheckForm = false;
+  BizCheck? _editingCheck;
+  final _amountController = TextEditingController();
+  final _bankController = TextEditingController();
+  final _numberController = TextEditingController();
+  final _noteController = TextEditingController();
+  CheckDirection _formDirection = CheckDirection.received;
+  String? _formCustomerId;
+  String? _formInvoiceId;
+  String? _formProjectId;
+  DateTime _formDueAt = DateTime.now().add(const Duration(days: 7));
+  String? _formPhoto;
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _scrollController.dispose();
+    _amountController.dispose();
+    _bankController.dispose();
+    _numberController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
-  Future<void> _createCheck({BizCheck? existing}) async {
+  void _openCheckForm({BizCheck? existing}) {
+    setState(() {
+      _editingCheck = existing;
+      _amountController.text = existing == null
+          ? ''
+          : amountText(existing.amount);
+      _bankController.text = existing?.bank ?? '';
+      _numberController.text = existing?.checkNumber ?? '';
+      _noteController.text = existing?.note ?? '';
+      _formDirection = existing?.direction ?? CheckDirection.received;
+      _formCustomerId = existing?.customerId;
+      _formInvoiceId = existing?.invoiceId;
+      _formProjectId = existing?.projectId;
+      _formDueAt =
+          existing?.dueAt ?? DateTime.now().add(const Duration(days: 7));
+      _formPhoto = existing?.photoDataUrl;
+      _showCheckForm = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final formContext = _checkFormKey.currentContext;
+      if (!mounted || formContext == null) return;
+      Scrollable.ensureVisible(
+        formContext,
+        alignment: 0.04,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 450),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  void _closeCheckForm() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _showCheckForm = false;
+      _editingCheck = null;
+    });
+  }
+
+  Future<void> _submitCheckForm() async {
     final provider = context.read<BusinessSuiteProvider>();
-    final amount = TextEditingController(
-      text: existing == null ? '' : amountText(existing.amount),
-    );
-    final bank = TextEditingController(text: existing?.bank ?? '');
-    final number = TextEditingController(text: existing?.checkNumber ?? '');
-    final note = TextEditingController(text: existing?.note ?? '');
-    var direction = existing?.direction ?? CheckDirection.received;
-    String? customerId = existing?.customerId;
-    String? invoiceId = existing?.invoiceId;
-    String? projectId = existing?.projectId;
-    var dueAt = existing?.dueAt ?? DateTime.now().add(const Duration(days: 7));
-    String? photo = existing?.photoDataUrl;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(
-            existing == null ? 'چک جدید' : 'ویرایش چک',
-            style: lalezar(18, ctx.pal.textPrimary),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    const SizedBox(width: 8),
-                    for (final d in CheckDirection.values)
-                      BizChip(
-                        label: 'چک ${d.label}',
-                        icon: d == CheckDirection.received
-                            ? HugeIcons.strokeRoundedMoneyReceive01
-                            : HugeIcons.strokeRoundedMoneySend01,
-                        color: BizColors.limeDeep,
-                        selected: direction == d,
-                        onTap: () => setLocal(() => direction = d),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                BizTextField(
-                  controller: amount,
-                  label: 'مبلغ چک *',
-                  suffix: 'تومان',
-                  keyboardType: TextInputType.number,
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: BizTextField(controller: bank, label: 'بانک'),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: BizTextField(
-                        controller: number,
-                        label: 'شماره چک',
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
-                ),
-                _dropdown<String?>(
-                  ctx,
-                  label: 'مشتری',
-                  value: customerId,
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('بدون مشتری'),
-                    ),
-                    for (final c in provider.customers)
-                      DropdownMenuItem(value: c.id, child: Text(c.name)),
-                  ],
-                  onChanged: (v) => setLocal(() => customerId = v),
-                ),
-                const SizedBox(height: 12),
-                _dropdown<String?>(
-                  ctx,
-                  label: 'فاکتور مرتبط (اختیاری)',
-                  value: invoiceId,
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('بدون فاکتور'),
-                    ),
-                    for (final inv in provider.invoices)
-                      DropdownMenuItem(
-                        value: inv.id,
-                        child: Text(
-                          'فاکتور ${inv.number} — ${inv.customerName}',
-                        ),
-                      ),
-                  ],
-                  onChanged: (v) => setLocal(() => invoiceId = v),
-                ),
-                const SizedBox(height: 12),
-                _dropdown<String?>(
-                  ctx,
-                  label: 'پروژه مرتبط (اختیاری)',
-                  value: projectId,
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('بدون پروژه'),
-                    ),
-                    for (final p in provider.projects)
-                      DropdownMenuItem(value: p.id, child: Text(p.name)),
-                  ],
-                  onChanged: (v) => setLocal(() => projectId = v),
-                ),
-                const SizedBox(height: 12),
-                BizButton(
-                  label: 'سررسید: ${JalaliDate.fromDateTime(dueAt).long}',
-                  icon: HugeIcons.strokeRoundedCalendar03,
-                  dark: true,
-                  expand: true,
-                  onPressed: () async {
-                    final picked = await showJalaliDatePicker(
-                      ctx,
-                      initial: JalaliDate.fromDateTime(dueAt),
-                      title: 'تاریخ سررسید چک',
-                    );
-                    if (picked != null) {
-                      setLocal(() => dueAt = picked.toDateTime());
-                    }
-                  },
-                ),
-                const SizedBox(height: 10),
-                BizButton(
-                  label: photo == null ? 'افزودن عکس چک' : 'عکس چک انتخاب شد',
-                  icon: HugeIcons.strokeRoundedImage01,
-                  expand: true,
-                  onPressed: () async {
-                    if (!imagePickSupported) {
-                      showBizSnack(
-                        ctx,
-                        'انتخاب عکس در این پلتفرم در دسترس نیست؛ در نسخه وب فعال است.',
-                        error: true,
-                      );
-                      return;
-                    }
-                    final data = await pickImageDataUrl();
-                    if (data != null) setLocal(() => photo = data);
-                  },
-                ),
-                const SizedBox(height: 10),
-                BizTextField(controller: note, label: 'توضیح'),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('لغو', style: vazir(13, ctx.pal.textSecondary)),
-            ),
-            BizButton(
-              label: existing == null ? 'ثبت چک' : 'ذخیره تغییرات',
-              onPressed: () => Navigator.pop(ctx, true),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final value = parseAmount(amount.text);
+    final existing = _editingCheck;
+    final value = parseAmount(_amountController.text);
     if (value <= 0) {
       showBizSnack(context, 'مبلغ چک باید بیشتر از صفر باشد.', error: true);
       return;
     }
-    final customer = provider.customerById(customerId);
+    final customer = provider.customerById(_formCustomerId);
     final check = BizCheck(
       id: existing?.id ?? BusinessSuiteProvider.newId(),
-      direction: direction,
+      direction: _formDirection,
       amount: value,
-      dueAt: dueAt,
-      customerId: customerId,
+      dueAt: _formDueAt,
+      customerId: _formCustomerId,
       customerName: customer?.name ?? existing?.customerName ?? '',
-      bank: bank.text.trim(),
-      checkNumber: number.text.trim(),
+      bank: _bankController.text.trim(),
+      checkNumber: _numberController.text.trim(),
       status: existing?.status ?? CheckStatus.pending,
-      invoiceId: invoiceId,
-      projectId: projectId,
-      photoDataUrl: photo,
-      note: note.text.trim(),
+      invoiceId: _formInvoiceId,
+      projectId: _formProjectId,
+      photoDataUrl: _formPhoto,
+      note: _noteController.text.trim(),
       createdAt: existing?.createdAt,
     );
     if (existing == null) {
@@ -257,9 +160,212 @@ class _ChecksPageState extends State<ChecksPage> {
     } else {
       await provider.updateCheck(check);
     }
-    if (mounted) {
-      showBizSnack(context, existing == null ? 'چک ثبت شد.' : 'چک ویرایش شد.');
-    }
+    if (!mounted) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _showCheckForm = false;
+      _editingCheck = null;
+    });
+    showBizSnack(context, existing == null ? 'چک ثبت شد.' : 'چک ویرایش شد.');
+  }
+
+  Widget _checkForm(BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final existing = _editingCheck;
+    return GlassPanel(
+      key: const ValueKey('check-inline-form'),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(20),
+      radius: 26,
+      child: Column(
+        key: _checkFormKey,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: BizColors.blackGlass,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.center,
+                child: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedBanknote,
+                  color: BizColors.lime,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  existing == null ? 'ثبت چک' : 'ویرایش چک',
+                  style: lalezar(19, pal.textPrimary),
+                ),
+              ),
+              IconButton(
+                tooltip: 'بستن فرم',
+                onPressed: _closeCheckForm,
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedCancel01,
+                  color: pal.textSecondary,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final d in CheckDirection.values)
+                BizChip(
+                  label: 'چک ${d.label}',
+                  icon: d == CheckDirection.received
+                      ? HugeIcons.strokeRoundedMoneyReceive01
+                      : HugeIcons.strokeRoundedMoneySend01,
+                  color: BizColors.limeDeep,
+                  selected: _formDirection == d,
+                  onTap: () => setState(() => _formDirection = d),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          BizTextField(
+            controller: _amountController,
+            label: 'مبلغ چک *',
+            suffix: 'تومان',
+            keyboardType: TextInputType.number,
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: BizTextField(controller: _bankController, label: 'بانک'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: BizTextField(
+                  controller: _numberController,
+                  label: 'شماره چک',
+                  keyboardType: TextInputType.number,
+                ),
+              ),
+            ],
+          ),
+          _dropdown<String?>(
+            context,
+            label: 'مشتری',
+            value: _formCustomerId,
+            items: [
+              const DropdownMenuItem(value: null, child: Text('بدون مشتری')),
+              for (final c in provider.customers)
+                DropdownMenuItem(value: c.id, child: Text(c.name)),
+            ],
+            onChanged: (v) => setState(() => _formCustomerId = v),
+          ),
+          const SizedBox(height: 12),
+          _dropdown<String?>(
+            context,
+            label: 'فاکتور مرتبط (اختیاری)',
+            value: _formInvoiceId,
+            items: [
+              const DropdownMenuItem(value: null, child: Text('بدون فاکتور')),
+              for (final inv in provider.invoices)
+                DropdownMenuItem(
+                  value: inv.id,
+                  child: Text('فاکتور ${inv.number} — ${inv.customerName}'),
+                ),
+            ],
+            onChanged: (v) => setState(() => _formInvoiceId = v),
+          ),
+          const SizedBox(height: 12),
+          _dropdown<String?>(
+            context,
+            label: 'پروژه مرتبط (اختیاری)',
+            value: _formProjectId,
+            items: [
+              const DropdownMenuItem(value: null, child: Text('بدون پروژه')),
+              for (final project in provider.projects)
+                DropdownMenuItem(value: project.id, child: Text(project.name)),
+            ],
+            onChanged: (v) => setState(() => _formProjectId = v),
+          ),
+          const SizedBox(height: 12),
+          BizButton(
+            label: 'سررسید: ${JalaliDate.fromDateTime(_formDueAt).long}',
+            icon: HugeIcons.strokeRoundedCalendar03,
+            dark: true,
+            expand: true,
+            onPressed: () async {
+              final picked = await showJalaliDatePicker(
+                context,
+                initial: JalaliDate.fromDateTime(_formDueAt),
+                title: 'تاریخ سررسید چک',
+              );
+              if (picked != null && mounted) {
+                setState(() => _formDueAt = picked.toDateTime());
+              }
+            },
+          ),
+          const SizedBox(height: 10),
+          BizButton(
+            label: _formPhoto == null ? 'افزودن عکس چک' : 'عکس چک انتخاب شد',
+            icon: HugeIcons.strokeRoundedImage01,
+            expand: true,
+            onPressed: () async {
+              if (!imagePickSupported) {
+                showBizSnack(
+                  context,
+                  'انتخاب عکس در این پلتفرم در دسترس نیست؛ در نسخه وب فعال است.',
+                  error: true,
+                );
+                return;
+              }
+              final data = await pickImageDataUrl();
+              if (data != null && mounted) {
+                setState(() => _formPhoto = data);
+              }
+            },
+          ),
+          const SizedBox(height: 10),
+          BizTextField(controller: _noteController, label: 'توضیح'),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: BizButton(
+                  label: existing == null ? 'ثبت چک' : 'ذخیره تغییرات',
+                  icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                  expand: true,
+                  onPressed: _submitCheckForm,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _closeCheckForm,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: pal.textPrimary,
+                    side: BorderSide(color: pal.border),
+                    backgroundColor: pal.surface,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: Text(
+                    'لغو',
+                    style: vazir(14, pal.textPrimary, weight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _dropdown<T>(
@@ -304,6 +410,7 @@ class _ChecksPageState extends State<ChecksPage> {
       body: !provider.loaded
           ? const BizSkeletonList()
           : CustomScrollView(
+              controller: _scrollController,
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -419,20 +526,62 @@ class _ChecksPageState extends State<ChecksPage> {
                     ],
                   ),
                 ),
-                if (visible.isEmpty)
+                if (_showCheckForm || visible.isEmpty)
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverToBoxAdapter(
-                      child: BizEmptyState(
-                        icon3d: 'license',
-                        title: provider.checks.isEmpty
-                            ? 'هنوز چکی ثبت نشده'
-                            : 'چکی با این فیلترها نیست',
-                        message: provider.checks.isEmpty
-                            ? 'چک دریافتی یا پرداختی را با سررسید شمسی ثبت کنید تا یادآوری بگیرید.'
-                            : 'فیلترها را تغییر دهید.',
-                        actionLabel: provider.checks.isEmpty ? 'ثبت چک' : null,
-                        onAction: provider.checks.isEmpty ? _createCheck : null,
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 450),
+                        reverseDuration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 360),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                              alignment: Alignment.topCenter,
+                              children: [
+                                ...previousChildren,
+                                if (currentChild != null) currentChild,
+                              ],
+                            ),
+                        transitionBuilder: (child, animation) {
+                          final offset = Tween<Offset>(
+                            begin: const Offset(0, 0.035),
+                            end: Offset.zero,
+                          ).animate(animation);
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: offset,
+                              child: SizeTransition(
+                                sizeFactor: animation,
+                                alignment: Alignment.topCenter,
+                                child: child,
+                              ),
+                            ),
+                          );
+                        },
+                        child: _showCheckForm
+                            ? _checkForm(provider)
+                            : BizEmptyState(
+                                key: const ValueKey('check-empty-state'),
+                                icon3d: 'license',
+                                title: provider.checks.isEmpty
+                                    ? 'هنوز چکی ثبت نشده'
+                                    : 'چکی با این فیلترها نیست',
+                                message: provider.checks.isEmpty
+                                    ? 'چک دریافتی یا پرداختی را با سررسید شمسی ثبت کنید تا یادآوری بگیرید.'
+                                    : 'فیلترها را تغییر دهید.',
+                                actionLabel: provider.checks.isEmpty
+                                    ? 'ثبت چک'
+                                    : null,
+                                onAction: provider.checks.isEmpty
+                                    ? _openCheckForm
+                                    : null,
+                              ),
                       ),
                     ),
                   )
@@ -873,7 +1022,7 @@ class _ChecksPageState extends State<ChecksPage> {
                 label: 'ویرایش',
                 icon: HugeIcons.strokeRoundedFileEdit,
                 color: BizColors.limeDeep,
-                onTap: () => _createCheck(existing: check),
+                onTap: () => _openCheckForm(existing: check),
               ),
               BizChip(
                 label: 'حذف',
