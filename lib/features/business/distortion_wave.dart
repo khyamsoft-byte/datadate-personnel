@@ -64,6 +64,10 @@ class DistortionWave extends StatefulWidget {
 
   /// کلید عنصری که موج از آن باز می‌شود (دکمهٔ صدور).
   final GlobalKey? source;
+
+  /// مرکز دکمهٔ مبدأ در مختصات سراسری؛ قبل از بازشدن دیالوگ گرفته می‌شود
+  /// تا جابه‌جایی فرم/کیبورد جای موج را خراب نکند.
+  final Offset? sourceOffset;
   final DistortionWaveType type;
   final DistortionWavePalette palette;
   final Color? customColor;
@@ -83,6 +87,7 @@ class DistortionWave extends StatefulWidget {
     this.revealedContent,
     this.overlay,
     this.source,
+    this.sourceOffset,
     this.type = DistortionWaveType.center,
     this.palette = DistortionWavePalette.colorful,
     this.customColor,
@@ -120,9 +125,7 @@ class _DistortionWaveState extends State<DistortionWave>
     _revealed = widget.revealed;
     _animation = AnimationController(
       vsync: this,
-      duration: Duration(
-        milliseconds: (850 * widget.waveStyle.travel).round(),
-      ),
+      duration: Duration(milliseconds: (850 * widget.waveStyle.travel).round()),
       reverseDuration: Duration(
         milliseconds: (850 * widget.waveStyle.returnSpeed).round(),
       ),
@@ -171,18 +174,20 @@ class _DistortionWaveState extends State<DistortionWave>
 
   /// جای دکمهٔ مبدأ را نسبت به خود کانتینر پیدا می‌کند.
   void prepare() {
-    final sourceContext = widget.source?.currentContext;
     final selfContext = _selfKey.currentContext;
-    if (sourceContext == null || selfContext == null) return;
-    final sourceBox = sourceContext.findRenderObject();
+    if (selfContext == null) return;
     final selfBox = selfContext.findRenderObject();
-    if (sourceBox is RenderBox &&
-        sourceBox.hasSize &&
-        selfBox is RenderBox &&
-        selfBox.hasSize) {
-      final globalCenter = sourceBox.localToGlobal(
-        Offset(sourceBox.size.width / 2, sourceBox.size.height / 2),
-      );
+    if (selfBox is! RenderBox || !selfBox.hasSize) return;
+    Offset? globalCenter = widget.sourceOffset;
+    if (globalCenter == null) {
+      final sourceBox = widget.source?.currentContext?.findRenderObject();
+      if (sourceBox is RenderBox && sourceBox.hasSize) {
+        globalCenter = sourceBox.localToGlobal(
+          Offset(sourceBox.size.width / 2, sourceBox.size.height / 2),
+        );
+      }
+    }
+    if (globalCenter != null) {
       _origin = selfBox.globalToLocal(globalCenter);
     }
   }
@@ -248,23 +253,11 @@ class _DistortionWaveState extends State<DistortionWave>
           Color(0xFF59A2E7),
         ];
       case DistortionWavePalette.green:
-        return const [
-          Color(0xFFBFE35C),
-          Color(0xFF75D86B),
-          Color(0xFF00C896),
-        ];
+        return const [Color(0xFFBFE35C), Color(0xFF75D86B), Color(0xFF00C896)];
       case DistortionWavePalette.ocean:
-        return const [
-          Color(0xFF00C6FF),
-          Color(0xFF0072FF),
-          Color(0xFF5B86E5),
-        ];
+        return const [Color(0xFF00C6FF), Color(0xFF0072FF), Color(0xFF5B86E5)];
       case DistortionWavePalette.sunset:
-        return const [
-          Color(0xFFFF6B6B),
-          Color(0xFFFFA94D),
-          Color(0xFFFF4E91),
-        ];
+        return const [Color(0xFFFF6B6B), Color(0xFFFFA94D), Color(0xFFFF4E91)];
       case DistortionWavePalette.mono:
         return [Colors.white, Colors.grey.shade400, Colors.black];
     }
@@ -283,8 +276,7 @@ class _DistortionWaveState extends State<DistortionWave>
             animation: _animation,
             builder: (context, _) {
               final progress = widget.scrub ?? _progress.value;
-              final origin =
-                  _origin ?? Offset(size.width / 2, size.height);
+              final origin = _origin ?? Offset(size.width / 2, size.height);
               final animating = _animating && progress > 0 && progress < 1;
               // anticipation: کانتینر اول کمی جمع می‌شود، بعد موج می‌رود.
               final lean =
@@ -370,8 +362,10 @@ class _GlassLens extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final diameter =
-        (size.shortestSide * lensWidth * (0.4 + progress)).clamp(48.0, 150.0);
+    final diameter = (size.shortestSide * lensWidth * (0.4 + progress)).clamp(
+      48.0,
+      150.0,
+    );
     final fade = math.sin(math.pi * progress).clamp(0.0, 1.0);
     return Positioned(
       left: origin.dx - diameter / 2,
@@ -382,8 +376,8 @@ class _GlassLens extends StatelessWidget {
         child: Opacity(
           opacity: fade,
           child: GlassContainer(
-            useOwnLayer: true,
-            quality: GlassQuality.premium,
+            useOwnLayer: false,
+            quality: GlassQuality.standard,
             shape: LiquidRoundedSuperellipse(borderRadius: diameter / 2),
             color: tint.withValues(alpha: .08),
             settings: LiquidGlassSettings(

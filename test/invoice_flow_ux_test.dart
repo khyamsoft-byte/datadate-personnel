@@ -149,9 +149,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('صدور فاکتور'));
+    // گرفتن عکس واقعی فرم async واقعی است؛ در تست اجازهٔ اجراش را می‌دهیم.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    );
     // موج اعوجاجی از دکمهٔ صدور روی کانتینر پخش می‌شود؛
     // فریم‌به‌فریم جلو می‌رویم تا تیکر انیمیشن واقعاً حرکت کند.
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(
@@ -165,7 +169,7 @@ void main() {
       settle: false,
     );
     // بعد موج، نمایش فاکتور با چاپ/اشتراک باز است.
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 22; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('چاپ'), findsOneWidget);
