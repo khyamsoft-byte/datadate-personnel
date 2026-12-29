@@ -135,6 +135,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   bool _init = false;
   String? _savedId;
 
+  /// کلید دکمهٔ صدور؛ موج اعوجاجی از همین دکمه باز می‌شود.
+  final _issueButtonKey = GlobalKey();
+
   Invoice? get _existing {
     final id = _savedId ?? widget.invoiceId;
     if (id == null) return null;
@@ -528,13 +531,18 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     });
   }
 
-  /// صدور فاکتور: ذخیره، برگشت به لیست فاکتورها و اسنک‌بار گلس با تایمر سبز؛
-  /// چاپ/اشتراک فقط از پیش‌نمایش بعد از صدور در دسترس است.
+  /// صدور فاکتور: ذخیره، موج اعوجاجی رنگی از دکمهٔ صدور روی کانتینر
+  /// و بعد نمایش فاکتور؛ چاپ/اشتراک فقط از نمایش بعد از صدور در دسترس است.
   Future<void> _issueInvoice() async {
     final saved = await _save(silent: true);
     if (saved == null || !mounted) return;
     FocusScope.of(context).unfocus();
-    showInvoiceIssuedSnack(context, invoice: saved);
+    await showInvoiceWavePreview(
+      context,
+      invoice: saved,
+      sourceKey: _issueButtonKey,
+    );
+    if (!mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -1685,6 +1693,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         Expanded(
                           flex: 3,
                           child: FilledButton(
+                            key: _issueButtonKey,
                             onPressed: _issueInvoice,
                             style: FilledButton.styleFrom(
                               backgroundColor: BizColors.lime,

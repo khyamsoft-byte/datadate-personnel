@@ -10,6 +10,7 @@ import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
+import 'distortion_wave.dart';
 import 'invoice_letterhead.dart';
 import 'invoice_pdf.dart';
 import 'widgets.dart';
@@ -264,6 +265,204 @@ class _IssuedSnackState extends State<_IssuedSnack>
                       ),
                     ),
                   ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// صدور دستی فاکتور: موج اعوجاجی رنگی از دکمهٔ «صدور فاکتور» روی
+/// کانتینر باز می‌شود و نمای خلاصه را به نمایش فاکتور می‌برد؛
+/// دکمهٔ بستن در overlay بالای موج زنده می‌ماند.
+Future<void> showInvoiceWavePreview(
+  BuildContext context, {
+  required Invoice invoice,
+  required GlobalKey sourceKey,
+}) async {
+  final provider = context.read<BusinessSuiteProvider>();
+  final fresh = provider.invoiceById(invoice.id) ?? invoice;
+  await showGeneralDialog<void>(
+    context: context,
+    useRootNavigator: true,
+    barrierDismissible: false,
+    barrierLabel: 'نمایش فاکتور',
+    barrierColor: Colors.black.withValues(alpha: .45),
+    transitionDuration: const Duration(milliseconds: 220),
+    transitionBuilder: (_, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
+    pageBuilder: (ctx, _, _) => _InvoiceWavePreview(
+      invoice: fresh,
+      provider: provider,
+      sourceKey: sourceKey,
+    ),
+  );
+}
+
+class _InvoiceWavePreview extends StatefulWidget {
+  const _InvoiceWavePreview({
+    required this.invoice,
+    required this.provider,
+    required this.sourceKey,
+  });
+
+  final Invoice invoice;
+  final BusinessSuiteProvider provider;
+  final GlobalKey sourceKey;
+
+  @override
+  State<_InvoiceWavePreview> createState() => _InvoiceWavePreviewState();
+}
+
+class _InvoiceWavePreviewState extends State<_InvoiceWavePreview> {
+  final _controller = DistortionWaveController();
+  bool _revealed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _revealed = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final invoice = widget.invoice;
+    final provider = widget.provider;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+        child: Material(
+          color: Colors.transparent,
+          child: DistortionWave(
+            key: const ValueKey('invoice-distortion-wave'),
+            revealed: _revealed,
+            controller: _controller,
+            source: widget.sourceKey,
+            // دکمهٔ صدور پایین فرم است؛ موج عمودی از پایین بالا می‌رود.
+            type: DistortionWaveType.vertical,
+            palette: DistortionWavePalette.colorful,
+            cornerRadius: 28,
+            waveStyle: const DistortionWaveStyle(
+              anticipation: 0.12,
+              travel: 0.95,
+              amplitude: 0.045,
+              lensWidth: 0.30,
+              aberration: 0.014,
+              blur: 2.5,
+              rimWidth: 0.010,
+              particleCount: 42,
+            ),
+            overlay: Positioned(
+              top: 10,
+              left: 10,
+              child: IconButton(
+                key: const ValueKey('invoice-wave-close'),
+                tooltip: 'بستن',
+                onPressed: () => Navigator.of(context).pop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: BizColors.blackGlass,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedCancel01,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            child: Container(
+              color: BizColors.black,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'فاکتور ${FaNum.convert(invoice.number)}',
+                    style: lalezar(26, Colors.white),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    invoice.customerName.isEmpty
+                        ? 'فروش نقدی'
+                        : invoice.customerName,
+                    style: vazir(14, Colors.white.withValues(alpha: .75)),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    Fmt.money(invoice.grandTotal),
+                    style: lalezar(30, BizColors.lime),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'قابل پرداخت',
+                    style: vazir(12.5, Colors.white.withValues(alpha: .6)),
+                  ),
+                ],
+              ),
+            ),
+            revealedContent: Container(
+              color: pal.surface,
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'فاکتور ${FaNum.convert(invoice.number)}',
+                      style: lalezar(19, pal.textPrimary),
+                    ),
+                    const SizedBox(height: 12),
+                    InvoicePreview(
+                      invoice: invoice,
+                      profile: provider.profile,
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: BizButton(
+                            label: 'چاپ',
+                            icon: HugeIcons.strokeRoundedPrinter,
+                            dark: true,
+                            expand: true,
+                            onPressed: () => printInvoicePdf(
+                              invoice,
+                              provider.profile,
+                              settings: provider.appSettings,
+                              customerBalance: provider
+                                  .customerBalanceForInvoice(invoice),
+                              itemBarcodes: provider.itemBarcodesFor(invoice),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: BizButton(
+                            label: 'اشتراک PDF',
+                            icon: HugeIcons.strokeRoundedShare08,
+                            expand: true,
+                            onPressed: () => shareInvoicePdf(
+                              invoice,
+                              provider.profile,
+                              settings: provider.appSettings,
+                              customerBalance: provider
+                                  .customerBalanceForInvoice(invoice),
+                              itemBarcodes: provider.itemBarcodesFor(invoice),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
