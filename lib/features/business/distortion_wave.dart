@@ -1,21 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-enum DistortionWaveType {
-  vertical,
-  horizontal,
-  center,
-}
+enum DistortionWaveType { vertical, horizontal, center }
 
-enum DistortionWavePalette {
-  colorful,
-  green,
-  ocean,
-  sunset,
-  mono,
-}
+enum DistortionWavePalette { colorful, green, ocean, sunset, mono }
 
 class DistortionWaveStyle {
   final double anticipation;
@@ -48,11 +38,8 @@ class DistortionWaveController {
   VoidCallback? _prepare;
 
   void play() => _play?.call();
-
   void reverse() => _reverse?.call();
-
   void reset() => _reset?.call();
-
   void prepare() => _prepare?.call();
 }
 
@@ -62,6 +49,7 @@ class DistortionWave extends StatefulWidget {
   final Widget? revealedContent;
   final Widget? overlay;
   final GlobalKey? source;
+  final Offset? sourceOffset;
   final DistortionWaveType type;
   final DistortionWavePalette palette;
   final Color? customColor;
@@ -81,6 +69,7 @@ class DistortionWave extends StatefulWidget {
     this.revealedContent,
     this.overlay,
     this.source,
+    this.sourceOffset,
     this.type = DistortionWaveType.center,
     this.palette = DistortionWavePalette.colorful,
     this.customColor,
@@ -100,13 +89,16 @@ class DistortionWave extends StatefulWidget {
 
 class _DistortionWaveState extends State<DistortionWave>
     with SingleTickerProviderStateMixin {
-  late AnimationController _animation;
-  late Animation<double> _progress;
+  late final AnimationController _animation;
+  late final Animation<double> _progress;
+  final _selfKey = GlobalKey();
 
   bool _revealed = false;
   bool _animating = false;
-  Offset _origin = Offset.zero;
-  Size _size = Size.zero;
+  Offset? _origin;
+
+  bool get _reduced =>
+      widget.reducedMotion || MediaQuery.disableAnimationsOf(context);
 
   @override
   void initState() {
@@ -118,6 +110,9 @@ class _DistortionWaveState extends State<DistortionWave>
       vsync: this,
       duration: Duration(
         milliseconds: (850 * widget.waveStyle.travel).round(),
+      ),
+      reverseDuration: Duration(
+        milliseconds: (850 * widget.waveStyle.returnSpeed).round(),
       ),
     );
 
@@ -140,19 +135,27 @@ class _DistortionWaveState extends State<DistortionWave>
       }
     });
 
-    widget.controller?._play = play;
-    widget.controller?._reverse = reverse;
-    widget.controller?._reset = reset;
-    widget.controller?._prepare = prepare;
+    _bindController(widget.controller);
 
     if (widget.revealed) {
       _animation.value = 1;
     }
   }
 
+  void _bindController(DistortionWaveController? c) {
+    c?._play = play;
+    c?._reverse = reverse;
+    c?._reset = reset;
+    c?._prepare = prepare;
+  }
+
   @override
   void didUpdateWidget(covariant DistortionWave oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.controller != widget.controller) {
+      _bindController(widget.controller);
+    }
 
     if (oldWidget.revealed != widget.revealed) {
       if (widget.revealed) {
@@ -164,32 +167,40 @@ class _DistortionWaveState extends State<DistortionWave>
   }
 
   void prepare() {
-    final sourceContext = widget.source?.currentContext;
+    final selfContext = _selfKey.currentContext;
+    if (selfContext == null) return;
 
-    if (sourceContext != null) {
-      final renderObject = sourceContext.findRenderObject();
+    final selfBox = selfContext.findRenderObject();
 
-      if (renderObject is RenderBox && renderObject.hasSize) {
-        _size = renderObject.size;
+    if (selfBox is! RenderBox || !selfBox.hasSize) {
+      return;
+    }
 
-        _origin = renderObject.localToGlobal(
+    Offset? globalCenter = widget.sourceOffset;
+
+    if (globalCenter == null) {
+      final sourceBox =
+          widget.source?.currentContext?.findRenderObject();
+
+      if (sourceBox is RenderBox && sourceBox.hasSize) {
+        globalCenter = sourceBox.localToGlobal(
           Offset(
-            renderObject.size.width / 2,
-            renderObject.size.height / 2,
+            sourceBox.size.width / 2,
+            sourceBox.size.height / 2,
           ),
         );
       }
     }
 
-    if (_size.isEmpty) {
-      _size = const Size(100, 60);
+    if (globalCenter != null) {
+      _origin = selfBox.globalToLocal(globalCenter);
     }
   }
 
   void play() {
     prepare();
 
-    if (widget.reducedMotion) {
+    if (_reduced) {
       setState(() {
         _revealed = true;
         _animation.value = 1;
@@ -204,9 +215,9 @@ class _DistortionWaveState extends State<DistortionWave>
   }
 
   void reverse() {
-    _animating = true;
+    prepare();
 
-    if (widget.reducedMotion) {
+    if (_reduced) {
       setState(() {
         _revealed = false;
         _animation.value = 0;
@@ -216,6 +227,7 @@ class _DistortionWaveState extends State<DistortionWave>
       return;
     }
 
+    _animating = true;
     _animation.reverse();
   }
 
@@ -252,11 +264,11 @@ class _DistortionWaveState extends State<DistortionWave>
     switch (widget.palette) {
       case DistortionWavePalette.colorful:
         return const [
-          Color(0xFF9B5DE5),
-          Color(0xFF00BBF9),
-          Color(0xFF00F5D4),
-          Color(0xFFFEE440),
-          Color(0xFFF15BB5),
+          Color(0xFFBFE35C),
+          Color(0xFFFF8A2A),
+          Color(0xFFF04BC8),
+          Color(0xFF8F5BFF),
+          Color(0xFF59A2E7),
         ];
 
       case DistortionWavePalette.green:
@@ -294,45 +306,78 @@ class _DistortionWaveState extends State<DistortionWave>
     final content = widget.revealedContent ?? widget.child;
 
     return ClipRRect(
+      key: _selfKey,
       borderRadius: BorderRadius.circular(widget.cornerRadius),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final size = constraints.biggest;
+
           return AnimatedBuilder(
             animation: _animation,
             builder: (context, _) {
               final progress = widget.scrub ?? _progress.value;
 
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  RepaintBoundary(
-                    child: widget.child,
-                  ),
+              final origin =
+                  _origin ?? Offset(size.width / 2, size.height);
 
-                  if (progress > 0)
-                    RepaintBoundary(
-                      child: Opacity(
-                        opacity: progress,
-                        child: content,
+              final animating =
+                  _animating && progress > 0 && progress < 1;
+
+              final lean = 1 -
+                  widget.waveStyle.anticipation *
+                      0.12 *
+                      math.sin(math.pi * math.min(progress * 2, 1));
+
+              return Transform.scale(
+                scale: lean,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (!_revealed || progress < 1)
+                      RepaintBoundary(
+                        child: widget.child,
                       ),
-                    ),
 
-                  if (progress > 0 && progress < 1)
-                    CustomPaint(
-                      painter: _DistortionWavePainter(
+                    if (progress > 0)
+                      RepaintBoundary(
+                        child: ClipPath(
+                          clipper: _WaveRevealClipper(
+                            progress: progress,
+                            type: widget.type,
+                            origin: origin,
+                            amplitude: widget.waveStyle.amplitude,
+                          ),
+                          child: content,
+                        ),
+                      ),
+
+                    if (animating) ...[
+                      _GlassLens(
+                        origin: origin,
+                        size: size,
                         progress: progress,
-                        type: widget.type,
-                        origin: _origin,
-                        size: constraints.biggest,
-                        colors: _colors,
-                        baseColor: _baseColor,
-                        style: widget.waveStyle,
+                        lensWidth: widget.waveStyle.lensWidth,
+                        tint: _baseColor,
                       ),
-                    ),
 
-                  if (widget.overlay != null)
-                    widget.overlay!,
-                ],
+                      IgnorePointer(
+                        child: CustomPaint(
+                          painter: _DistortionWavePainter(
+                            progress: progress,
+                            type: widget.type,
+                            origin: origin,
+                            colors: _colors,
+                            baseColor: _baseColor,
+                            style: widget.waveStyle,
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    if (widget.overlay != null)
+                      widget.overlay!,
+                  ],
+                ),
               );
             },
           );
@@ -348,11 +393,193 @@ class _DistortionWaveState extends State<DistortionWave>
   }
 }
 
+class _GlassLens extends StatelessWidget {
+  const _GlassLens({
+    required this.origin,
+    required this.size,
+    required this.progress,
+    required this.lensWidth,
+    required this.tint,
+  });
+
+  final Offset origin;
+  final Size size;
+  final double progress;
+  final double lensWidth;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final diameter = (
+      size.shortestSide * lensWidth * (0.4 + progress)
+    ).clamp(48.0, 150.0);
+
+    final fade = math.sin(math.pi * progress).clamp(0.0, 1.0);
+
+    return Positioned(
+      left: origin.dx - diameter / 2,
+      top: origin.dy - diameter / 2,
+      width: diameter,
+      height: diameter,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: fade,
+          child: GlassContainer(
+            useOwnLayer: false,
+            quality: GlassQuality.standard,
+            shape: LiquidRoundedSuperellipse(
+              borderRadius: diameter / 2,
+            ),
+            color: tint.withValues(alpha: .08),
+            settings: LiquidGlassSettings(
+              glassColor: tint.withValues(alpha: .06),
+              thickness: 26,
+              refractiveIndex: 1.24,
+              lensModel: GlassLensModel.paraxial,
+              blur: 1.2,
+              chromaticAberration: .35,
+              rimShade: 1,
+              rimLight: 1.1,
+              shadowElevation: 0,
+              sizeAdaptive: true,
+            ),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Path waveRevealPath(
+  Size size,
+  double progress,
+  DistortionWaveType type,
+  Offset origin,
+  double amplitude,
+) {
+  if (progress >= 0.999) {
+    return Path()..addRect(Offset.zero & size);
+  }
+
+  final amp = amplitude * size.shortestSide * (1 - progress);
+  final path = Path();
+
+  switch (type) {
+    case DistortionWaveType.center:
+      final maxRadius = math.sqrt(
+        math.pow(
+              math.max(origin.dx, size.width - origin.dx),
+              2,
+            ) +
+            math.pow(
+              math.max(origin.dy, size.height - origin.dy),
+              2,
+            ),
+      );
+
+      final r = maxRadius * progress;
+
+      for (var i = 0; i <= 72; i++) {
+        final a = i / 72 * math.pi * 2;
+
+        final rr = r +
+            math.sin(a * 5 + progress * 6) *
+                amp *
+                (1 - progress);
+
+        final p = Offset(
+          origin.dx + math.cos(a) * rr,
+          origin.dy + math.sin(a) * rr,
+        );
+
+        if (i == 0) {
+          path.moveTo(p.dx, p.dy);
+        } else {
+          path.lineTo(p.dx, p.dy);
+        }
+      }
+
+      path.close();
+
+    case DistortionWaveType.vertical:
+      final y = size.height * (1 - progress);
+
+      path.moveTo(0, size.height);
+
+      for (var x = 0.0; x <= size.width; x += 8) {
+        path.lineTo(
+          x,
+          y +
+              math.sin(
+                x / size.width * math.pi * 4 + progress * 7,
+              ) *
+                  amp,
+        );
+      }
+
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
+
+    case DistortionWaveType.horizontal:
+      final x = size.width * progress;
+
+      path.moveTo(0, 0);
+
+      for (var y = 0.0; y <= size.height; y += 8) {
+        path.lineTo(
+          x +
+              math.sin(
+                y / size.height * math.pi * 4 + progress * 7,
+              ) *
+                  amp,
+          y,
+        );
+      }
+
+      path
+        ..lineTo(0, size.height)
+        ..close();
+  }
+
+  return path;
+}
+
+class _WaveRevealClipper extends CustomClipper<Path> {
+  const _WaveRevealClipper({
+    required this.progress,
+    required this.type,
+    required this.origin,
+    required this.amplitude,
+  });
+
+  final double progress;
+  final DistortionWaveType type;
+  final Offset origin;
+  final double amplitude;
+
+  @override
+  Path getClip(Size size) {
+    return waveRevealPath(
+      size,
+      progress,
+      type,
+      origin,
+      amplitude,
+    );
+  }
+
+  @override
+  bool shouldReclip(_WaveRevealClipper old) {
+    return old.progress != progress || old.origin != origin;
+  }
+}
+
 class _DistortionWavePainter extends CustomPainter {
   final double progress;
   final DistortionWaveType type;
   final Offset origin;
-  final Size size;
   final List<Color> colors;
   final Color baseColor;
   final DistortionWaveStyle style;
@@ -361,7 +588,6 @@ class _DistortionWavePainter extends CustomPainter {
     required this.progress,
     required this.type,
     required this.origin,
-    required this.size,
     required this.colors,
     required this.baseColor,
     required this.style,
@@ -371,92 +597,107 @@ class _DistortionWavePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
 
-    final center = origin == Offset.zero
-        ? Offset(size.width / 2, size.height / 2)
-        : origin;
-
     final maxRadius = math.sqrt(
       size.width * size.width +
           size.height * size.height,
     );
 
-    final radius = maxRadius * progress;
+    final edge = waveRevealPath(
+      size,
+      progress,
+      type,
+      origin,
+      style.amplitude,
+    );
 
-    final paint = Paint()
-      ..shader = SweepGradient(
-        colors: colors,
-        center: Alignment.center,
-        startAngle: 0,
-        endAngle: math.pi * 2,
-      ).createShader(rect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = style.rimWidth * maxRadius
-      ..maskFilter = MaskFilter.blur(
-        BlurStyle.normal,
-        style.blur,
-      );
+    final fade = math.sin(math.pi * progress).clamp(0.0, 1.0);
 
-    canvas.save();
-
-    canvas.clipRect(rect);
-
-    switch (type) {
-      case DistortionWaveType.center:
-        canvas.drawCircle(
-          center,
-          radius,
-          paint,
-        );
-        break;
-
-      case DistortionWaveType.vertical:
-        final waveY = size.height * progress;
-
-        canvas.drawLine(
-          Offset(0, waveY),
-          Offset(size.width, waveY),
-          paint,
-        );
-        break;
-
-      case DistortionWaveType.horizontal:
-        final waveX = size.width * progress;
-
-        canvas.drawLine(
-          Offset(waveX, 0),
-          Offset(waveX, size.height),
-          paint,
-        );
-        break;
+    Paint rim(
+      double width,
+      double alpha, [
+      Offset shift = Offset.zero,
+    ]) {
+      return Paint()
+        ..shader = LinearGradient(
+          colors: colors,
+          begin: type == DistortionWaveType.horizontal
+              ? Alignment.topCenter
+              : Alignment.centerLeft,
+          end: type == DistortionWaveType.horizontal
+              ? Alignment.bottomCenter
+              : Alignment.centerRight,
+        ).createShader(rect.shift(shift))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..color = Colors.white.withValues(alpha: alpha)
+        ..maskFilter = style.blur > 0
+            ? MaskFilter.blur(
+                BlurStyle.normal,
+                style.blur,
+              )
+            : null;
     }
 
+    canvas.save();
+    canvas.clipRect(rect);
+
+    final ab = style.aberration * maxRadius;
+
+    canvas.save();
+    canvas.translate(ab, 0);
+    canvas.drawPath(
+      edge,
+      rim(style.rimWidth * maxRadius, .35 * fade),
+    );
+    canvas.restore();
+
+    canvas.save();
+    canvas.translate(-ab, 0);
+    canvas.drawPath(
+      edge,
+      rim(style.rimWidth * maxRadius, .35 * fade),
+    );
+    canvas.restore();
+
+    canvas.drawPath(
+      edge,
+      rim(style.rimWidth * maxRadius * .7, .9 * fade),
+    );
+
     final particlePaint = Paint()
-      ..color = baseColor.withValues(alpha: 0.6)
+      ..color = baseColor.withValues(alpha: 0.6 * fade)
       ..style = PaintingStyle.fill;
 
-    for (int i = 0; i < style.particleCount; i++) {
-      final angle = (i / style.particleCount) * math.pi * 2;
+    final metrics = edge.computeMetrics().toList();
 
-      final particleRadius =
-          radius + math.sin(angle * 4) * style.amplitude * maxRadius;
+    if (metrics.isNotEmpty) {
+      final metric = metrics.first;
 
-      final point = Offset(
-        center.dx + math.cos(angle) * particleRadius,
-        center.dy + math.sin(angle) * particleRadius,
-      );
+      for (var i = 0; i < style.particleCount; i++) {
+        final t = i / style.particleCount;
 
-      canvas.drawCircle(
-        point,
-        2.5 * (1 - progress),
-        particlePaint,
-      );
+        final tangent = metric.getTangentForOffset(
+          metric.length * t,
+        );
+
+        if (tangent == null) continue;
+
+        canvas.drawCircle(
+          tangent.position,
+          2.5 * (1 - progress) + .6,
+          particlePaint,
+        );
+      }
     }
 
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _DistortionWavePainter oldDelegate) {
-    return oldDelegate.progress != progress;
+  bool shouldRepaint(
+    covariant _DistortionWavePainter oldDelegate,
+  ) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.origin != origin;
   }
 }
