@@ -67,22 +67,27 @@ Future<Uint8List> buildInvoicePdf(
   final en = inv.printTemplate == InvoicePrintTemplate.englishLtr;
   final bw = inv.printTemplate == InvoicePrintTemplate.bwLowInk;
   final t = invoice.letterhead;
+  final clean = t == LetterheadTemplate.clean;
   final classic = !en && !bw && t == LetterheadTemplate.classic;
   final compact = t == LetterheadTemplate.compact;
   final glassy = !en && !bw && t == LetterheadTemplate.modernGlass;
-  final headerBg = (classic || bw)
+  const navy = PdfColor.fromInt(0xFF16324A);
+  const cleanLine = PdfColor.fromInt(0xFFD7DEE6);
+  final headerBg = (classic || bw || clean)
       ? PdfColors.white
       : (glassy ? const PdfColor.fromInt(0xFF1D2410) : _black);
-  final headerFg = (classic || bw) ? _ink : PdfColors.white;
+  final headerFg = clean ? navy : ((classic || bw) ? _ink : PdfColors.white);
   final accent = bw
       ? const PdfColor.fromInt(0xFF9CA3AF)
-      : PdfColor.fromInt(inv.pdfAccent.colorValue);
-  final tableHeadBg = (classic || bw)
-      ? const PdfColor.fromInt(0xFFF3F4F6)
-      : accent;
-  final tableBorder = (classic || bw)
-      ? const PdfColor.fromInt(0xFF9CA3AF)
-      : const PdfColor.fromInt(0xFFE5E7EB);
+      : (clean ? navy : PdfColor.fromInt(inv.pdfAccent.colorValue));
+  final tableHeadBg = clean
+      ? const PdfColor.fromInt(0xFFEEF3F8)
+      : ((classic || bw) ? const PdfColor.fromInt(0xFFF3F4F6) : accent);
+  final tableBorder = clean
+      ? cleanLine
+      : ((classic || bw)
+            ? const PdfColor.fromInt(0xFF9CA3AF)
+            : const PdfColor.fromInt(0xFFE5E7EB));
   final fs = (compact ? 9.0 : 10.5) * inv.pdfFontScale.toDouble();
 
   String l(String fa, String english) => en ? english : fa;
@@ -150,24 +155,28 @@ Future<Uint8List> buildInvoicePdf(
       : l('فاکتور فروش', 'Sales Invoice');
   final balance = customerBalance ?? invoice.remaining;
 
-  pw.Widget cell(String text, {bool head = false, bool bold = false}) =>
-      pw.Padding(
-        padding: pw.EdgeInsets.symmetric(
-          horizontal: 4,
-          vertical: compact ? 3 : 5,
-        ),
-        child: pw.Text(
-          text,
-          textAlign: pw.TextAlign.center,
-          style: st(fs, color: _ink, bold: head || bold),
-        ),
-      );
+  pw.Widget cell(
+    String text, {
+    bool head = false,
+    bool bold = false,
+    pw.TextAlign align = pw.TextAlign.center,
+  }) => pw.Padding(
+    padding: pw.EdgeInsets.symmetric(
+      horizontal: clean ? 7 : 4,
+      vertical: compact ? 3 : (clean ? 7 : 5),
+    ),
+    child: pw.Text(
+      text,
+      textAlign: align,
+      style: st(fs, color: head && clean ? navy : _ink, bold: head || bold),
+    ),
+  );
 
   pw.Widget nameCell(InvoiceItem item) {
     final children = <pw.Widget>[
       pw.Text(
-        en ? item.name : '${item.name} (${item.unit})',
-        textAlign: pw.TextAlign.center,
+        en || clean ? item.name : '${item.name} (${item.unit})',
+        textAlign: clean ? pw.TextAlign.start : pw.TextAlign.center,
         style: st(fs),
       ),
     ];
@@ -196,7 +205,12 @@ Future<Uint8List> buildInvoicePdf(
         horizontal: 4,
         vertical: compact ? 3 : 5,
       ),
-      child: pw.Column(children: children),
+      child: pw.Column(
+        crossAxisAlignment: clean
+            ? pw.CrossAxisAlignment.start
+            : pw.CrossAxisAlignment.center,
+        children: children,
+      ),
     );
   }
 
@@ -212,32 +226,55 @@ Future<Uint8List> buildInvoicePdf(
         ),
       );
 
-  // ستون‌های جدول طبق سوییچ‌های چاپ ساخته می‌شوند.
-  final headers = <String>[
-    l('شرح کالا/خدمت', 'Item / Service'),
-    l('تعداد', 'Qty'),
-    l('قیمت واحد', 'Unit Price'),
-    if (inv.showUnitCalculation) l('محاسبه واحد', 'Qty x Price'),
-    if (inv.showDiscount) l('تخفیف٪', 'Discount %'),
-    if (inv.showTaxBreakdown) l('مالیات٪', 'Tax %'),
-    l('مبلغ کل', 'Total'),
-  ];
-  final flexes = <double>[
-    3.2,
-    1,
-    1.7,
-    if (inv.showUnitCalculation) 2.1,
-    if (inv.showDiscount) 1.1,
-    if (inv.showTaxBreakdown) 1.1,
-    1.9,
-  ];
+  // ستون‌های جدول طبق سوییچ‌های چاپ ساخته می‌شوند؛ قالب رسمی ساده
+  // جدول روشن پنج‌ستونه دارد: ردیف، شرح، تعداد، فی و مبلغ.
+  final unitLabel = en
+      ? (general.currency == CurrencyUnit.rial ? 'Rial' : 'Toman')
+      : general.currency.label;
+  final headers = clean
+      ? <String>[
+          l('ردیف', '#'),
+          l('شرح کالا / خدمات', 'Item / Service'),
+          l('تعداد', 'Qty'),
+          '${l('فی', 'Unit Price')} ($unitLabel)',
+          '${l('مبلغ', 'Amount')} ($unitLabel)',
+        ]
+      : <String>[
+          l('شرح کالا/خدمت', 'Item / Service'),
+          l('تعداد', 'Qty'),
+          l('قیمت واحد', 'Unit Price'),
+          if (inv.showUnitCalculation) l('محاسبه واحد', 'Qty x Price'),
+          if (inv.showDiscount) l('تخفیف٪', 'Discount %'),
+          if (inv.showTaxBreakdown) l('مالیات٪', 'Tax %'),
+          l('مبلغ کل', 'Total'),
+        ];
+  final flexes = clean
+      ? <double>[0.7, 3.4, 1, 1.6, 1.6]
+      : <double>[
+          3.2,
+          1,
+          1.7,
+          if (inv.showUnitCalculation) 2.1,
+          if (inv.showDiscount) 1.1,
+          if (inv.showTaxBreakdown) 1.1,
+          1.9,
+        ];
 
-  List<pw.Widget> itemCells(InvoiceItem item) {
+  List<pw.Widget> itemCells(InvoiceItem item, [int index = 0]) {
     final qtyText = digits(
       item.qty == item.qty.roundToDouble()
           ? '${item.qty.round()}'
           : '${item.qty}',
     );
+    if (clean) {
+      return [
+        cell(digits('${index + 1}')),
+        nameCell(item),
+        cell(qtyText),
+        cell(money(item.unitPrice, withUnit: false)),
+        cell(money(item.total, withUnit: false), bold: true),
+      ];
+    }
     return [
       nameCell(item),
       cell(qtyText),
@@ -249,6 +286,27 @@ Future<Uint8List> buildInvoicePdf(
       cell(money(item.total, withUnit: false), bold: true),
     ];
   }
+
+  pw.Widget cleanInfoBox(String title, List<String> lines) => pw.Container(
+    padding: const pw.EdgeInsets.fromLTRB(12, 10, 12, 10),
+    decoration: pw.BoxDecoration(
+      color: PdfColors.white,
+      borderRadius: pw.BorderRadius.circular(8),
+      border: pw.Border.all(color: cleanLine, width: .8),
+    ),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(title, style: st(fs + 1.5, color: navy, bold: true)),
+        pw.SizedBox(height: 5),
+        for (final line in lines)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 2),
+            child: pw.Text(line, style: st(fs)),
+          ),
+      ],
+    ),
+  );
 
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(base: vazir, bold: vazir),
@@ -311,123 +369,191 @@ Future<Uint8List> buildInvoicePdf(
             children: [
               // سربرگ
               pw.Container(
-                padding: pw.EdgeInsets.all(compact ? 10 : 14),
+                padding: pw.EdgeInsets.all(clean ? 0 : (compact ? 10 : 14)),
                 decoration: pw.BoxDecoration(
                   color: headerBg,
-                  border: (classic || bw)
+                  border: clean
+                      ? const pw.Border(
+                          bottom: pw.BorderSide(color: navy, width: 2),
+                        )
+                      : (classic || bw)
                       ? pw.Border.all(color: _ink, width: 1.2)
                       : pw.Border(
                           bottom: pw.BorderSide(color: accent, width: 3),
                         ),
                 ),
-                child: pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    if (logo != null)
-                      pw.Image(
-                        logo,
-                        width: compact ? 38 : 52,
-                        height: compact ? 38 : 52,
-                      ),
-                    pw.SizedBox(width: 10),
-                    pw.Expanded(
-                      child: pw.Column(
+                child: clean
+                    ? pw.Padding(
+                        padding: const pw.EdgeInsets.only(bottom: 12),
+                        child: pw.Row(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Expanded(
+                              child: pw.Column(
+                                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                children: [
+                                  pw.Text(
+                                    headerTitle,
+                                    style: st(21, color: navy, bold: true),
+                                  ),
+                                  pw.SizedBox(height: 4),
+                                  pw.Text(
+                                    '${l('شماره', 'Number')}: ${digits(invoice.number)} | '
+                                    '${l('تاریخ', 'Date')}: ${dateText(invoice.issuedAt)}'
+                                    '${inv.showSettlementDate && invoice.dueAt != null ? ' | ${l('سررسید', 'Due')}: ${dateText(invoice.dueAt!)}' : ''}',
+                                    style: st(fs, color: _grey),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (logo != null)
+                              pw.Image(logo, width: 52, height: 52),
+                          ],
+                        ),
+                      )
+                    : pw.Row(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text(
-                            profile.name.isEmpty
-                                ? l('نام کسب‌وکار', 'Business Name')
-                                : profile.name,
-                            style: st(
-                              compact ? 16 : 20,
-                              color: headerFg,
-                              display: true,
+                          if (logo != null)
+                            pw.Image(
+                              logo,
+                              width: compact ? 38 : 52,
+                              height: compact ? 38 : 52,
+                            ),
+                          pw.SizedBox(width: 10),
+                          pw.Expanded(
+                            child: pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.start,
+                              children: [
+                                pw.Text(
+                                  profile.name.isEmpty
+                                      ? l('نام کسب‌وکار', 'Business Name')
+                                      : profile.name,
+                                  style: st(
+                                    compact ? 16 : 20,
+                                    color: headerFg,
+                                    display: true,
+                                  ),
+                                ),
+                                if (sellerAddress.isNotEmpty)
+                                  pw.Text(
+                                    sellerAddress,
+                                    style: st(fs - 1, color: headerFg),
+                                  ),
+                                pw.Wrap(
+                                  spacing: 10,
+                                  children: [
+                                    if (profile.phone.isNotEmpty)
+                                      pw.Text(
+                                        '${l('تلفن', 'Phone')}: ${digits(FaNum.toLatin(profile.phone))}',
+                                        style: st(fs - 1, color: headerFg),
+                                      ),
+                                    if (profile.economicCode.isNotEmpty)
+                                      pw.Text(
+                                        '${l('کد اقتصادی', 'Economic Code')}: ${digits(profile.economicCode)}',
+                                        style: st(fs - 1, color: headerFg),
+                                      ),
+                                    if (profile.nationalId.isNotEmpty)
+                                      pw.Text(
+                                        '${l('شناسه ملی', 'National ID')}: ${digits(profile.nationalId)}',
+                                        style: st(fs - 1, color: headerFg),
+                                      ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
-                          if (sellerAddress.isNotEmpty)
-                            pw.Text(
-                              sellerAddress,
-                              style: st(fs - 1, color: headerFg),
-                            ),
-                          pw.Wrap(
-                            spacing: 10,
+                          pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.end,
                             children: [
-                              if (profile.phone.isNotEmpty)
-                                pw.Text(
-                                  '${l('تلفن', 'Phone')}: ${digits(FaNum.toLatin(profile.phone))}',
-                                  style: st(fs - 1, color: headerFg),
+                              pw.Text(
+                                headerTitle,
+                                style: st(
+                                  compact ? 14 : 17,
+                                  color: headerFg,
+                                  display: true,
                                 ),
-                              if (profile.economicCode.isNotEmpty)
+                              ),
+                              pw.Text(
+                                '${l('شماره', 'Number')}: ${digits(invoice.number)}',
+                                style: st(fs, color: headerFg),
+                              ),
+                              pw.Text(
+                                '${l('تاریخ', 'Date')}: ${dateText(invoice.issuedAt)}',
+                                style: st(fs, color: headerFg),
+                              ),
+                              if (inv.showSettlementDate &&
+                                  invoice.dueAt != null)
                                 pw.Text(
-                                  '${l('کد اقتصادی', 'Economic Code')}: ${digits(profile.economicCode)}',
-                                  style: st(fs - 1, color: headerFg),
-                                ),
-                              if (profile.nationalId.isNotEmpty)
-                                pw.Text(
-                                  '${l('شناسه ملی', 'National ID')}: ${digits(profile.nationalId)}',
-                                  style: st(fs - 1, color: headerFg),
+                                  '${l('تاریخ تسویه', 'Settlement Date')}: ${dateText(invoice.dueAt!)}',
+                                  style: st(fs, color: headerFg),
                                 ),
                             ],
                           ),
                         ],
                       ),
-                    ),
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text(
-                          headerTitle,
-                          style: st(
-                            compact ? 14 : 17,
-                            color: headerFg,
-                            display: true,
-                          ),
-                        ),
-                        pw.Text(
-                          '${l('شماره', 'Number')}: ${digits(invoice.number)}',
-                          style: st(fs, color: headerFg),
-                        ),
-                        pw.Text(
-                          '${l('تاریخ', 'Date')}: ${dateText(invoice.issuedAt)}',
-                          style: st(fs, color: headerFg),
-                        ),
-                        if (inv.showSettlementDate && invoice.dueAt != null)
-                          pw.Text(
-                            '${l('تاریخ تسویه', 'Settlement Date')}: ${dateText(invoice.dueAt!)}',
-                            style: st(fs, color: headerFg),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
               ),
               pw.SizedBox(height: compact ? 8 : 14),
-              pw.Wrap(
-                spacing: 14,
-                runSpacing: 3,
-                children: [
-                  pw.Text(
-                    '${l('خریدار', 'Buyer')}: ${invoice.customerName}',
-                    style: st(fs + 1, bold: true),
-                  ),
-                  if (invoice.customerPhone.isNotEmpty)
-                    pw.Text(
-                      '${l('تلفن', 'Phone')}: ${digits(FaNum.toLatin(invoice.customerPhone))}',
-                      style: st(fs, color: _grey),
+              if (clean)
+                pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Expanded(
+                      child: cleanInfoBox(l('اطلاعات فروشنده', 'Seller'), [
+                        '${l('نام', 'Name')}: ${profile.name.isEmpty ? '—' : profile.name}',
+                        if (profile.phone.isNotEmpty)
+                          '${l('تلفن', 'Phone')}: ${digits(FaNum.toLatin(profile.phone))}',
+                        if (profile.economicCode.isNotEmpty)
+                          '${l('کد اقتصادی', 'Economic Code')}: ${digits(profile.economicCode)}',
+                        if (profile.nationalId.isNotEmpty)
+                          '${l('شناسه ملی', 'National ID')}: ${digits(profile.nationalId)}',
+                        if (sellerAddress.isNotEmpty)
+                          '${l('نشانی', 'Address')}: $sellerAddress',
+                      ]),
                     ),
-                  if (invoice.customerNationalId.isNotEmpty)
-                    pw.Text(
-                      '${l('کد ملی', 'National ID')}: ${digits(invoice.customerNationalId)}',
-                      style: st(fs, color: _grey),
+                    pw.SizedBox(width: 14),
+                    pw.Expanded(
+                      child: cleanInfoBox(l('اطلاعات خریدار', 'Buyer'), [
+                        '${l('نام', 'Name')}: ${invoice.customerName.isEmpty ? '—' : invoice.customerName}',
+                        if (invoice.customerPhone.isNotEmpty)
+                          '${l('تلفن', 'Phone')}: ${digits(FaNum.toLatin(invoice.customerPhone))}',
+                        if (invoice.customerNationalId.isNotEmpty)
+                          '${l('کد ملی', 'National ID')}: ${digits(invoice.customerNationalId)}',
+                        if (invoice.customerAddress.isNotEmpty)
+                          '${l('نشانی', 'Address')}: ${invoice.customerAddress}',
+                        if (invoice.staffName.isNotEmpty)
+                          '${l('پرسنل', 'Staff')}: ${invoice.staffName}',
+                      ]),
                     ),
-                  if (invoice.staffName.isNotEmpty)
+                  ],
+                )
+              else
+                pw.Wrap(
+                  spacing: 14,
+                  runSpacing: 3,
+                  children: [
                     pw.Text(
-                      '${l('پرسنل', 'Staff')}: ${invoice.staffName}',
-                      style: st(fs, color: _grey),
+                      '${l('خریدار', 'Buyer')}: ${invoice.customerName}',
+                      style: st(fs + 1, bold: true),
                     ),
-                ],
-              ),
-              if (invoice.customerAddress.isNotEmpty)
+                    if (invoice.customerPhone.isNotEmpty)
+                      pw.Text(
+                        '${l('تلفن', 'Phone')}: ${digits(FaNum.toLatin(invoice.customerPhone))}',
+                        style: st(fs, color: _grey),
+                      ),
+                    if (invoice.customerNationalId.isNotEmpty)
+                      pw.Text(
+                        '${l('کد ملی', 'National ID')}: ${digits(invoice.customerNationalId)}',
+                        style: st(fs, color: _grey),
+                      ),
+                    if (invoice.staffName.isNotEmpty)
+                      pw.Text(
+                        '${l('پرسنل', 'Staff')}: ${invoice.staffName}',
+                        style: st(fs, color: _grey),
+                      ),
+                  ],
+                ),
+              if (!clean && invoice.customerAddress.isNotEmpty)
                 pw.Padding(
                   padding: const pw.EdgeInsets.only(top: 3),
                   child: pw.Text(
@@ -447,77 +573,106 @@ Future<Uint8List> buildInvoicePdf(
                     decoration: pw.BoxDecoration(color: tableHeadBg),
                     children: [for (final h in headers) cell(h, head: true)],
                   ),
-                  for (final item in invoice.items)
-                    pw.TableRow(children: itemCells(item)),
+                  for (var i = 0; i < invoice.items.length; i++)
+                    pw.TableRow(children: itemCells(invoice.items[i], i)),
                 ],
               ),
               pw.SizedBox(height: compact ? 8 : 14),
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.BarcodeWidget(
-                    barcode: pw.Barcode.qrCode(),
-                    data: invoice.qrData,
-                    drawText: false,
-                    width: compact ? 62 : 80,
-                    height: compact ? 62 : 80,
-                  ),
-                  pw.SizedBox(width: 14),
+                  if (clean) pw.Spacer(flex: 4),
+                  if (!clean) ...[
+                    pw.BarcodeWidget(
+                      barcode: pw.Barcode.qrCode(),
+                      data: invoice.qrData,
+                      drawText: false,
+                      width: compact ? 62 : 80,
+                      height: compact ? 62 : 80,
+                    ),
+                    pw.SizedBox(width: 14),
+                  ],
                   pw.Expanded(
-                    child: pw.Column(
-                      children: [
-                        totalRow(l('جمع اقلام', 'Subtotal'), invoice.subtotal),
-                        if (inv.showDiscount && invoice.itemsDiscount > 0)
+                    flex: clean ? 6 : 1,
+                    child: pw.Container(
+                      padding: clean
+                          ? const pw.EdgeInsets.fromLTRB(12, 8, 12, 8)
+                          : pw.EdgeInsets.zero,
+                      decoration: clean
+                          ? pw.BoxDecoration(
+                              color: PdfColors.white,
+                              borderRadius: pw.BorderRadius.circular(8),
+                              border: pw.Border.all(
+                                color: cleanLine,
+                                width: .8,
+                              ),
+                            )
+                          : null,
+                      child: pw.Column(
+                        children: [
                           totalRow(
-                            l('تخفیف اقلام', 'Items Discount'),
-                            -invoice.itemsDiscount,
+                            l('جمع اقلام', 'Subtotal'),
+                            invoice.subtotal,
                           ),
-                        if (inv.showDiscount && invoice.totalDiscount > 0)
+                          if ((clean || inv.showDiscount) &&
+                              invoice.itemsDiscount > 0)
+                            totalRow(
+                              l('تخفیف اقلام', 'Items Discount'),
+                              -invoice.itemsDiscount,
+                            ),
+                          if ((clean || inv.showDiscount) &&
+                              invoice.totalDiscount > 0)
+                            totalRow(
+                              l('تخفیف کلی', 'Total Discount'),
+                              -invoice.totalDiscount,
+                            ),
+                          if ((clean || inv.showTaxBreakdown) &&
+                              invoice.itemsTax > 0)
+                            totalRow(
+                              l('مالیات اقلام', 'Items Tax'),
+                              invoice.itemsTax,
+                            ),
+                          if ((clean || inv.showTaxBreakdown) &&
+                              invoice.invoiceTax > 0)
+                            totalRow(
+                              en
+                                  ? 'Tax (${percent(invoice.taxPercent)})'
+                                  : 'مالیات (${percent(invoice.taxPercent)})',
+                              invoice.invoiceTax,
+                            ),
+                          if (invoice.shippingCost > 0)
+                            totalRow(
+                              l('هزینه ارسال', 'Shipping'),
+                              invoice.shippingCost,
+                            ),
+                          if (invoice.roundingAmount != 0)
+                            totalRow(
+                              l('رند شدن', 'Rounding'),
+                              invoice.roundingAmount,
+                            ),
+                          if (!clean) pw.Divider(height: 12),
                           totalRow(
-                            l('تخفیف کلی', 'Total Discount'),
-                            -invoice.totalDiscount,
+                            l('مبلغ قابل پرداخت', 'Amount Payable'),
+                            invoice.grandTotal,
+                            grand: true,
                           ),
-                        if (inv.showTaxBreakdown && invoice.itemsTax > 0)
-                          totalRow(
-                            l('مالیات اقلام', 'Items Tax'),
-                            invoice.itemsTax,
-                          ),
-                        if (inv.showTaxBreakdown && invoice.invoiceTax > 0)
-                          totalRow(
-                            en
-                                ? 'Tax (${percent(invoice.taxPercent)})'
-                                : 'مالیات (${percent(invoice.taxPercent)})',
-                            invoice.invoiceTax,
-                          ),
-                        if (invoice.shippingCost > 0)
-                          totalRow(
-                            l('هزینه ارسال', 'Shipping'),
-                            invoice.shippingCost,
-                          ),
-                        if (invoice.roundingAmount != 0)
-                          totalRow(
-                            l('رند شدن', 'Rounding'),
-                            invoice.roundingAmount,
-                          ),
-                        pw.Divider(height: 12),
-                        totalRow(
-                          l('مبلغ قابل پرداخت', 'Amount Payable'),
-                          invoice.grandTotal,
-                          grand: true,
-                        ),
-                        if (invoice.paidAmount > 0)
-                          totalRow(l('پرداخت‌شده', 'Paid'), invoice.paidAmount),
-                        if (invoice.remaining > 0 && invoice.paidAmount > 0)
-                          totalRow(
-                            l('مانده این فاکتور', 'Invoice Remaining'),
-                            invoice.remaining,
-                          ),
-                        if (inv.showCustomerBalance)
-                          totalRow(
-                            l('مانده حساب مشتری', 'Customer Balance'),
-                            balance,
-                          ),
-                      ],
+                          if (invoice.paidAmount > 0)
+                            totalRow(
+                              l('پرداخت‌شده', 'Paid'),
+                              invoice.paidAmount,
+                            ),
+                          if (invoice.remaining > 0 && invoice.paidAmount > 0)
+                            totalRow(
+                              l('مانده این فاکتور', 'Invoice Remaining'),
+                              invoice.remaining,
+                            ),
+                          if (!clean && inv.showCustomerBalance)
+                            totalRow(
+                              l('مانده حساب مشتری', 'Customer Balance'),
+                              balance,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -589,7 +744,52 @@ Future<Uint8List> buildInvoicePdf(
                     ),
                   ),
               ],
-              if (inv.showSellerSignature || inv.showStamp) ...[
+              if (clean) ...[
+                pw.SizedBox(height: 36),
+                pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Expanded(
+                      child: pw.Column(
+                        children: [
+                          pw.Row(
+                            mainAxisAlignment: pw.MainAxisAlignment.center,
+                            children: [
+                              if (inv.showSellerSignature && signature != null)
+                                pw.Image(signature, height: 50),
+                              if (inv.showSellerSignature &&
+                                  signature != null &&
+                                  inv.showStamp &&
+                                  stamp != null)
+                                pw.SizedBox(width: 12),
+                              if (inv.showStamp && stamp != null)
+                                pw.Image(stamp, height: 62),
+                            ],
+                          ),
+                          pw.Divider(color: cleanLine),
+                          pw.Text(
+                            l('نام و امضای فروشنده', 'Seller Name & Signature'),
+                            style: st(fs, color: _grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(width: 28),
+                    pw.Expanded(
+                      child: pw.Column(
+                        children: [
+                          pw.SizedBox(height: 62),
+                          pw.Divider(color: cleanLine),
+                          pw.Text(
+                            l('نام و امضای خریدار', 'Buyer Name & Signature'),
+                            style: st(fs, color: _grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ] else if (inv.showSellerSignature || inv.showStamp) ...[
                 pw.SizedBox(height: compact ? 14 : 26),
                 pw.Row(
                   crossAxisAlignment: pw.CrossAxisAlignment.end,

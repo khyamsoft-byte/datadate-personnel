@@ -7,8 +7,8 @@ import '../../core/utils/jalali.dart';
 import 'business_models.dart';
 import 'widgets.dart';
 
-/// پیش‌نمایش زنده فاکتور با یکی از ۴ سربرگ:
-/// مینیمال مشکی/لایم، کلاسیک رسمی، مدرن شیشه‌ای، فشرده.
+/// پیش‌نمایش زنده فاکتور با سربرگ انتخابی:
+/// رسمی ساده، مینیمال مشکی/لایم، کلاسیک رسمی، مدرن شیشه‌ای، فشرده.
 class InvoicePreview extends StatelessWidget {
   const InvoicePreview({
     super.key,
@@ -25,6 +25,7 @@ class InvoicePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = template ?? invoice.letterhead;
     return switch (t) {
+      LetterheadTemplate.clean => _cleanSheet(),
       LetterheadTemplate.minimal => _sheet(
         headerBg: BizColors.black,
         headerFg: Colors.white,
@@ -56,6 +57,361 @@ class InvoicePreview extends StatelessWidget {
         dense: true,
       ),
     };
+  }
+
+  /// قالب «رسمی ساده»: برگه سفید مینیمال، عنوان و شماره/تاریخ بالا،
+  /// دو باکس اطلاعات فروشنده و خریدار، جدول روشن ردیف‌ها، باکس جمع
+  /// سمت چپ و خط نام و امضای فروشنده و خریدار پایین برگه.
+  Widget _cleanSheet() {
+    const navy = Color(0xFF16324A);
+    const ink = Color(0xFF1F2937);
+    const grey = Color(0xFF6B7280);
+    const line = Color(0xFFD7DEE6);
+    const headBg = Color(0xFFEEF3F8);
+    final issued = JalaliDate.fromDateTime(invoice.issuedAt);
+    final due = invoice.dueAt == null
+        ? null
+        : JalaliDate.fromDateTime(invoice.dueAt!);
+    final logo = bizImageProvider(profile.logoDataUrl);
+    final stamp = bizImageProvider(profile.stampDataUrl);
+    final signature = bizImageProvider(profile.signatureDataUrl);
+
+    Widget infoBox(String title, List<String> lines) => Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: vazir(13, navy, weight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(l, style: vazir(11.5, ink)),
+            ),
+        ],
+      ),
+    );
+
+    Widget cell(
+      String text, {
+      bool head = false,
+      bool bold = false,
+      TextAlign align = TextAlign.center,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Text(
+        text,
+        style: vazir(
+          11.5,
+          head ? navy : ink,
+          weight: head || bold ? FontWeight.w800 : FontWeight.w400,
+        ),
+        textAlign: align,
+      ),
+    );
+
+    Widget totalRow(String label, num value, {bool grand = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: vazir(
+              grand ? 13 : 12,
+              ink,
+              weight: grand ? FontWeight.w900 : FontWeight.w500,
+            ),
+          ),
+          Text(
+            Fmt.money(value),
+            style: vazir(grand ? 13.5 : 12, ink, weight: FontWeight.w900),
+          ),
+        ],
+      ),
+    );
+
+    Widget signBox(String label, {bool seller = false}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 56,
+          child: seller
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (signature != null)
+                      Image(image: signature, height: 48, fit: BoxFit.contain),
+                    if (signature != null && stamp != null)
+                      const SizedBox(width: 12),
+                    if (stamp != null)
+                      Image(image: stamp, height: 56, fit: BoxFit.contain),
+                  ],
+                )
+              : null,
+        ),
+        const Divider(color: line, height: 1),
+        const SizedBox(height: 8),
+        Text(label, style: vazir(11.5, grey), textAlign: TextAlign.center),
+      ],
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: line),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        invoice.title.trim().isEmpty
+                            ? 'فاکتور فروش'
+                            : invoice.title.trim(),
+                        style: vazir(22, navy, weight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'شماره: ${FaNum.convert(invoice.number)} | تاریخ: ${issued.numeric}'
+                        '${due == null ? '' : ' | سررسید: ${due.numeric}'}',
+                        style: vazir(11.5, grey),
+                      ),
+                    ],
+                  ),
+                ),
+                if (logo != null)
+                  Image(
+                    image: logo,
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.contain,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(color: navy, thickness: 2, height: 2),
+            const SizedBox(height: 16),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: infoBox('اطلاعات فروشنده', [
+                      'نام: ${profile.name.isEmpty ? '—' : profile.name}',
+                      if (profile.phone.isNotEmpty)
+                        'تلفن: ${Fmt.phone(profile.phone)}',
+                      if (profile.economicCode.isNotEmpty)
+                        'کد اقتصادی: ${FaNum.convert(profile.economicCode)}',
+                      if (profile.nationalId.isNotEmpty)
+                        'شناسه ملی: ${FaNum.convert(profile.nationalId)}',
+                      if (profile.address.isNotEmpty)
+                        'نشانی: ${profile.address}',
+                    ]),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: infoBox('اطلاعات خریدار', [
+                      'نام: ${invoice.customerName.isEmpty ? '—' : invoice.customerName}',
+                      if (invoice.customerPhone.isNotEmpty)
+                        'تلفن: ${Fmt.phone(invoice.customerPhone)}',
+                      if (invoice.customerNationalId.isNotEmpty)
+                        'کد ملی: ${FaNum.convert(invoice.customerNationalId)}',
+                      if (invoice.customerAddress.isNotEmpty)
+                        'نشانی: ${invoice.customerAddress}',
+                      if (invoice.staffName.isNotEmpty)
+                        'پرسنل: ${invoice.staffName}',
+                    ]),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Table(
+              border: TableBorder.all(color: line, width: .7),
+              columnWidths: const {
+                0: FlexColumnWidth(.7),
+                1: FlexColumnWidth(3.4),
+                2: FlexColumnWidth(1),
+                3: FlexColumnWidth(1.6),
+                4: FlexColumnWidth(1.6),
+              },
+              children: [
+                TableRow(
+                  decoration: const BoxDecoration(color: headBg),
+                  children: [
+                    cell('ردیف', head: true),
+                    cell(
+                      'شرح کالا / خدمات',
+                      head: true,
+                      align: TextAlign.start,
+                    ),
+                    cell('تعداد', head: true),
+                    cell('فی (تومان)', head: true),
+                    cell('مبلغ (تومان)', head: true),
+                  ],
+                ),
+                for (var i = 0; i < invoice.items.length; i++)
+                  TableRow(
+                    children: [
+                      cell(FaNum.ofInt(i + 1)),
+                      cell(
+                        '${invoice.items[i].name} · ${invoice.items[i].unit}',
+                        align: TextAlign.start,
+                      ),
+                      cell(FaNum.convert(amountText(invoice.items[i].qty))),
+                      cell(
+                        Fmt.money(invoice.items[i].unitPrice, withUnit: false),
+                      ),
+                      cell(
+                        Fmt.money(invoice.items[i].total, withUnit: false),
+                        bold: true,
+                      ),
+                    ],
+                  ),
+                if (invoice.items.isEmpty)
+                  TableRow(
+                    children: [
+                      cell('—'),
+                      cell('ردیفی ثبت نشده است', align: TextAlign.start),
+                      cell('—'),
+                      cell('—'),
+                      cell('—'),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: .58,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: line),
+                  ),
+                  child: Column(
+                    children: [
+                      totalRow('جمع اقلام', invoice.subtotal),
+                      if (invoice.itemsDiscount > 0)
+                        totalRow('تخفیف اقلام', -invoice.itemsDiscount),
+                      if (invoice.totalDiscount > 0)
+                        totalRow('تخفیف کلی', -invoice.totalDiscount),
+                      if (invoice.itemsTax > 0)
+                        totalRow('مالیات اقلام', invoice.itemsTax),
+                      if (invoice.invoiceTax > 0)
+                        totalRow('مالیات', invoice.invoiceTax),
+                      if (invoice.shippingCost > 0)
+                        totalRow('هزینه ارسال', invoice.shippingCost),
+                      if (invoice.roundingAmount != 0)
+                        totalRow('رند شدن', invoice.roundingAmount),
+                      totalRow(
+                        'مبلغ قابل پرداخت',
+                        invoice.grandTotal,
+                        grand: true,
+                      ),
+                      if (invoice.paidAmount > 0)
+                        totalRow('پرداخت‌شده', invoice.paidAmount),
+                      if (invoice.remaining > 0 && invoice.paidAmount > 0)
+                        totalRow('مانده', invoice.remaining),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'مبلغ به حروف: ${moneyInWords(invoice.grandTotal)}',
+              style: vazir(11.5, ink, weight: FontWeight.w700),
+            ),
+            if (profile.bankName.isNotEmpty || profile.iban.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'پرداخت به: ${profile.bankName}',
+                      style: vazir(11, grey),
+                    ),
+                    if (profile.iban.isNotEmpty) ...[
+                      Text('شبا:', style: vazir(11, grey)),
+                      LtrText(
+                        FaNum.convert(profile.iban),
+                        style: vazir(11, grey),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            if (invoice.paymentTerms.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'شرایط پرداخت: ${invoice.paymentTerms}',
+                  style: vazir(11, grey),
+                ),
+              ),
+            if (invoice.notes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'توضیحات: ${invoice.notes}',
+                  style: vazir(11, grey),
+                ),
+              ),
+            const SizedBox(height: 28),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: signBox('نام و امضای فروشنده', seller: true)),
+                const SizedBox(width: 28),
+                Expanded(child: signBox('نام و امضای خریدار')),
+              ],
+            ),
+            const SizedBox(height: 28),
+            const Divider(color: line, height: 1),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(profile.name, style: vazir(10.5, grey)),
+                Text(
+                  'صفحه ${FaNum.ofInt(1)} از ${FaNum.ofInt(1)}',
+                  style: vazir(10.5, grey),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _sheet({

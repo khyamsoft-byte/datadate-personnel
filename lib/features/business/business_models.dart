@@ -156,6 +156,7 @@ class AnnualLicense {
 
 // ---------------------------------------------------------------- سربرگ
 enum LetterheadTemplate {
+  clean('رسمی ساده', 'سفید مینیمال با باکس فروشنده/خریدار و جدول روشن'),
   minimal('مینیمال مشکی/لایم', 'سربرگ تیره مینیمال با خط تأکید لایم'),
   classic('کلاسیک رسمی', 'قالب رسمی با حاشیه دوبل و جدول سنتی'),
   modernGlass('مدرن شیشه‌ای', 'گرادیان تیره و کارت‌های شیشه‌ای گرد'),
@@ -167,7 +168,7 @@ enum LetterheadTemplate {
 
   static LetterheadTemplate fromKey(String? key) => values.firstWhere(
     (t) => t.name == key,
-    orElse: () => LetterheadTemplate.minimal,
+    orElse: () => LetterheadTemplate.clean,
   );
 }
 
@@ -184,7 +185,7 @@ class BusinessProfile {
     this.logoDataUrl,
     this.stampDataUrl,
     this.signatureDataUrl,
-    this.defaultLetterhead = LetterheadTemplate.minimal,
+    this.defaultLetterhead = LetterheadTemplate.clean,
   });
 
   final String name, address, phone, economicCode, nationalId, bankName, iban;
@@ -408,7 +409,7 @@ class Invoice {
     this.status = InvoiceStatus.unpaid,
     DateTime? issuedAt,
     this.dueAt,
-    this.letterhead = LetterheadTemplate.minimal,
+    this.letterhead = LetterheadTemplate.clean,
     this.payments = const [],
     this.title = '',
     this.tag = InvoiceTag.none,
@@ -1979,7 +1980,7 @@ class Quotation {
     this.status = QuotationStatus.draft,
     DateTime? issuedAt,
     this.validUntil,
-    this.letterhead = LetterheadTemplate.minimal,
+    this.letterhead = LetterheadTemplate.clean,
     this.convertedInvoiceId,
     DateTime? createdAt,
   }) : issuedAt = issuedAt ?? DateTime.now(),
