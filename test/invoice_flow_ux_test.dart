@@ -149,35 +149,27 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('صدور فاکتور'));
-    // گرفتن عکس واقعی فرم async واقعی است؛ در تست اجازهٔ اجراش را می‌دهیم.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
-    );
-    // موج اعوجاجی از دکمهٔ صدور روی کانتینر پخش می‌شود؛
-    // فریم‌به‌فریم جلو می‌رویم تا تیکر انیمیشن واقعاً حرکت کند.
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 16; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(
-      find.byKey(const ValueKey('invoice-distortion-wave')),
-      findsOneWidget,
-    );
+    // بدون هیچ افکت موجی: برگشت به لیست فاکتورها و اسنک‌بار گلس سبز
+    // تایمردار صدور روی آن.
+    expect(find.byKey(const ValueKey('invoice-distortion-wave')), findsNothing);
+    expect(find.byKey(const ValueKey('invoice-issued-snack')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice-issued-fill')), findsOneWidget);
+    expect(find.text('صدور فاکتور'), findsNothing);
     await _capture(
       tester,
       key,
-      'ui-preview/81-invoice-distortion-wave.png',
+      'ui-preview/36-invoice-issued-snack.png',
       settle: false,
     );
-    // بعد موج، نمایش فاکتور با چاپ/اشتراک باز است.
-    for (var i = 0; i < 22; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    // لمس اسنک‌بار نمایش فاکتور با چاپ/اشتراک را باز می‌کند.
+    await tester.tap(find.byKey(const ValueKey('invoice-issued-snack')));
+    await tester.pump(const Duration(milliseconds: 800));
     expect(find.text('چاپ'), findsOneWidget);
     expect(find.text('اشتراک PDF'), findsOneWidget);
-    await _capture(tester, key, 'ui-preview/82-invoice-preview-after-wave.png');
-    // بستن نمایش به لیست فاکتورها برمی‌گردد.
-    await tester.tap(find.byKey(const ValueKey('invoice-wave-close')));
-    await tester.pump(const Duration(milliseconds: 700));
+    await _capture(tester, key, 'ui-preview/82-invoice-preview.png');
   });
 
   testWidgets('پیش‌نمایش و قابل پرداخت آخر فرم', (tester) async {
