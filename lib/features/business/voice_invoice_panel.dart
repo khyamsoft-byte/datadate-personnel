@@ -96,10 +96,6 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     vsync: this,
     duration: const Duration(milliseconds: 520),
   );
-  late final AnimationController _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 6),
-  )..repeat();
 
   bool _recording = false;
   bool _parsing = false;
@@ -154,7 +150,6 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     unawaited(_recognizer.stop());
     _bob.dispose();
     _jiggle.dispose();
-    _spin.dispose();
     _transcript.dispose();
     _customer.dispose();
     _discountPercent.dispose();
@@ -1041,7 +1036,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                           ),
                         ),
                         // موج واکنشی: طول و رنگ هر میله با سطح صدا تغییر
-                        // می‌کند و بلور بسیار کمی دارد.
+                        // می‌کند و بلور زیادی دارد تا نرم و مات دیده شود.
                         if (_recording)
                           Positioned(
                             left: 0,
@@ -1053,8 +1048,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                               duration: const Duration(milliseconds: 110),
                               builder: (context, level, _) => ImageFiltered(
                                 imageFilter: ImageFilter.blur(
-                                  sigmaX: 1.1,
-                                  sigmaY: 1.1,
+                                  sigmaX: 7,
+                                  sigmaY: 7,
                                 ),
                                 child: CustomPaint(
                                   painter: _VoiceWavePainter(level: level),
@@ -1132,7 +1127,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                             child: Center(
                               child: Transform.translate(
                                 offset: const Offset(0, 2),
-                                child: _orb3dIcon(level: _level, size: 40),
+                                child: Transform.scale(
+                                  scale: 1.5,
+                                  child: ThinkingOrb(
+                                    state: ThinkingOrbState.listening,
+                                    size: 28,
+                                    dark: false,
+                                    level: _level,
+                                    paused: _reduceMotion,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -1217,31 +1221,6 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     );
   }
 
-  /// آیکون سه‌بعدی دایره‌ای هنگام ضبط، جای میکروفون؛ با سطح صدا
-  /// کمی بزرگ و کوچک می‌شود.
-  Widget _orb3dIcon({required double level, required double size}) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: level.clamp(0.0, 1.0)),
-      duration: const Duration(milliseconds: 140),
-      builder: (context, value, _) => AnimatedBuilder(
-        animation: _spin,
-        builder: (context, _) => Transform.scale(
-          scale: 1 + value * .14,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: CustomPaint(
-              painter: _Orb3dPainter(
-                level: value,
-                phase: _reduceMotion ? 0 : _spin.value,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// میکروفون که با سطح صدا از پایین قرمز پر می‌شود؛ قاب ثابت و وسط‌چین.
   Widget _micIcon({required double level, required double size}) {
     return SizedBox(
@@ -1318,68 +1297,4 @@ class _VoiceWavePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _VoiceWavePainter oldDelegate) =>
       oldDelegate.level != level;
-}
-
-class _Orb3dPainter extends CustomPainter {
-  const _Orb3dPainter({required this.level, required this.phase});
-  final double level;
-  final double phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 1;
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    // بدنهٔ کرهٔ شیشه‌ای لیمویی با گرادیان شعاعی سه‌بعدی
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.45, -.55),
-          radius: 1.15,
-          colors: [
-            Color(0xFFF4FFD6),
-            Color(0xFFBFE35C),
-            Color(0xFF5E7D1E),
-            Color(0xFF141416),
-          ],
-          stops: [0, .38, .78, 1],
-        ).createShader(rect),
-    );
-    // برق کره با چرخش دور آن حرکت می‌کند
-    final angle = phase * math.pi * 2;
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: center + Offset(math.cos(angle) * radius * .38, -radius * .48),
-        width: radius * .85,
-        height: radius * .42,
-      ),
-      Paint()..color = Colors.white.withValues(alpha: .75),
-    );
-    // لبهٔ روشن پایین و حلقهٔ بیرونی
-    canvas.drawCircle(
-      center,
-      radius - .7,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = Colors.white.withValues(alpha: .55 + level * .35),
-    );
-    canvas.drawArc(
-      rect.deflate(2.5),
-      math.pi * .15 + angle,
-      math.pi * .7,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..color = BizColors.lime.withValues(alpha: .8),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _Orb3dPainter oldDelegate) =>
-      oldDelegate.level != level || oldDelegate.phase != phase;
 }
