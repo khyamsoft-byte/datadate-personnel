@@ -19,10 +19,11 @@ import 'update_launcher_stub.dart'
 class AppVersion {
   const AppVersion._();
 
-  /// معادل `version: 1.1.1+3` در pubspec.yaml؛ در انتشار وب شمارهٔ اجرا
-  /// با --dart-define=BUILD_NUMBER تزریق می‌شود تا کش قدیمی تشخیص داده شود.
-  static const String current = '1.1.1';
-  static const int build = int.fromEnvironment('BUILD_NUMBER', defaultValue: 3);
+  /// معادل `version: 1.1.3+5` در pubspec.yaml؛ شمارهٔ ساخت باید با هر
+  /// انتشار وب بالا برود تا version.json و آدرس فایل اصلی عوض شوند و
+  /// کش قدیمی نسخهٔ تازه را پنهان نکند.
+  static const String current = '1.1.3';
+  static const int build = int.fromEnvironment('BUILD_NUMBER', defaultValue: 5);
 
   static String get displayFa =>
       'نسخه ${FaNum.convert(current)} (ساخت ${FaNum.ofInt(build)})';

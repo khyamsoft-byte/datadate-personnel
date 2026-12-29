@@ -118,7 +118,9 @@
     // offer installation when the browser allows it.
     (function () {
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('datadate-push-sw.js', { scope: './' })
+        navigator.serviceWorker
+          .register('datadate-push-sw.js', { scope: './', updateViaCache: 'none' })
+          .then(function (reg) { if (reg) reg.update(); })
           .catch(function () { /* offline cache is best effort */ });
       }
       var banner = document.getElementById('install-banner');
@@ -169,12 +171,16 @@
     })();
   </script>
   <script>
-    // Boot immediately from the cached build; version.json is checked
-    // in the background only, so a repeat load never waits on the
-    // network. A newer deploy is stored for the next load and the
-    // in-app update check offers the reload.
+    // Boot the freshest deploy: version.json (tiny, no-store) is given
+    // a short head start so a new publish is picked up on the FIRST
+    // load after it, not the second. If the network is slow or
+    // offline, the cached build boots instead after 600ms and the
+    // fresh build id is stored for the next load.
     (function () {
+      var booted = false;
       function loadBootstrap(build) {
+        if (booted) return;
+        booted = true;
         var script = document.createElement('script');
         script.src = 'flutter_bootstrap.js?v=' + encodeURIComponent(build);
         script.async = true;
@@ -182,16 +188,22 @@
       }
       var stored = null;
       try { stored = localStorage.getItem('datadate_build'); } catch (e) {}
-      if (stored) loadBootstrap(stored);
+      var timer = window.setTimeout(function () {
+        loadBootstrap(stored || 'offline');
+      }, stored ? 600 : 2500);
       fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
         .then(function (res) { return res.ok ? res.json() : null; })
         .then(function (data) {
           var build = data && (data.build_number || data.version);
-          if (!build) { if (!stored) loadBootstrap('offline'); return; }
+          if (!build) return;
           try { localStorage.setItem('datadate_build', String(build)); } catch (e) {}
-          if (!stored) loadBootstrap(String(build));
+          window.clearTimeout(timer);
+          loadBootstrap(String(build));
         })
-        .catch(function () { if (!stored) loadBootstrap('offline'); });
+        .catch(function () {
+          window.clearTimeout(timer);
+          loadBootstrap(stored || 'offline');
+        });
     })();
   </script>
 </body>

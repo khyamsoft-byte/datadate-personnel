@@ -55,7 +55,7 @@ self.addEventListener('notificationclick', function (event) {
    First online load caches the app shell and runtime assets; later
    loads work offline. version.json stays network-only so update
    checks are never masked by the cache. */
-var PWA_CACHE = 'datadate-pwa-v3';
+var PWA_CACHE = 'datadate-pwa-v4';
 var PWA_SHELL = [
   './',
   'index.html',
@@ -119,11 +119,14 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Versioned or engine/icon assets never change under the same URL:
-  // serve from cache with NO background network fetch, so repeat
-  // loads do not re-download megabytes behind the scenes.
+  // Engine/icon assets never change under the same URL: serve from
+  // cache with NO background network fetch. Versioned app files
+  // (flutter_bootstrap.js / main.dart.js with ?v=) are NOT immutable:
+  // the build id can stay the same across deploys, so they are served
+  // instantly from cache and revalidated in the background (the
+  // browser sends a conditional request, so an unchanged file costs
+  // a tiny 304) and the next load always gets the freshest deploy.
   var immutable =
-    url.search.indexOf('v=') !== -1 ||
     url.pathname.indexOf('/canvaskit/') !== -1 ||
     url.pathname.indexOf('/icons/') !== -1 ||
     url.pathname.endsWith('favicon.png');
