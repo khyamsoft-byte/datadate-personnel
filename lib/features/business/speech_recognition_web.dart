@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
-import 'dart:math' as math;
 
 /// تشخیص گفتار فارسی مرورگر (Web Speech API) + سطح واقعی صدای
 /// میکروفون از AnalyserNode. اگر سطح صدا در دسترس نباشد،
@@ -9,9 +8,9 @@ import 'dart:math' as math;
 /// فقط هنگام ضبط و با برچسب روشن نشان می‌دهد.
 class VoiceRecognizer {
   JSObject? _recognition;
-  JSObject? _stream;
-  JSObject? _audioContext;
-  Timer? _levelTimer;
+  Timer? _restartTimer;
+  bool _wantRecognition = false;
+  int _restarts = 0;
   bool _levelIsReal = false;
   bool _usingTinyAsr = false;
   String _finalTranscript = '';
@@ -62,13 +61,8 @@ class VoiceRecognizer {
     required void Function(double level) onLevel,
     required void Function(String errorFa) onError,
   }) async {
-    if (!supported) {
-      onError(
-        'تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود؛ متن فاکتور را بنویسید یا از مرورگر دیگری استفاده کنید.',
-      );
-      return false;
-    }
     _finalTranscript = '';
+    _restarts = 0;
     final tinyStatus = await tinyAsrStatus();
     if (tinyStatus == 'downloaded' || tinyStatus == 'ready') {
       try {
@@ -90,6 +84,12 @@ class VoiceRecognizer {
         _usingTinyAsr = false;
         // سقوط به تشخیص گفتار مرورگر در ادامه.
       }
+    }
+    if (!supported) {
+      onError(
+        'کتابخانهٔ تبدیل ویس به متن دانلود نشده و تشخیص گفتار مرورگر هم در دسترس نیست؛ اول کتابخانه را دانلود کنید یا متن فاکتور را بنویسید.',
+      );
+      return false;
     }
     try {
       final ctor =
@@ -150,75 +150,47 @@ class VoiceRecognizer {
             code = ((event as JSObject).getProperty('error'.toJS) as JSString)
                 .toDart;
           } catch (_) {}
+          // «صدایی شنیده نشد» و قطع موقت نباید ضبط را بکشد؛
+          // onend آن را خودکار دوباره شروع می‌کند.
+          if (code == 'no-speech' || code == 'aborted') return;
+          _wantRecognition = false;
           onError(switch (code) {
             'not-allowed' || 'service-not-allowed' =>
               'دسترسی به میکروفون داده نشد؛ از تنظیمات مرورگر اجازهٔ میکروفون را بدهید یا متن را بنویسید.',
-            'no-speech' => 'صدایی شنیده نشد؛ نزدیک‌تر به میکروفون صحبت کنید.',
             'audio-capture' => 'میکروفونی پیدا نشد؛ متن فاکتور را بنویسید.',
             'network' =>
-              'سرویس تشخیص گفتار مرورگر در دسترس نیست؛ اتصال را بررسی کنید یا متن را بنویسید.',
+              'سرویس تشخیص گفتار مرورگر در دسترس نیست؛ کتابخانهٔ تبدیل ویس به متن را دانلود کنید تا بدون اینترنت کار کند.',
             _ => 'تشخیص گفتار متوقف شد؛ دوباره تلاش کنید یا متن را بنویسید.',
           });
         }).toJS,
       );
+      recognition.setProperty(
+        'onend'.toJS,
+        ((JSAny? _) {
+          // کروم اندروید با continuous هم بعد از مکث قطع می‌کند؛
+          // تا وقتی کاربر خودش متوقف نکرده، دوباره شروع شود.
+          if (!_wantRecognition || _restarts >= 40) return;
+          _restarts++;
+          _restartTimer?.cancel();
+          _restartTimer = Timer(const Duration(milliseconds: 250), () {
+            if (!_wantRecognition) return;
+            try {
+              recognition.callMethod('start'.toJS);
+            } catch (_) {}
+          });
+        }).toJS,
+      );
+      _wantRecognition = true;
       recognition.callMethod('start'.toJS);
     } catch (_) {
       onError('شروع تشخیص گفتار ممکن نشد؛ متن فاکتور را بنویسید.');
       return false;
     }
-    unawaited(_startLevelMeter(onLevel));
+    // میکروفون دوم برای سطح صدا باز نمی‌شود: روی اندروید همان
+    // میکروفون را از تشخیص گفتار می‌گیرد و متن ساخته نمی‌شود.
+    // سطح صدا در این مسیر تخمینی است؛ مسیر TinyASR سطح واقعی دارد.
+    _levelIsReal = false;
     return true;
-  }
-
-  Future<void> _startLevelMeter(void Function(double level) onLevel) async {
-    try {
-      final navigator = globalContext.getProperty('navigator'.toJS) as JSObject;
-      final mediaDevices =
-          navigator.getProperty('mediaDevices'.toJS) as JSObject;
-      final constraints = JSObject();
-      constraints.setProperty('audio'.toJS, true.toJS);
-      final promise =
-          mediaDevices.callMethod('getUserMedia'.toJS, constraints)
-              as JSPromise<JSObject>;
-      final stream = await promise.toDart;
-      _stream = stream;
-      final audioCtor =
-          (globalContext.getProperty('AudioContext'.toJS) ??
-                  globalContext.getProperty('webkitAudioContext'.toJS))
-              as JSFunction;
-      final context = audioCtor.callAsConstructor<JSObject>();
-      _audioContext = context;
-      final source =
-          context.callMethod('createMediaStreamSource'.toJS, stream)
-              as JSObject;
-      final analyser = context.callMethod('createAnalyser'.toJS) as JSObject;
-      analyser.setProperty('fftSize'.toJS, 512.toJS);
-      source.callMethod('connect'.toJS, analyser);
-      final bufferLength =
-          (analyser.getProperty('frequencyBinCount'.toJS) as JSNumber)
-              .toDartInt;
-      final uint8Ctor =
-          globalContext.getProperty('Uint8Array'.toJS) as JSFunction;
-      final data = uint8Ctor.callAsConstructor<JSObject>(bufferLength.toJS);
-      _levelIsReal = true;
-      _levelTimer?.cancel();
-      _levelTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
-        try {
-          analyser.callMethod('getByteTimeDomainData'.toJS, data);
-          var sum = 0.0;
-          for (var i = 0; i < bufferLength; i++) {
-            final v =
-                ((data.getProperty(i.toJS) as JSNumber).toDartDouble - 128) /
-                128;
-            sum += v * v;
-          }
-          final rms = math.sqrt(sum / bufferLength);
-          onLevel((rms * 3.2).clamp(0.0, 1.0));
-        } catch (_) {}
-      });
-    } catch (_) {
-      _levelIsReal = false;
-    }
   }
 
   Future<void> stop() async {
@@ -232,27 +204,15 @@ class VoiceRecognizer {
       } catch (_) {}
       return;
     }
-    _levelTimer?.cancel();
-    _levelTimer = null;
+    _wantRecognition = false;
+    _restartTimer?.cancel();
+    _restartTimer = null;
     try {
       _recognition?.callMethod('stop'.toJS);
     } catch (_) {}
     _recognition = null;
-    try {
-      final tracks = _stream?.callMethod('getTracks'.toJS) as JSObject?;
-      if (tracks != null) {
-        final length =
-            (tracks.getProperty('length'.toJS) as JSNumber).toDartInt;
-        for (var i = 0; i < length; i++) {
-          (tracks.getProperty(i.toJS) as JSObject).callMethod('stop'.toJS);
-        }
-      }
-    } catch (_) {}
-    _stream = null;
-    try {
-      _audioContext?.callMethod('close'.toJS);
-    } catch (_) {}
-    _audioContext = null;
+    // فرصت رسیدن متن نهایی مرورگر قبل از تبدیل به فاکتور.
+    await Future<void>.delayed(const Duration(milliseconds: 450));
     _levelIsReal = false;
   }
 }

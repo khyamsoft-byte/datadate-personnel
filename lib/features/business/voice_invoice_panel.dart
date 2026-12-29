@@ -324,6 +324,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       _error = null;
       _elapsedSeconds = 0;
       _level = 0;
+      _transcript.clear();
     });
     final started = await _recognizer.start(
       onResult: (transcript, isFinal) {
@@ -372,6 +373,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     });
     if (_transcript.text.trim().isNotEmpty) {
       await _parse();
+    } else if (mounted) {
+      setState(
+        () => _error =
+            'متنی از صدا ساخته نشد؛ نزدیک میکروفون صحبت کنید و اگر کتابخانهٔ تبدیل ویس به متن را دانلود نکرده‌اید، اول آن را دانلود کنید.',
+      );
     }
   }
 

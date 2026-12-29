@@ -3,8 +3,8 @@
    multithread), microphone resampled to 16kHz. GPL-3.0 tinyasr. */
 (function () {
   'use strict';
-  var CACHE = 'datadate-tinyasr-v1';
-  var BASE = 'https://raw.githubusercontent.com/dkaraush/tinyasr/main/';
+  var CACHE = 'datadate-tinyasr-v2';
+  var BASE = 'https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0/';
   var FILES = [
     { key: 'wasm', urls: [BASE + 'web/tinyasr-relaxed.wasm', BASE + 'web/tinyasr.wasm'], gzip: false },
     { key: 'vad', urls: [BASE + 'models/silero_vad.onnx.gz'], gzip: true },
@@ -12,6 +12,7 @@
   ];
   var worker = null, ready = false, loading = null, mic = null;
   var onResult = null, onLevel = null, onError = null;
+  var startWaiter = null, stopWaiter = null, micGeneration = 0;
   var frozen = [], openWords = [], tailWords = [];
 
   function wordsText(words) {
@@ -119,6 +120,7 @@ onmessage=async ev=>{const m=ev.data;try{
   session=x.tinyasr_session_new(model,l[0],x.tinyasr_clock(),1,0,err,512);
   const e=str(err);free(l);x.tinyasr_dealloc(err,512);
   if(!session)throw new Error(e||'شروع تشخیص ممکن نشد');
+  postMessage({type:'started'});
  }else if(m.type==='audio'&&session){
   postMessage({type:'events',ev:JSON.parse(str(withPcm(m.x,p=>x.tinyasr_session_push(session,p,m.x.length))))});
  }else if(m.type==='stop'){stopSession();}
@@ -141,6 +143,7 @@ onmessage=async ev=>{const m=ev.data;try{
           if (m.type === 'ready') { ready = true; resolve(true); }
           else if (m.type === 'error') {
             if (!ready) reject(new Error(m.text));
+            else if (startWaiter) { startWaiter.reject(new Error(m.text)); startWaiter = null; }
             else if (onError) onError(m.text);
           } else if (m.type === 'events') {
             (m.ev || []).forEach(function (e) {
@@ -149,7 +152,12 @@ onmessage=async ev=>{const m=ev.data;try{
               else if (e.type === 'partial') { openWords = e.open || []; tailWords = e.tail || []; }
             });
             emit(false);
-          } else if (m.type === 'stopped') emit(true);
+          } else if (m.type === 'started') {
+            if (startWaiter) { startWaiter.resolve(true); startWaiter = null; }
+          } else if (m.type === 'stopped') {
+            emit(true);
+            if (stopWaiter) { stopWaiter.resolve(true); stopWaiter = null; }
+          }
         };
         worker.onerror = function (e) { reject(new Error(e.message || 'TinyASR worker')); };
         worker.postMessage(
@@ -160,9 +168,12 @@ onmessage=async ev=>{const m=ev.data;try{
     })();
     try { return await loading; } finally { loading = null; }
   }
-  async function openMic() {
+  async function openMic(raw) {
+    var generation = ++micGeneration;
     var stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      audio: raw
+        ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        : true
     });
     var ctx = new AudioContext();
     var proc = 'class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}' +
@@ -176,29 +187,64 @@ onmessage=async ev=>{const m=ev.data;try{
       new Blob([proc], { type: 'text/javascript' })));
     var source = ctx.createMediaStreamSource(stream);
     var node = new AudioWorkletNode(ctx, 'datadate-tinyasr');
+    var heard = 0, loudest = 0, reopening = false;
     node.port.onmessage = function (ev) {
+      if (generation !== micGeneration) return;
+      heard += ev.data.x.length;
+      loudest = Math.max(loudest, ev.data.peak);
       if (onLevel) onLevel(Math.min(1, ev.data.peak * 3.2));
+      // بعضی گوشی‌ها با صدای خام فقط سکوت می‌دهند؛ مثل دموی رسمی
+      // TinyASR بعد از دو ثانیه سکوت، میکروفون با پردازش مرورگر
+      // دوباره باز می‌شود و همان نشست ادامه پیدا می‌کند.
+      if (raw && !reopening && heard >= 32000 && loudest < 0.001) {
+        reopening = true;
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        ctx.close().catch(function () {});
+        openMic(false).catch(function (e) {
+          if (onError) onError('میکروفون صدا نمی‌گیرد؛ اجازهٔ میکروفون را بررسی کنید.');
+        });
+        return;
+      }
       if (worker) worker.postMessage({ type: 'audio', x: ev.data.x }, [ev.data.x.buffer]);
     };
     source.connect(node);
     if (ctx.state === 'suspended') await ctx.resume();
-    mic = { stream: stream, ctx: ctx };
+    if (generation === micGeneration) mic = { stream: stream, ctx: ctx };
   }
   async function start(result, level, error) {
     onResult = result; onLevel = level; onError = error;
     frozen = []; openWords = []; tailWords = [];
     await ensureWorker();
-    worker.postMessage({ type: 'start' });
-    await openMic();
+    await new Promise(function (resolve, reject) {
+      startWaiter = { resolve: resolve, reject: reject };
+      worker.postMessage({ type: 'start' });
+    });
+    try {
+      await openMic(true);
+    } catch (e) {
+      worker.postMessage({ type: 'stop' });
+      throw e;
+    }
     return true;
   }
   async function stop() {
+    micGeneration++;
     if (mic) {
       mic.stream.getTracks().forEach(function (t) { t.stop(); });
-      await mic.ctx.close(); mic = null;
+      await mic.ctx.close().catch(function () {}); mic = null;
     }
-    if (worker) worker.postMessage({ type: 'stop' });
-    return true;
+    if (!worker) return true;
+    // متن نهایی نشست باید قبل از برگشت برسد تا رابط کاربری همان
+    // لحظه آن را به فاکتور تبدیل کند، نه متن خالی/ناقص را.
+    return Promise.race([
+      new Promise(function (resolve) {
+        stopWaiter = { resolve: resolve };
+        worker.postMessage({ type: 'stop' });
+      }),
+      new Promise(function (resolve) {
+        setTimeout(function () { stopWaiter = null; resolve(true); }, 4000);
+      })
+    ]);
   }
   window.DataDateTinyAsr = {
     status: status, download: download, start: start, stop: stop
