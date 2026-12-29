@@ -37,8 +37,13 @@ Future<void> _fonts(WidgetTester tester) async {
   });
 }
 
-Future<void> _capture(WidgetTester tester, GlobalKey key, String path) async {
-  await tester.pump(const Duration(milliseconds: 700));
+Future<void> _capture(
+  WidgetTester tester,
+  GlobalKey key,
+  String path, {
+  bool settle = true,
+}) async {
+  if (settle) await tester.pump(const Duration(milliseconds: 700));
   final boundary =
       key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
@@ -144,19 +149,26 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('صدور فاکتور'));
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(find.byKey(const ValueKey('invoice-issued-snack')), findsOneWidget);
-    await _capture(tester, key, 'ui-preview/36-invoice-issued-snack.png');
-
-    // سوایپ اسنک‌بار: می‌مانیم در لیست فاکتورها، پیش‌نمایش باز نمی‌شود.
-    await tester.fling(
-      find.byKey(const ValueKey('invoice-issued-snack')),
-      const Offset(-400, 0),
-      1200,
+    // موج اعوجاجی رنگی از دکمهٔ صدور روی کانتینر باز می‌شود.
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump(const Duration(milliseconds: 420));
+    expect(
+      find.byKey(const ValueKey('invoice-distortion-wave')),
+      findsOneWidget,
     );
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(find.byKey(const ValueKey('invoice-issued-snack')), findsNothing);
-    expect(find.text('چاپ'), findsNothing);
+    await _capture(
+      tester,
+      key,
+      'ui-preview/81-invoice-distortion-wave.png',
+      settle: false,
+    );
+    // بعد موج، نمایش فاکتور با چاپ/اشتراک باز می‌شود.
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('چاپ'), findsOneWidget);
+    expect(find.text('اشتراک PDF'), findsOneWidget);
+    await _capture(tester, key, 'ui-preview/82-invoice-preview-after-wave.png');
   });
 
   testWidgets('پیش‌نمایش و قابل پرداخت آخر فرم', (tester) async {

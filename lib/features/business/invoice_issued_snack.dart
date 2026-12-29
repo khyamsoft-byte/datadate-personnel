@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -83,6 +85,173 @@ Future<void> showInvoicePreviewSheet(
       ),
     ),
   );
+}
+
+/// موج اعوجاجی رنگی (اقتباس فلاتری Distortion Waves): از دکمهٔ صدور باز
+/// می‌شود، روی کانتینر موج می‌اندازد و کاربر را به نمایش فاکتور می‌برد.
+Future<void> playInvoiceDistortionWave(
+  BuildContext context, {
+  required Offset source,
+}) async {
+  if (MediaQuery.disableAnimationsOf(context)) return;
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final done = Completer<void>();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _DistortionWave(
+      source: source,
+      onDone: () {
+        entry.remove();
+        if (!done.isCompleted) done.complete();
+      },
+    ),
+  );
+  overlay.insert(entry);
+  await done.future;
+}
+
+class _DistortionWave extends StatefulWidget {
+  const _DistortionWave({required this.source, required this.onDone});
+  final Offset source;
+  final VoidCallback onDone;
+  @override
+  State<_DistortionWave> createState() => _DistortionWaveState();
+}
+
+class _DistortionWaveState extends State<_DistortionWave>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 980),
+  );
+  @override
+  void initState() {
+    super.initState();
+    _c.addStatusListener((st) {
+      if (st == AnimationStatus.completed) widget.onDone();
+    });
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: IgnorePointer(
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) => CustomPaint(
+            key: const ValueKey('invoice-distortion-wave'),
+            painter: _WavePainter(widget.source, _c.value),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _WavePainter extends CustomPainter {
+  _WavePainter(this.source, this.t);
+  final Offset source;
+  final double t;
+  static const _colors = [
+    Color(0xFFBFE35C),
+    Color(0xFFFF8A2A),
+    Color(0xFFF04BC8),
+    Color(0xFF8F5BFF),
+    Color(0xFF59A2E7),
+  ];
+  @override
+  void paint(Canvas canvas, Size size) {
+    final eased = t * t * (3 - 2 * t); // smoothstep: موج آرام باز می‌شود
+    final corners = [
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ];
+    final maxR = corners.map((c) => (c - source).distance).reduce(math.max);
+    final radius = eased * maxR;
+    final fade = math.sin(math.pi * t.clamp(0.0, 1.0));
+    // هالهٔ داخلی لنز
+    canvas.drawCircle(
+      source,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            BizColors.lime.withValues(alpha: .10 * fade),
+            Colors.transparent,
+          ],
+          stops: const [.72, 1],
+        ).createShader(Rect.fromCircle(center: source, radius: radius)),
+    );
+    // حلقه‌های موج‌دار رنگی با انحراف رنگی و بلور لبه
+    for (var i = 0; i < _colors.length; i++) {
+      final r = radius + (i - 2) * 13 * fade;
+      if (r <= 0) continue;
+      final path = Path();
+      for (var a = 0; a <= 72; a++) {
+        final th = a / 72 * 2 * math.pi;
+        final wobble =
+            math.sin(th * 7 + t * 9 + i) * 10 * fade +
+            math.sin(th * 13 - t * 7) * 5 * fade;
+        final pt = source + Offset(math.cos(th), math.sin(th)) * (r + wobble);
+        if (a == 0) {
+          path.moveTo(pt.dx, pt.dy);
+        } else {
+          path.lineTo(pt.dx, pt.dy);
+        }
+      }
+      path.close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (i == 0 ? 34 : 20) * fade + 2
+          ..color = _colors[i].withValues(alpha: (i == 0 ? 0.5 : 0.4) * fade)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..color = _colors[i].withValues(alpha: .75 * fade),
+      );
+    }
+    // ذرات روی موج
+    final rnd = math.Random(42);
+    for (var i = 0; i < 70; i++) {
+      final th = rnd.nextDouble() * 2 * math.pi;
+      final rr = radius + (rnd.nextDouble() - .5) * 90 * fade;
+      final pt = source + Offset(math.cos(th), math.sin(th)) * rr;
+      canvas.drawCircle(
+        pt,
+        1 + rnd.nextDouble() * 2.6,
+        Paint()
+          ..color = _colors[i % _colors.length].withValues(
+            alpha: .8 * fade * (1 - t * .5),
+          ),
+      );
+    }
+    // برق منبع
+    canvas.drawCircle(
+      source,
+      30 * (1 - t) + 6,
+      Paint()
+        ..color = Colors.white.withValues(alpha: .5 * (1 - t))
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) => old.t != t || old.source != source;
 }
 
 /// اسنک‌بار لیکوئید گلس بعد از صدور فاکتور: نوار سبز در حال پرشدن؛

@@ -126,6 +126,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   DateTime _issuedAt = DateTime.now();
   DateTime? _dueAt;
   bool _showPreview = false;
+  final _issueButtonKey = GlobalKey();
   final _scroll = ScrollController();
   final Map<String, GlobalKey> _itemKeys = {};
   bool _scrolled = false;
@@ -531,15 +532,31 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   /// صدور فاکتور: ذخیره، برگشت به لیست فاکتورها و اسنک‌بار گلس با تایمر سبز؛
   /// چاپ/اشتراک فقط از پیش‌نمایش بعد از صدور در دسترس است.
   Future<void> _issueInvoice() async {
+    // مرکز دکمهٔ صدور: منبع بازشدن موج اعوجاجی.
+    var source = Offset(
+      MediaQuery.sizeOf(context).width / 2,
+      MediaQuery.sizeOf(context).height - 120,
+    );
+    final box =
+        _issueButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      source = box.localToGlobal(box.size.center(Offset.zero));
+    }
     final saved = await _save(silent: true);
     if (saved == null || !mounted) return;
     FocusScope.of(context).unfocus();
-    showInvoiceIssuedSnack(context, invoice: saved);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // موج رنگی روی کانتینر، بعد نمایش فاکتور.
+    await playInvoiceDistortionWave(context, source: source);
+    if (!mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
       context.go('/invoices');
     }
+    // صبر تا انتقال برگشت تمام شود تا شیت نمایش حذف نشود.
+    await Future<void>.delayed(const Duration(milliseconds: 380));
+    await showInvoicePreviewSheet(navigator.context, saved);
   }
 
   /// انتخاب تاریخ شمسی با چرخ گلس لیکوئید روز/ماه/سال.
@@ -1685,6 +1702,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         Expanded(
                           flex: 3,
                           child: FilledButton(
+                            key: _issueButtonKey,
                             onPressed: _issueInvoice,
                             style: FilledButton.styleFrom(
                               backgroundColor: BizColors.lime,
