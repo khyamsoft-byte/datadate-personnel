@@ -1297,6 +1297,7 @@ class BizDropdown<T> extends StatelessWidget {
     required this.value,
     required this.items,
     required this.onChanged,
+    this.externalLabel = false,
   });
 
   final String label;
@@ -1304,36 +1305,60 @@ class BizDropdown<T> extends StatelessWidget {
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?> onChanged;
 
+  /// برچسب بالای فیلد، هم‌استایل BizTextField (برای ردیف قیمت/واحد).
+  final bool externalLabel;
+
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
+    final field = DropdownButtonFormField<T>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: externalLabel ? null : label,
+        labelStyle: vazir(13, pal.textSecondary),
+        filled: true,
+        fillColor: pal.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: pal.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: pal.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: BizColors.limeDeep, width: 1.6),
+        ),
+      ),
+      style: vazir(14, pal.textPrimary),
+      items: items,
+      onChanged: onChanged,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: DropdownButtonFormField<T>(
-        initialValue: value,
-        isExpanded: true,
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: vazir(13, pal.textSecondary),
-          filled: true,
-          fillColor: pal.surface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: pal.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: pal.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: BizColors.limeDeep, width: 1.6),
-          ),
-        ),
-        style: vazir(13.5, pal.textPrimary),
-        items: items,
-        onChanged: onChanged,
-      ),
+      child: externalLabel
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6, right: 4),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: vazir(
+                      13,
+                      pal.textSecondary,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                field,
+              ],
+            )
+          : field,
     );
   }
 }
@@ -1359,6 +1384,7 @@ class UnitDropdown extends StatelessWidget {
     final all = units.contains(value) ? units : [value, ...units];
     return BizDropdown<String>(
       label: label,
+      externalLabel: true,
       value: value,
       items: [
         for (final unit in all)

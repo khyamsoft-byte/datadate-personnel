@@ -33,7 +33,7 @@ void main() {
       expect(settings.general.digits, DigitsMode.byLanguage);
       expect(settings.general.currency, CurrencyUnit.toman);
       expect(settings.invoice.defaultRoundingUnit, 0);
-      expect(settings.invoice.defaultTaxPercent, 10);
+      expect(settings.invoice.defaultTaxPercent, 0);
       expect(settings.invoice.defaultSettlementDays, 0);
       expect(settings.invoice.printTemplate, InvoicePrintTemplate.brandColor);
       expect(settings.invoice.showSellerSignature, isTrue);
@@ -45,6 +45,22 @@ void main() {
       expect(settings.invoice.showSettlementDate, isTrue);
       expect(settings.invoice.showUnitCalculation, isTrue);
       expect(settings.invoice.showDiscount, isFalse);
+    });
+
+    test('مالیات پیش‌فرض قدیمی ۱۰ در تنظیمات ذخیره‌شده صفر می‌شود', () {
+      expect(
+        InvoiceSettings.fromJson(const {
+          'defaultTaxPercent': 10,
+        }).defaultTaxPercent,
+        0,
+      );
+      expect(
+        InvoiceSettings.fromJson(const {
+          'defaultTaxPercent': 10,
+          'defaultsVersion': 2,
+        }).defaultTaxPercent,
+        10,
+      );
     });
 
     test('رفت‌وبرگشت JSON همهٔ فیلدها را حفظ می‌کند', () {

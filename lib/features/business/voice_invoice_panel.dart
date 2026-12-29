@@ -24,7 +24,11 @@ class _EditableItem {
       inventoryItemId = item.inventoryItemId,
       name = TextEditingController(text: item.name),
       qty = TextEditingController(text: amountText(item.qty)),
-      price = TextEditingController(text: amountText(item.unitPrice));
+      price = TextEditingController(
+        text: item.unitPrice == 0
+            ? ''
+            : groupedAmountText(amountText(item.unitPrice)),
+      );
 
   final String id;
   String unit;
@@ -61,6 +65,7 @@ class VoiceInvoicePanel extends StatefulWidget {
     this.autoParseOnInit = false,
     this.initiallyRecording = false,
     this.tinyAsrStatusOverride,
+    this.tinyAsrProgressOverride,
   });
 
   final Future<void> Function(ParsedInvoiceDraft draft) onSave;
@@ -73,6 +78,9 @@ class VoiceInvoicePanel extends StatefulWidget {
 
   /// فقط برای پیش‌نمایش/اسکرین‌شات تست.
   final String? tinyAsrStatusOverride;
+
+  /// فقط برای پیش‌نمایش/اسکرین‌شات تست.
+  final double? tinyAsrProgressOverride;
 
   @override
   State<VoiceInvoicePanel> createState() => _VoiceInvoicePanelState();
@@ -129,6 +137,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     }
     if (widget.tinyAsrStatusOverride != null) {
       _tinyStatus = widget.tinyAsrStatusOverride!;
+      _tinyProgress = widget.tinyAsrProgressOverride;
     } else {
       _refreshTinyStatus();
     }
@@ -265,12 +274,18 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
             ),
             const SizedBox(height: 12),
             if (downloading)
-              LinearProgressIndicator(
-                value: _tinyProgress,
-                minHeight: 6,
-                color: BizColors.lime,
-                backgroundColor: Colors.white24,
-                borderRadius: BorderRadius.circular(99),
+              // خط پیشرفت دانلود همیشه از چپ به راست پر می‌شود؛
+              // فقط خود خط LTR است و بقیهٔ کارت راست‌به‌چپ می‌ماند.
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: LinearProgressIndicator(
+                  key: const ValueKey('tinyasr-download-progress'),
+                  value: _tinyProgress,
+                  minHeight: 6,
+                  color: BizColors.lime,
+                  backgroundColor: Colors.white24,
+                  borderRadius: BorderRadius.circular(99),
+                ),
               )
             else
               FilledButton.icon(
@@ -432,13 +447,14 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       color: Colors.white,
       child: Stack(
         children: [
-          // عکس کره‌ها کوچک‌تر و فقط در بخش پایینی کانتینر؛ از پایین
-          // کراپ می‌شود تا کره‌ها کمتر غالب باشند و پشت قرص بمانند.
+          // عکس کره‌ها تمام‌عرض بخش میکروفون را می‌پوشاند (cover)؛
+          // بدون حاشیهٔ سفید چپ/راست و پشت قرص صدا.
           Positioned(
-            left: 35,
-            right: 35,
+            key: const ValueKey('voice-spheres-background'),
+            left: 0,
+            right: 0,
             bottom: 0,
-            height: 260,
+            height: 320,
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(
                 bottom: Radius.circular(28),
@@ -503,7 +519,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                     ],
                     // بعد اتمام ویس، ردیف‌های فاکتور جای مثال/متن می‌آیند.
                     if (_items.isNotEmpty) ...[
-                      _previewSheet(),
+                      _previewSheet(provider),
                       const SizedBox(height: 14),
                     ],
                     _transcriptSheet(provider),
@@ -653,7 +669,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     );
   }
 
-  Widget _previewSheet() {
+  Widget _previewSheet(BusinessSuiteProvider provider) {
     final draft = _currentDraft();
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
@@ -719,29 +735,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
           _sheetField(_customer, 'نام مشتری (خالی = فروش نقدی)'),
           const Divider(height: 24),
           for (var i = 0; i < _items.length; i++) ...[
+            // ردیف‌های بخش ویس مثل فرم دستی: نام، بعد قیمت و واحد در
+            // یک ردیف هم‌استایل، و تعداد زیر آن‌ها.
             Row(
               children: [
-                Expanded(flex: 4, child: _sheetField(_items[i].name, 'قلم')),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: _sheetField(
-                    _items[i].qty,
-                    'تعداد',
-                    keyboard: TextInputType.number,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: _sheetField(
-                    _items[i].price,
-                    'قیمت واحد (تومان)',
-                    keyboard: TextInputType.number,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+                Expanded(child: _sheetField(_items[i].name, 'قلم')),
                 IconButton(
                   tooltip: 'حذف قلم',
                   onPressed: () => setState(() {
@@ -755,6 +753,34 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: _sheetField(
+                    _items[i].price,
+                    'قیمت واحد (تومان)',
+                    keyboard: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    money: true,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: _sheetUnitDropdown(provider, _items[i]),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _sheetField(
+              _items[i].qty,
+              'تعداد',
+              keyboard: TextInputType.number,
+              textAlign: TextAlign.center,
             ),
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: 12),
@@ -770,7 +796,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
               onPressed: () => setState(
                 () => _items.add(
                   _EditableItem(
-                    InvoiceItem(id: BusinessSuiteProvider.newId(), name: ''),
+                    InvoiceItem(
+                      id: BusinessSuiteProvider.newId(),
+                      name: '',
+                      unit: provider.defaultUnit,
+                    ),
                   ),
                 ),
               ),
@@ -889,6 +919,59 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     );
   }
 
+  /// واحد شمارش ردیف ویس، دقیقاً هم‌استایل فیلد قیمت کنارش:
+  /// خاکستری روشن، بدون حاشیه، برچسب خاکستری و گوشه‌های گرد.
+  Widget _sheetUnitDropdown(
+    BusinessSuiteProvider provider,
+    _EditableItem item,
+  ) {
+    final units = provider.units.contains(item.unit)
+        ? provider.units
+        : [item.unit, ...provider.units];
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    );
+    return DropdownButtonFormField<String>(
+      initialValue: item.unit,
+      isExpanded: true,
+      icon: const HugeIcon(
+        icon: HugeIcons.strokeRoundedArrowDown01,
+        size: 18,
+        color: Color(0xFF76767E),
+      ),
+      style: vazir(13, const Color(0xFF1C1C1E)),
+      decoration: InputDecoration(
+        labelText: 'واحد',
+        labelStyle: vazir(11.5, const Color(0xFF76767E)),
+        floatingLabelStyle: vazir(11.5, const Color(0xFF76767E)),
+        floatingLabelBehavior: FloatingLabelBehavior.auto,
+        floatingLabelAlignment: FloatingLabelAlignment.start,
+        filled: true,
+        fillColor: const Color(0xFFF0F0EC),
+        isDense: false,
+        constraints: const BoxConstraints(minHeight: 44),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border,
+        disabledBorder: border,
+        errorBorder: border,
+        focusedErrorBorder: border,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
+      ),
+      items: [
+        for (final unit in units)
+          DropdownMenuItem<String>(value: unit, child: Text(unit)),
+      ],
+      onChanged: (value) {
+        if (value != null) setState(() => item.unit = value);
+      },
+    );
+  }
+
   /// فیلدهای ردیف‌های پیش‌نمایش دقیقاً مطابق اسکرین‌شات مرجع و مستقل از
   /// تم سراسری اپ: خاکستری روشن، بدون حاشیه، برچسب خاکستری شناور و
   /// گوشه‌های گرد؛ تم اپ نباید حاشیه/رنگ لیمویی به این بخش اضافه کند.
@@ -897,6 +980,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
     String label, {
     TextInputType? keyboard,
     TextAlign textAlign = TextAlign.start,
+    bool money = false,
   }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -906,6 +990,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel>
       controller: controller,
       keyboardType: keyboard,
       textAlign: textAlign,
+      inputFormatters: money ? const [ThousandSeparatorFormatter()] : null,
       onChanged: (_) => setState(() {}),
       style: vazir(13, const Color(0xFF1C1C1E)),
       decoration: InputDecoration(

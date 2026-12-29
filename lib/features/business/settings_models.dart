@@ -237,7 +237,7 @@ class InvoiceSettings {
     this.defaultRoundingUnit = 0,
     this.printTemplate = InvoicePrintTemplate.brandColor,
     // مالی
-    this.defaultTaxPercent = 10,
+    this.defaultTaxPercent = 0,
     this.enableRowDiscount = true,
     this.enableRowTax = true,
     // سفارشی
@@ -409,6 +409,7 @@ class InvoiceSettings {
     'defaultRoundingUnit': defaultRoundingUnit,
     'printTemplate': printTemplate.name,
     'defaultTaxPercent': defaultTaxPercent,
+    'defaultsVersion': 2,
     'enableRowDiscount': enableRowDiscount,
     'enableRowTax': enableRowTax,
     'headerTitle': headerTitle,
@@ -450,9 +451,18 @@ class InvoiceSettings {
           ? j['defaultRoundingUnit'] as num
           : d.defaultRoundingUnit,
       printTemplate: InvoicePrintTemplate.fromKey(_str(j['printTemplate'])),
-      defaultTaxPercent: j['defaultTaxPercent'] is num
-          ? j['defaultTaxPercent'] as num
-          : d.defaultTaxPercent,
+      // مهاجرت یک‌باره: پیش‌فرض قدیمی مالیات ۱۰٪ بود؛ در تنظیمات ذخیره‌شدهٔ
+      // قبل از defaultsVersion=2 به صفر تبدیل می‌شود تا فاکتور جدید بدون
+      // مالیات شروع شود. انتخاب آگاهانهٔ ۱۰٪ بعد از این نسخه حفظ می‌شود.
+      defaultTaxPercent: () {
+        final stored = j['defaultTaxPercent'] is num
+            ? j['defaultTaxPercent'] as num
+            : d.defaultTaxPercent;
+        final defaultsVersion = j['defaultsVersion'] is num
+            ? (j['defaultsVersion'] as num).toInt()
+            : 1;
+        return defaultsVersion < 2 && stored == 10 ? 0 : stored;
+      }(),
       enableRowDiscount: b('enableRowDiscount', d.enableRowDiscount),
       enableRowTax: b('enableRowTax', d.enableRowTax),
       headerTitle: _str(j['headerTitle']) ?? '',

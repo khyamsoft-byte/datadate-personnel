@@ -126,14 +126,26 @@ void main() {
       greaterThan(rowY),
     );
     expect(find.textContaining('تا انتها بکشید'), findsNothing);
-    // ترتیب ردیف: نام، قیمت، تعداد و واحد، تخفیف و مالیات.
+    // ترتیب ردیف: نام، قیمت و واحد هم‌ردیف، تعداد، تخفیف و مالیات.
     final nameY = tester.getTopLeft(find.text('نام کالا/خدمت *')).dy;
     final priceY = tester.getTopLeft(find.text('قیمت')).dy;
+    final unitY = tester.getTopLeft(find.text('واحد')).dy;
     final qtyY = tester.getTopLeft(find.text('تعداد')).dy;
     final discountY = tester.getTopLeft(find.text('تخفیف ردیف')).dy;
     expect(nameY, lessThan(priceY));
+    expect(unitY, priceY);
     expect(priceY, lessThan(qtyY));
     expect(qtyY, lessThan(discountY));
+    // قیمت ردیف جدید خالی است، نه صفر.
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.controller?.text.isEmpty == true &&
+            w.decoration?.suffixText == 'تومان',
+      ),
+      findsOneWidget,
+    );
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 520));
     await tester.pump(const Duration(milliseconds: 400));
     await _capture(tester, key, 'ui-preview/75-invoice-item-order.png');
@@ -162,6 +174,8 @@ void main() {
     expect(find.textContaining('بدون رند'), findsWidgets);
     expect(find.text('بدون سررسید'), findsOneWidget);
     expect(find.textContaining('سررسید:'), findsNothing);
+    // مالیات کل فاکتور جدید پیش‌فرض صفر است.
+    expect(find.textContaining('مالیات ۰٪'), findsOneWidget);
     await _capture(tester, key, 'ui-preview/87-invoice-add-buttons-below.png');
 
     // پر کردن ردیف اول و صدور.

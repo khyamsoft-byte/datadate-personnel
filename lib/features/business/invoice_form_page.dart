@@ -29,7 +29,11 @@ class _ItemDraft {
       unit = item?.unit ?? defaultUnit,
       name = TextEditingController(text: item?.name ?? ''),
       qty = TextEditingController(text: amountText(item?.qty ?? 1)),
-      price = TextEditingController(text: amountText(item?.unitPrice ?? 0)),
+      price = TextEditingController(
+        text: item == null || item.unitPrice == 0
+            ? ''
+            : amountText(item.unitPrice),
+      ),
       discount = TextEditingController(
         text: amountText(item?.discountPercent ?? 0),
       ),
@@ -40,7 +44,7 @@ class _ItemDraft {
     draft.inventoryItemId = item.id;
     draft.name.text = item.name;
     draft.unit = item.unit;
-    draft.price.text = amountText(item.salePrice);
+    draft.price.text = item.salePrice == 0 ? '' : amountText(item.salePrice);
     return draft;
   }
 
@@ -2031,31 +2035,25 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
               label: 'نام کالا/خدمت *',
               onChanged: (_) => setState(() {}),
             ),
-            BizTextField(
-              controller: item.price,
-              focusNode: item.priceFocus,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => item.qtyFocus.requestFocus(),
-              label: 'قیمت',
-              suffix: 'تومان',
-              keyboardType: TextInputType.number,
-              onChanged: (_) => setState(() {}),
-            ),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
+                  flex: 3,
                   child: BizTextField(
-                    controller: item.qty,
-                    focusNode: item.qtyFocus,
+                    controller: item.price,
+                    focusNode: item.priceFocus,
                     textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                    label: 'تعداد',
+                    onSubmitted: (_) => item.qtyFocus.requestFocus(),
+                    label: 'قیمت',
+                    suffix: 'تومان',
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
+                  flex: 2,
                   child: UnitDropdown(
                     label: 'واحد',
                     value: item.unit,
@@ -2064,6 +2062,15 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                   ),
                 ),
               ],
+            ),
+            BizTextField(
+              controller: item.qty,
+              focusNode: item.qtyFocus,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
+              label: 'تعداد',
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
             ),
             if (invSettings.enableRowDiscount || invSettings.enableRowTax)
               Row(

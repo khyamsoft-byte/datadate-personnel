@@ -145,6 +145,7 @@ void main() {
                     autoParseOnInit: true,
                     initiallyRecording: true,
                     tinyAsrStatusOverride: 'not-downloaded',
+                    tinyAsrProgressOverride: .45,
                     onSave: (_) async {},
                     onEditManual: (_) {},
                   ),
@@ -165,7 +166,7 @@ void main() {
     // حتی زیر تم واقعی اپ.
     final priceField = tester.widget<TextField>(
       find.byWidgetPredicate(
-        (w) => w is TextField && w.controller?.text == '4000000',
+        (w) => w is TextField && w.controller?.text == '4,000,000',
       ),
     );
     expect(priceField.decoration?.fillColor, const Color(0xFFF0F0EC));
@@ -174,6 +175,39 @@ void main() {
       BorderSide.none,
     );
     expect(priceField.textAlign, TextAlign.center);
+
+    // خط پیشرفت دانلود از چپ به راست پر می‌شود، با اینکه کارت RTL است.
+    final progress = find.byKey(const ValueKey('tinyasr-download-progress'));
+    expect(progress, findsOneWidget);
+    expect(Directionality.of(tester.element(progress)), TextDirection.ltr);
+    expect(tester.widget<LinearProgressIndicator>(progress).value, .45);
+
+    // کره‌های پشت میکروفون تمام‌عرض بخش صدا را می‌پوشانند.
+    final spheres = find.byKey(const ValueKey('voice-spheres-background'));
+    expect(spheres, findsOneWidget);
+    expect(tester.getSize(spheres).width, 390);
+    expect(tester.getTopLeft(spheres).dx, 0);
+
+    // ردیف ویس مثل فرم دستی: نام بالا، قیمت و واحد هم‌ردیف، تعداد زیر.
+    Finder fieldByText(String text) => find.byWidgetPredicate(
+      (w) => w is TextField && w.controller?.text == text,
+    );
+    final nameY = tester.getCenter(fieldByText('دریل شارژی')).dy;
+    final priceY = tester.getCenter(fieldByText('4,000,000')).dy;
+    final qtyY = tester.getCenter(fieldByText('2')).dy;
+    final unit = find.byType(DropdownButtonFormField<String>).first;
+    expect(find.text('عدد'), findsWidgets);
+    expect(nameY, lessThan(priceY));
+    expect(tester.getCenter(unit).dy, closeTo(priceY, 1));
+    expect(priceY, lessThan(qtyY));
+
+    // مالیات پیش‌فرض بخش ویس صفر است.
+    final taxField = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'مالیات (٪)',
+      ),
+    );
+    expect(taxField.controller?.text, '0');
   });
 
   testWidgets('capture 30 reports mobile', (tester) async {
