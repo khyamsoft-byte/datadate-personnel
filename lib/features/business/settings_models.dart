@@ -231,10 +231,10 @@ class InvoiceSettings {
     this.showDiscount = false,
     // تسویه
     this.settlementMethod = SettlementMethod.byDays,
-    this.defaultSettlementDays = 30,
+    this.defaultSettlementDays = 0,
     this.reminderMessage = defaultReminderMessage,
     // قالب
-    this.defaultRoundingUnit = 100,
+    this.defaultRoundingUnit = 0,
     this.printTemplate = InvoicePrintTemplate.brandColor,
     // مالی
     this.defaultTaxPercent = 10,

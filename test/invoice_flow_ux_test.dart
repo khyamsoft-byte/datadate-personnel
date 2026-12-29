@@ -112,6 +112,19 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('نام کالا/خدمت *'), findsOneWidget);
+    // هر دو دکمهٔ افزودن زیر ردیف‌اند و بالای بخش نیستند.
+    expect(find.text('خدمت / ردیف دستی'), findsNothing);
+    expect(find.text('افزودن از انبار'), findsOneWidget);
+    expect(find.text('خدمت / کالای جدید'), findsOneWidget);
+    final rowY = tester.getTopLeft(find.text('نام کالا/خدمت *')).dy;
+    expect(
+      tester.getTopLeft(find.text('افزودن از انبار')).dy,
+      greaterThan(rowY),
+    );
+    expect(
+      tester.getTopLeft(find.text('خدمت / کالای جدید')).dy,
+      greaterThan(rowY),
+    );
     expect(find.textContaining('تا انتها بکشید'), findsNothing);
     // ترتیب ردیف: نام، قیمت، تعداد و واحد، تخفیف و مالیات.
     final nameY = tester.getTopLeft(find.text('نام کالا/خدمت *')).dy;
@@ -133,6 +146,23 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('invoice-add-next-item')));
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('نام کالا/خدمت *'), findsNWidgets(2));
+    // بعد از افزودن، دکمه‌ها زیر ردیف دوم پدید آمده‌اند.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('invoice-add-next-item')),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    final secondRowY = tester.getTopLeft(find.text('نام کالا/خدمت *').last).dy;
+    expect(
+      tester.getTopLeft(find.text('خدمت / کالای جدید')).dy,
+      greaterThan(secondRowY),
+    );
+    // پیش‌فرض فاکتور جدید: بدون رند و بدون سررسید.
+    expect(find.textContaining('بدون رند'), findsWidgets);
+    expect(find.text('بدون سررسید'), findsOneWidget);
+    expect(find.textContaining('سررسید:'), findsNothing);
+    await _capture(tester, key, 'ui-preview/87-invoice-add-buttons-below.png');
 
     // پر کردن ردیف اول و صدور.
     final nameFields = find.byType(TextField);
@@ -224,6 +254,11 @@ void main() {
     // پیش‌نمایش سربرگ پیش‌فرض خاموش است.
     expect(tester.widget<Switch>(find.byType(Switch).last).value, isFalse);
     expect(find.text('قابل پرداخت'), findsOneWidget);
+    // پدینگ پایین فرم برای دکمه‌های انتهایی زیر ناوبری شناور کافی است.
+    final listPadding =
+        tester.widget<ListView>(find.byType(ListView).first).padding!
+            as EdgeInsets;
+    expect(listPadding.bottom, 124);
     await _capture(tester, key, 'ui-preview/37-invoice-form-end.png');
   });
 }

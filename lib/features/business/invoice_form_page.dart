@@ -131,9 +131,13 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   bool _scrolled = false;
   bool _hideAppBar = false;
   double _lastOffset = 0;
+  double _scrollAccum = 0;
   bool _aiTab = false;
   bool _init = false;
   String? _savedId;
+
+  /// فقط ردیف تازه‌افزوده انیمیشن ورود دارد تا بقیهٔ فرم سبک بماند.
+  String? _lastAddedItemId;
 
   Invoice? get _existing {
     final id = _savedId ?? widget.invoiceId;
@@ -151,18 +155,35 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   /// برگشت به بالا یا اسکرول رو به بالا ناوبری را برمی‌گرداند.
   void _onScroll() {
     if (!_scroll.hasClients) return;
-    final offset = _scroll.offset;
+    final position = _scroll.position;
+    final offset = position.pixels;
     final scrolled = offset > 24;
     if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+    // برگشت فنری ابتدا/انتهای لیست نباید ناوبری را رفت‌وبرگشت کند.
+    if (offset < 0 || offset > position.maxScrollExtent) {
+      _lastOffset = offset;
+      return;
+    }
     if (offset <= 24) {
+      _scrollAccum = 0;
       ShellNavVisibility.hidden.value = false;
       if (_hideAppBar) setState(() => _hideAppBar = false);
-    } else if (offset > _lastOffset + 6) {
-      ShellNavVisibility.hidden.value = true;
-      if (!_hideAppBar) setState(() => _hideAppBar = true);
-    } else if (offset < _lastOffset - 6) {
-      ShellNavVisibility.hidden.value = false;
-      if (_hideAppBar) setState(() => _hideAppBar = false);
+    } else {
+      // تغییر جهت فقط بعد از اسکرول تجمعی محسوس اعمال می‌شود تا در
+      // اسکرول سریع ناوبری و اپ‌بار گیر نکنند و مدام تاگل نشوند.
+      final delta = offset - _lastOffset;
+      _scrollAccum = (_scrollAccum == 0 || delta.sign == _scrollAccum.sign)
+          ? _scrollAccum + delta
+          : delta;
+      if (_scrollAccum > 56) {
+        _scrollAccum = 0;
+        ShellNavVisibility.hidden.value = true;
+        if (!_hideAppBar) setState(() => _hideAppBar = true);
+      } else if (_scrollAccum < -56) {
+        _scrollAccum = 0;
+        ShellNavVisibility.hidden.value = false;
+        if (_hideAppBar) setState(() => _hideAppBar = false);
+      }
     }
     _lastOffset = offset;
   }
@@ -181,21 +202,15 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     _letterhead = src?.letterhead ?? provider.profile.defaultLetterhead;
     if (src == null) {
       _number.text = provider.nextInvoiceNumber();
-      // پیش‌فرض‌های تنظیمات فاکتور (مرحلهٔ ۶): مالیات، رند و تسویه.
+      // مالیات پیش‌فرض از تنظیمات فاکتور می‌آید؛ اما فاکتور جدید همیشه
+      // با چیپ «بدون رند» و چیپ «بدون سررسید» شروع می‌شود.
       final invSettings = provider.invoiceSettings;
       _taxPercent.text = amountText(invSettings.defaultTaxPercent);
-      _roundingUnit = invSettings.defaultRoundingUnit;
+      _roundingUnit = 0;
+      _dueAt = null;
+      _settlementDays.clear();
       _settlementByDays =
           invSettings.settlementMethod == SettlementMethod.byDays;
-      final days = invSettings.defaultSettlementDays;
-      if (days > 0) {
-        _settlementDays.text = '$days';
-        _dueAt = DateTime(
-          _issuedAt.year,
-          _issuedAt.month,
-          _issuedAt.day,
-        ).add(Duration(days: days));
-      }
       final preset = provider.customerById(widget.initialCustomerId);
       if (preset != null) {
         _customerId = preset.id;
@@ -512,6 +527,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     final item = draft ?? _ItemDraft(null, provider.defaultUnit);
     setState(() {
       _expanded[2] = true;
+      _lastAddedItemId = item.id;
       _items.add(item);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -854,16 +870,14 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             ),
           ] else ...[
             Expanded(
-              child: AnimatedPadding(
-                duration: const Duration(milliseconds: 320),
-                curve: Curves.easeOutCubic,
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: _scrolled ? 0 : 8),
                 child: ListView(
                   controller: _scroll,
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 124),
                   children: [
                     // تب دستی/هوش مصنوعی داخل خود صفحه است، نه اپ‌بار.
                     if (existing == null && widget.invoiceId == null)
@@ -1129,6 +1143,24 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_items.isEmpty)
+                            const BizEmptyState(
+                              icon3d: 'invoice',
+                              title: 'آیتمی در فاکتور نیست',
+                              message:
+                                  'از دکمه‌های پایین، از انبار کالا انتخاب کنید یا خدمت/کالای جدید اضافه کنید.',
+                            )
+                          else
+                            for (var i = 0; i < _items.length; i++)
+                              _ItemEntrance(
+                                key: ValueKey('item-${_items[i].id}'),
+                                animate: _items[i].id == _lastAddedItemId,
+                                child: _itemCard(i),
+                              ),
+                          const SizedBox(height: 4),
+                          // هر دو دکمهٔ افزودن همیشه زیر آخرین ردیف‌اند؛
+                          // ردیف تازه با بازشدن نرم ارتفاعش آن‌ها را به
+                          // زیر باکس بعدی می‌برد.
                           Row(
                             children: [
                               Expanded(
@@ -1137,59 +1169,22 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                                   icon: HugeIcons.strokeRoundedPackage,
                                   dark: true,
                                   expand: true,
+                                  compact: true,
                                   onPressed: _pickFromInventory,
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: BizButton(
-                                  label: 'خدمت / ردیف دستی',
+                                  key: const ValueKey('invoice-add-next-item'),
+                                  label: 'خدمت / کالای جدید',
                                   icon: HugeIcons.strokeRoundedAdd01,
                                   expand: true,
+                                  compact: true,
                                   onPressed: () => _addItem(),
                                 ),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 12),
-                          if (_items.isEmpty)
-                            const BizEmptyState(
-                              icon3d: 'invoice',
-                              title: 'آیتمی در فاکتور نیست',
-                              message:
-                                  'از انبار کالا انتخاب کنید یا یک خدمت/ردیف دستی اضافه کنید.',
-                            )
-                          else
-                            for (var i = 0; i < _items.length; i++)
-                              _ItemEntrance(
-                                key: ValueKey('item-${_items[i].id}'),
-                                child: _itemCard(i),
-                              ),
-                          const SizedBox(height: 4),
-                          OutlinedButton.icon(
-                            key: const ValueKey('invoice-add-next-item'),
-                            onPressed: () => _addItem(),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: BizColors.limeDeep,
-                              side: const BorderSide(color: BizColors.limeDeep),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            icon: const HugeIcon(
-                              icon: HugeIcons.strokeRoundedAdd01,
-                              color: BizColors.limeDeep,
-                              size: 18,
-                            ),
-                            label: Text(
-                              'خدمت / کالای جدید',
-                              style: vazir(
-                                13.5,
-                                BizColors.limeDeep,
-                                weight: FontWeight.w900,
-                              ),
-                            ),
                           ),
                         ],
                       ),
@@ -2124,10 +2119,13 @@ extension<T> on T {
   R let<R>(R Function(T) f) => f(this);
 }
 
-/// ورود هیرویی ردیف خدمت/کالای جدید: فید + بالا آمدن + اسکیل فنری.
+/// ورود ردیف تازهٔ خدمت/کالا: ارتفاع باکس نرم باز می‌شود و دکمه‌های
+/// افزودن را به زیر آن می‌برد؛ فقط همین یک ردیف انیمیشن دارد و بدون
+/// بلور/شیدر است تا سرعت فرم پایین نیاید.
 class _ItemEntrance extends StatefulWidget {
-  const _ItemEntrance({super.key, required this.child});
+  const _ItemEntrance({super.key, required this.child, this.animate = false});
   final Widget child;
+  final bool animate;
 
   @override
   State<_ItemEntrance> createState() => _ItemEntranceState();
@@ -2135,39 +2133,51 @@ class _ItemEntrance extends StatefulWidget {
 
 class _ItemEntranceState extends State<_ItemEntrance>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 560),
-  )..forward();
+  AnimationController? _c;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) {
+      _c = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 420),
+      )..forward();
+    }
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _c?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    if (reduce) return widget.child;
+    final c = _c;
+    if (c == null || MediaQuery.disableAnimationsOf(context)) {
+      return widget.child;
+    }
     return AnimatedBuilder(
-      animation: _c,
+      animation: c,
       builder: (_, child) {
-        final spring = Curves.easeOutBack.transform(_c.value);
-        final fade = Curves.easeOut.transform(_c.value);
-        return Opacity(
-          opacity: fade.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, 34 * (1 - spring)),
-            child: Transform.scale(
-              scale: 0.9 + 0.1 * spring,
-              alignment: Alignment.topCenter,
-              child: child,
+        final t = Curves.easeOutCubic.transform(c.value);
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: t,
+            child: Opacity(
+              opacity: t.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, 14 * (1 - t)),
+                child: child,
+              ),
             ),
           ),
         );
       },
-      child: widget.child,
+      // ردیف یک‌بار نقاشی می‌شود؛ در طول انیمیشن فقط برش و جابه‌جایی است.
+      child: RepaintBoundary(child: widget.child),
     );
   }
 }

@@ -32,9 +32,9 @@ void main() {
       expect(settings.general.calendar, AppCalendar.jalali);
       expect(settings.general.digits, DigitsMode.byLanguage);
       expect(settings.general.currency, CurrencyUnit.toman);
-      expect(settings.invoice.defaultRoundingUnit, 100);
+      expect(settings.invoice.defaultRoundingUnit, 0);
       expect(settings.invoice.defaultTaxPercent, 10);
-      expect(settings.invoice.defaultSettlementDays, 30);
+      expect(settings.invoice.defaultSettlementDays, 0);
       expect(settings.invoice.printTemplate, InvoicePrintTemplate.brandColor);
       expect(settings.invoice.showSellerSignature, isTrue);
       expect(settings.invoice.showStamp, isTrue);

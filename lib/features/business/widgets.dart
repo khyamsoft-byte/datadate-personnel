@@ -622,6 +622,7 @@ class BizButton extends StatelessWidget {
     this.icon,
     this.dark = false,
     this.expand = false,
+    this.compact = false,
   });
 
   final String label;
@@ -629,6 +630,9 @@ class BizButton extends StatelessWidget {
   final List<List<dynamic>>? icon;
   final bool dark;
   final bool expand;
+
+  /// پدینگ و فونت کمتر برای دکمه‌های نیم‌عرض کنار هم.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -639,17 +643,20 @@ class BizButton extends StatelessWidget {
         backgroundColor: dark ? BizColors.blackGlass : BizColors.lime,
         foregroundColor: fg,
         disabledBackgroundColor: context.pal.border,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 8 : 18,
+          vertical: 13,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       icon: icon == null
           ? const SizedBox.shrink()
-          : HugeIcon(icon: icon!, color: fg, size: 19),
+          : HugeIcon(icon: icon!, color: fg, size: compact ? 17 : 19),
       label: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: vazir(14, fg, weight: FontWeight.w800),
+        style: vazir(compact ? 12.5 : 14, fg, weight: FontWeight.w800),
       ),
     );
     return expand ? SizedBox(width: double.infinity, child: button) : button;
