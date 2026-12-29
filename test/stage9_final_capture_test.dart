@@ -162,6 +162,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await _capture(tester, key, 'ui-preview/29-voice-invoice-mobile.png');
     expect(find.text('با صدات می‌درخشه'), findsOneWidget);
+    // متن «هوش مصنوعی خاموش است» در بخش بگو نشان داده نمی‌شود.
+    expect(find.textContaining('هوش مصنوعی خاموش'), findsNothing);
     // ردیف‌ها مثل اسکرین‌شات مرجع: بدون حاشیه و با پس‌زمینهٔ خاکستری روشن،
     // حتی زیر تم واقعی اپ.
     final priceField = tester.widget<TextField>(
@@ -188,18 +190,36 @@ void main() {
     expect(tester.getSize(spheres).width, 390);
     expect(tester.getTopLeft(spheres).dx, 0);
 
-    // ردیف ویس مثل فرم دستی: نام بالا، قیمت و واحد هم‌ردیف، تعداد زیر.
+    // ترتیب ردیف ویس: اول نام مشتری، بعد نام قلم، قیمت تمام‌عرض،
+    // و تعداد و واحد کنار هم در یک ردیف.
     Finder fieldByText(String text) => find.byWidgetPredicate(
       (w) => w is TextField && w.controller?.text == text,
     );
+    final customerY = tester.getCenter(fieldByText('آقای رضایی')).dy;
     final nameY = tester.getCenter(fieldByText('دریل شارژی')).dy;
     final priceY = tester.getCenter(fieldByText('4,000,000')).dy;
     final qtyY = tester.getCenter(fieldByText('2')).dy;
     final unit = find.byType(DropdownButtonFormField<String>).first;
     expect(find.text('عدد'), findsWidgets);
+    expect(customerY, lessThan(nameY));
     expect(nameY, lessThan(priceY));
-    expect(tester.getCenter(unit).dy, closeTo(priceY, 1));
     expect(priceY, lessThan(qtyY));
+    expect(tester.getCenter(unit).dy, closeTo(qtyY, 1));
+    // قیمت تمام‌عرض است؛ از فیلد تعداد پهن‌تر است.
+    expect(
+      tester.getSize(fieldByText('4,000,000')).width,
+      greaterThan(tester.getSize(fieldByText('2')).width),
+    );
+
+    // تایپ زنده: متن گفته‌شده هنگام ضبط بالای میکروفون دیده می‌شود.
+    expect(find.byKey(const ValueKey('voice-live-typing')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('voice-live-typing')),
+        matching: find.textContaining('دریل شارژی'),
+      ),
+      findsOneWidget,
+    );
 
     // مالیات پیش‌فرض بخش ویس صفر است.
     final taxField = tester.widget<TextField>(

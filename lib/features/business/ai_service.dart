@@ -339,7 +339,16 @@ class AiService {
   /// تجزیهٔ محلی فارسی بدون هیچ فراخوانی شبکه‌ای.
   /// نمونه: «برای آقای رضایی دو تا شامپو ۱۸۰ تومن و یه کوتاهی مو ۲۶۰ تومن،
   /// تخفیف ۱۰ درصد، مالیات ۹ درصد، تسویه هفته دیگر»
-  static ParsedInvoiceDraft? parseInvoiceLocally(String transcript) {
+  /// تجزیهٔ زنده هنگام صحبت: مثل تجزیهٔ محلی، ولی قلم بدون قیمت و
+  /// مشتریِ تنها هم برمی‌گردد تا فیلدها همان‌طور که گفته می‌شوند
+  /// پر شوند؛ قیمت وقتی گفته شد روی همان ردیف می‌نشیند.
+  static ParsedInvoiceDraft? parseInvoiceLivePartial(String transcript) =>
+      parseInvoiceLocally(transcript, partial: true);
+
+  static ParsedInvoiceDraft? parseInvoiceLocally(
+    String transcript, {
+    bool partial = false,
+  }) {
     var text = _normalize(transcript).trim();
     if (text.isEmpty) return null;
 
@@ -506,9 +515,9 @@ class AiService {
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
       if (name.isEmpty || name == customer) continue;
-      // قلم بدون قیمت از گفتار قابل اعتماد نیست؛ کاربر با پیام راهنما
-      // قیمت را می‌گوید یا در ورودی متنی کامل می‌کند.
-      if (price == 0) continue;
+      // قلم بدون قیمت در تجزیهٔ نهایی قابل اعتماد نیست؛ اما در
+      // تجزیهٔ زنده همان لحظه نشان داده می‌شود و قیمت بعداً پر می‌شود.
+      if (price == 0 && !partial) continue;
       items.add(
         InvoiceItem(
           id: BusinessSuiteProvider.newId(),
@@ -520,7 +529,7 @@ class AiService {
       );
     }
 
-    if (items.isEmpty) return null;
+    if (items.isEmpty && !(partial && customer.isNotEmpty)) return null;
     return ParsedInvoiceDraft(
       customerName: customer,
       items: items,
