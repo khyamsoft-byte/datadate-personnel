@@ -149,26 +149,22 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('صدور فاکتور'));
-    // موج اعوجاجی رنگی از دکمهٔ صدور روی کانتینر باز می‌شود.
+    // جریان قبلی: اسنک‌بار گلس سبز تایمردار، بدون موج اعوجاجی.
     await tester.pump(const Duration(milliseconds: 650));
-    await tester.pump(const Duration(milliseconds: 420));
-    expect(
-      find.byKey(const ValueKey('invoice-distortion-wave')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('invoice-issued-snack')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice-distortion-wave')), findsNothing);
     await _capture(
       tester,
       key,
-      'ui-preview/81-invoice-distortion-wave.png',
+      'ui-preview/36-invoice-issued-snack.png',
       settle: false,
     );
-    // بعد موج، نمایش فاکتور با چاپ/اشتراک باز می‌شود.
-    await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump(const Duration(milliseconds: 900));
+    // لمس اسنک‌بار نمایش فاکتور با چاپ/اشتراک را باز می‌کند.
+    await tester.tap(find.byKey(const ValueKey('invoice-issued-snack')));
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('چاپ'), findsOneWidget);
     expect(find.text('اشتراک PDF'), findsOneWidget);
-    await _capture(tester, key, 'ui-preview/82-invoice-preview-after-wave.png');
+    await _capture(tester, key, 'ui-preview/82-invoice-preview.png');
   });
 
   testWidgets('پیش‌نمایش و قابل پرداخت آخر فرم', (tester) async {
