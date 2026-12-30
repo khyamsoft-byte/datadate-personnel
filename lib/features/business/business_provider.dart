@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud/supabase_config_store.dart';
 import '../cloud/sync_service.dart';
+import '../../core/providers/async_load_guard.dart';
 import '../../core/utils/jalali.dart';
 import 'backup_integrity.dart';
 import 'business_models.dart';
@@ -63,6 +64,29 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
 
+  /// یکی‌کردن بارگذاری‌های هم‌زمان و رد پاسخ قدیمی بعد از تغییر داده.
+  final AsyncLoadGuard _loadGuard = AsyncLoadGuard();
+  int _dataRevision = 0;
+  bool _disposed = false;
+
+  /// هر تغییر اعلام‌شده این عدد را بالا می‌برد؛ کش‌های وابسته و
+  /// بارگذاری در حال اجرا با آن تشخیص می‌دهند داده عوض شده است.
+  int get dataRevision => _dataRevision;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    _dataRevision++;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _loadGuard.dispose();
+    super.dispose();
+  }
+
   bool loaded = false;
   bool loadError = false;
   List<Invoice> invoices = [];
@@ -107,19 +131,35 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
 
-  Future<void> load() async {
-    loadError = false;
-    try {
-      await _load();
-    } catch (_) {
-      loaded = false;
-      loadError = true;
-      notifyListeners();
-    }
+  Future<void> load() {
+    // تلاش دوباره و بارگذاری آغازین هم‌زمان فقط یک بار خوانده می‌شوند.
+    return _loadGuard.run('business-load', (generation) async {
+      loadError = false;
+      final revisionAtStart = _dataRevision;
+      try {
+        await _load(generation, revisionAtStart);
+      } catch (_) {
+        if (!_loadGuard.isCurrent(generation)) return;
+        loaded = false;
+        loadError = true;
+        notifyListeners();
+      }
+    });
   }
 
-  Future<void> _load() async {
+  Future<void> _load(int generation, int revisionAtStart) async {
     final p = await SharedPreferences.getInstance();
+    if (!_loadGuard.isCurrent(generation)) return;
+    if (_dataRevision != revisionAtStart) {
+      // حین خواندن، دادهٔ تازه ثبت شده؛ عکس قدیمی حافظه نباید آن را
+      // بازنویسی کند. یک بار با وضعیت تازه دوباره خوانده می‌شود.
+      await _loadGuard.run(
+        'business-load',
+        (next) => _load(next, _dataRevision),
+        force: true,
+      );
+      return;
+    }
     invoices = _decodeList(p.getString(_kInvoices), Invoice.fromJson)
       ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
     attendance = _decodeList(
@@ -204,17 +244,26 @@ class BusinessSuiteProvider extends ChangeNotifier {
     backupSchedule = BackupSchedule.fromKey(p.getString(_kBackupSchedule));
     backupRetentionCount = (p.getInt(_kBackupRetention) ?? 10).clamp(3, 50);
     lastBackupAt = DateTime.tryParse(p.getString(_kLastBackup) ?? '');
-    try {
-      hasApiKey =
-          (await _secure
-                  .read(key: _kApiKey)
-                  .timeout(const Duration(seconds: 2)))
-              ?.isNotEmpty ??
-          false;
-    } catch (_) {
-      hasApiKey = false;
-    }
+    // دادهٔ اصلی آماده است؛ خواندن کلید API نباید بازشدن پیشخوان را
+    // معطل کند. نتیجه‌اش جداگانه و فقط اگر هنوز تازه باشد اعمال می‌شود.
     loaded = true;
+    notifyListeners();
+    unawaited(_loadApiKey(generation, _dataRevision));
+  }
+
+  Future<void> _loadApiKey(int generation, int revisionAtStart) async {
+    bool loadedHasApiKey;
+    try {
+      loadedHasApiKey =
+          (await _secure.read(key: _kApiKey))?.isNotEmpty ?? false;
+    } catch (_) {
+      loadedHasApiKey = false;
+    }
+    if (!_loadGuard.isCurrent(generation)) return;
+    // اگر حین خواندن کلید، تنظیمات عوض شده باشد مقدار تازه حفظ می‌شود.
+    if (_dataRevision != revisionAtStart) return;
+    if (hasApiKey == loadedHasApiKey) return;
+    hasApiKey = loadedHasApiKey;
     notifyListeners();
   }
 

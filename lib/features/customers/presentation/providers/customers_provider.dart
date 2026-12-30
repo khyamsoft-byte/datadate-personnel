@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/models/page_result.dart';
+import '../../../../core/providers/async_load_guard.dart';
 import '../../../../core/models/app_failure.dart';
 import '../../../../data/models/appointment.dart';
 import '../../../../data/models/customer.dart';
@@ -32,7 +33,7 @@ class CustomersProvider extends ChangeNotifier {
   bool _loading = true;
   String? _loadNotice;
   bool _busy = false;
-  int _loadGeneration = 0;
+  final AsyncLoadGuard _loadGuard = AsyncLoadGuard();
 
   PageResult<Customer> get page => _page;
   List<Customer> get items => _page.items;
@@ -68,16 +69,21 @@ class CustomersProvider extends ChangeNotifier {
   Future<CustomerProfileData?> profileById(String id) async {
     final customer = await _repository.findById(id);
     if (customer == null) return null;
-    final appointments =
-        await _repository.fetchAppointmentsForCustomer(customer);
-    return CustomerProfileData(
-      customer: customer,
-      appointments: appointments,
+    final appointments = await _repository.fetchAppointmentsForCustomer(
+      customer,
+    );
+    return CustomerProfileData(customer: customer, appointments: appointments);
+  }
+
+  Future<void> load({bool force = false}) {
+    return _loadGuard.run(
+      'customers:$_query:$_pageNumber:$_pageSize',
+      _load,
+      force: force,
     );
   }
 
-  Future<void> load() async {
-    final generation = ++_loadGeneration;
+  Future<void> _load(int generation) async {
     _loading = true;
     notifyListeners();
     try {
@@ -87,7 +93,7 @@ class CustomersProvider extends ChangeNotifier {
         page: _pageNumber,
         pageSize: _pageSize,
       );
-      if (generation != _loadGeneration) return;
+      if (!_loadGuard.isCurrent(generation)) return;
       if (result.items.isEmpty &&
           _pageNumber > 1 &&
           result.totalPages < _pageNumber) {
@@ -97,16 +103,18 @@ class CustomersProvider extends ChangeNotifier {
           page: _pageNumber,
           pageSize: _pageSize,
         );
-        if (generation != _loadGeneration) return;
+        if (!_loadGuard.isCurrent(generation)) return;
       }
       _page = result;
     } catch (error) {
-      if (generation != _loadGeneration) return;
-      _loadNotice =
-          AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
+      if (!_loadGuard.isCurrent(generation)) return;
+      _loadNotice = AppFailure.from(
+        error,
+        fallback: AppErrorKind.fetch,
+      ).persianMessage;
       _page = PageResult.empty(pageSize: _pageSize);
     } finally {
-      if (generation == _loadGeneration) {
+      if (_loadGuard.isCurrent(generation)) {
         _loading = false;
         notifyListeners();
       }
@@ -118,7 +126,7 @@ class CustomersProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.create(customer);
-      await load();
+      await load(force: true);
       return true;
     } finally {
       _busy = false;
@@ -131,7 +139,7 @@ class CustomersProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final saved = await _repository.createAndReturn(customer);
-      await load();
+      await load(force: true);
       return saved;
     } finally {
       _busy = false;
@@ -144,7 +152,7 @@ class CustomersProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.update(customer);
-      await load();
+      await load(force: true);
       return true;
     } finally {
       _busy = false;
@@ -154,7 +162,7 @@ class CustomersProvider extends ChangeNotifier {
 
   Future<void> delete(String id) async {
     await _repository.delete(id);
-    await load();
+    await load(force: true);
   }
 
   Customer? findByPhone(String phone) {
@@ -170,5 +178,11 @@ class CustomersProvider extends ChangeNotifier {
       if (customer.phone == phone) return customer;
     }
     return null;
+  }
+
+  @override
+  void dispose() {
+    _loadGuard.dispose();
+    super.dispose();
   }
 }

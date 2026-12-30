@@ -11,7 +11,9 @@ import '../../../../data/repositories/dashboard_repository.dart';
 enum ReportServiceSort { revenue, bookings, profit }
 
 class ReportsProvider extends DbBoundProvider {
-  ReportsProvider(this._repository, AppDatabase db) : super(db) { load(); }
+  ReportsProvider(this._repository, AppDatabase db) : super(db) {
+    load();
+  }
 
   final DashboardRepository _repository;
   ReportDateRange _range = ReportDateRange.preset(ReportPeriod.thisMonth);
@@ -19,14 +21,14 @@ class ReportsProvider extends DbBoundProvider {
   ReportDateRange? _customComparisonRange;
   ReportAnalytics? _analytics;
   ReportAnalytics? _comparisonAnalytics;
-  int _loadGeneration = 0;
   ReportServiceSort _serviceSort = ReportServiceSort.revenue;
   bool _loading = true;
   String? _error;
   AppErrorKind? _errorKind;
 
   ReportDateRange get range => _range;
-  ReportDateRange get comparisonRange => _customComparisonRange ?? _defaultComparisonRange();
+  ReportDateRange get comparisonRange =>
+      _customComparisonRange ?? _defaultComparisonRange();
   ReportPeriod get period => _range.period;
   ReportAnalyticsFilter get filter => _filter;
   ReportAnalytics? get comparisonAnalytics => _comparisonAnalytics;
@@ -34,13 +36,19 @@ class ReportsProvider extends DbBoundProvider {
   ReportServiceSort get serviceSort => _serviceSort;
   List<ReportServiceMetric> get rankedServices {
     final items = [...analytics.services];
-    items.sort((a, b) => switch (_serviceSort) {
-      ReportServiceSort.revenue => b.revenue.compareTo(a.revenue),
-      ReportServiceSort.bookings => b.count.compareTo(a.count),
-      ReportServiceSort.profit => (b.profit ?? double.negativeInfinity).compareTo(a.profit ?? double.negativeInfinity),
-    });
+    items.sort(
+      (a, b) => switch (_serviceSort) {
+        ReportServiceSort.revenue => b.revenue.compareTo(a.revenue),
+        ReportServiceSort.bookings => b.count.compareTo(a.count),
+        ReportServiceSort.profit =>
+          (b.profit ?? double.negativeInfinity).compareTo(
+            a.profit ?? double.negativeInfinity,
+          ),
+      },
+    );
     return items;
   }
+
   ReportAnalytics get analytics => _analytics ?? ReportAnalytics.empty(_range);
   bool get loading => _loading;
   String? get error => _error;
@@ -55,11 +63,19 @@ class ReportsProvider extends DbBoundProvider {
 
   List<RevenuePoint> get revenueSeries => [
     for (final item in analytics.trend)
-      RevenuePoint(label: item.label, value: item.revenue, secondary: item.cost),
+      RevenuePoint(
+        label: item.label,
+        value: item.revenue,
+        secondary: item.cost,
+      ),
   ];
   List<RevenuePoint> get serviceRevenue => [
     for (final item in analytics.services)
-      RevenuePoint(label: item.name, value: item.revenue, secondary: item.count),
+      RevenuePoint(
+        label: item.name,
+        value: item.revenue,
+        secondary: item.count,
+      ),
   ];
   Map<String, num> get employeeRevenue => {
     for (final item in analytics.employees) item.name: item.revenue,
@@ -76,7 +92,10 @@ class ReportsProvider extends DbBoundProvider {
         return ReportDateRange.preset(ReportPeriod.lastMonth);
       case ReportPeriod.thisYear:
         final year = _range.jalaliStart.year;
-        return ReportDateRange.custom(JalaliDate(year - 1, 1, 1), JalaliDate(year, 1, 1).addDays(-1));
+        return ReportDateRange.custom(
+          JalaliDate(year - 1, 1, 1),
+          JalaliDate(year, 1, 1).addDays(-1),
+        );
       case ReportPeriod.yesterday:
         return _shiftRange(const Duration(days: 1));
       case ReportPeriod.lastWeek:
@@ -92,43 +111,60 @@ class ReportsProvider extends DbBoundProvider {
 
   ReportDateRange _shiftRange(Duration amount) {
     final from = JalaliDate.fromDateTime(_range.start.subtract(amount));
-    final to = JalaliDate.fromDateTime(_range.endExclusive.subtract(amount).subtract(const Duration(microseconds: 1)));
+    final to = JalaliDate.fromDateTime(
+      _range.endExclusive
+          .subtract(amount)
+          .subtract(const Duration(microseconds: 1)),
+    );
     return ReportDateRange.custom(from, to);
   }
 
-  Future<void> load() async {
-    final generation = ++_loadGeneration;
+  Future<void> load({bool force = false}) {
+    final key =
+        'reports:${_range.start}:${_range.endExclusive}:'
+        '${comparisonRange.start}:${comparisonRange.endExclusive}:'
+        '${_filter.serviceId}:${_filter.employeeId}:${_filter.customerId}:'
+        '${_filter.status}:${_filter.paymentMethod}:${_filter.category}:'
+        '${_filter.settlementStatus}';
+    return loadGuard.run(key, _load, force: force);
+  }
+
+  Future<void> _load(int generation) async {
     _loading = true;
     _error = null;
     _errorKind = null;
     _comparisonAnalytics = null;
     notifyListeners();
     try {
-      final current = await _repository.fetchReportAnalytics(range: _range, filter: _filter);
-      if (generation != _loadGeneration) return;
+      final current = await _repository.fetchReportAnalytics(
+        range: _range,
+        filter: _filter,
+      );
+      if (!loadGuard.isCurrent(generation)) return;
       _analytics = current;
       _loading = false;
       notifyListeners();
 
       try {
         final comparison = await _repository.fetchReportAnalytics(
-          range: comparisonRange, filter: _filter,
+          range: comparisonRange,
+          filter: _filter,
         );
-        if (generation != _loadGeneration) return;
+        if (!loadGuard.isCurrent(generation)) return;
         _comparisonAnalytics = comparison;
       } catch (_) {
-        if (generation == _loadGeneration) _comparisonAnalytics = null;
+        if (loadGuard.isCurrent(generation)) _comparisonAnalytics = null;
       }
-      if (generation == _loadGeneration) notifyListeners();
+      if (loadGuard.isCurrent(generation)) notifyListeners();
     } catch (error) {
-      if (generation != _loadGeneration) return;
+      if (!loadGuard.isCurrent(generation)) return;
       final failure = AppFailure.from(error, fallback: AppErrorKind.fetch);
       _analytics = ReportAnalytics.empty(_range);
       _comparisonAnalytics = null;
       _error = failure.persianMessage;
       _errorKind = failure.kind;
     } finally {
-      if (generation == _loadGeneration) {
+      if (loadGuard.isCurrent(generation)) {
         _loading = false;
         notifyListeners();
       }
@@ -136,27 +172,42 @@ class ReportsProvider extends DbBoundProvider {
   }
 
   @override
-  void onDatabaseChanged() { _refresh(); }
+  void onDatabaseChanged() {
+    _refresh();
+  }
 
-  Future<void> _refresh() async => load();
+  Future<void> _refresh() async => load(force: true);
 
   Future<void> setFilters({
-    String? serviceId, String? employeeId, String? customerId,
-    String? category, String? paymentMethod,
+    String? serviceId,
+    String? employeeId,
+    String? customerId,
+    String? category,
+    String? paymentMethod,
     AppointmentStatus? status,
     EmployeeWalletSettlementStatus? settlementStatus,
-    bool clearService = false, bool clearEmployee = false,
-    bool clearCustomer = false, bool clearCategory = false,
-    bool clearStatus = false, bool clearPaymentMethod = false,
+    bool clearService = false,
+    bool clearEmployee = false,
+    bool clearCustomer = false,
+    bool clearCategory = false,
+    bool clearStatus = false,
+    bool clearPaymentMethod = false,
     bool clearSettlementStatus = false,
   }) async {
     _filter = _filter.copyWith(
-      serviceId: serviceId, employeeId: employeeId, customerId: customerId,
-      category: category, paymentMethod: paymentMethod, status: status,
+      serviceId: serviceId,
+      employeeId: employeeId,
+      customerId: customerId,
+      category: category,
+      paymentMethod: paymentMethod,
+      status: status,
       settlementStatus: settlementStatus,
-      clearService: clearService, clearEmployee: clearEmployee,
-      clearCustomer: clearCustomer, clearCategory: clearCategory,
-      clearStatus: clearStatus, clearPaymentMethod: clearPaymentMethod,
+      clearService: clearService,
+      clearEmployee: clearEmployee,
+      clearCustomer: clearCustomer,
+      clearCategory: clearCategory,
+      clearStatus: clearStatus,
+      clearPaymentMethod: clearPaymentMethod,
       clearSettlementStatus: clearSettlementStatus,
     );
     await load();

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../data/local/app_database.dart';
+import 'async_load_guard.dart';
 
 /// پایه Providerهایی که باید با تغییرات پایگاه‌داده همگام شوند.
 abstract class DbBoundProvider extends ChangeNotifier {
@@ -12,6 +13,10 @@ abstract class DbBoundProvider extends ChangeNotifier {
   final AppDatabase db;
 
   bool _disposed = false;
+
+  /// یکی‌کردن بارگذاری‌های هم‌کلید و رد پاسخ‌های قدیمی.
+  @protected
+  final AsyncLoadGuard loadGuard = AsyncLoadGuard();
 
   void _handleDbChange() {
     if (_disposed) return;
@@ -31,6 +36,7 @@ abstract class DbBoundProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    loadGuard.dispose();
     db.removeListener(_handleDbChange);
     super.dispose();
   }

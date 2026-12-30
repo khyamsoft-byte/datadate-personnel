@@ -40,7 +40,7 @@ class CalendarProvider extends DbBoundProvider {
   List<Appointment> _rangeAppointments = const [];
   List<Employee> _employeeList = const [];
   List<Service> _serviceList = const [];
-  int _loadGeneration = 0;
+  Map<int, List<Appointment>>? _appointmentsByDay;
 
   JalaliDate get today => _today;
   JalaliDate get anchor => _anchor;
@@ -49,7 +49,11 @@ class CalendarProvider extends DbBoundProvider {
   String? get employeeId => _employeeId;
   String? get serviceId => _serviceId;
   bool get loading => _loading;
-  List<Employee> get employees => _serviceId == null ? _employeeList : _employeeList.where((employee) => employee.serviceIds.contains(_serviceId)).toList();
+  List<Employee> get employees => _serviceId == null
+      ? _employeeList
+      : _employeeList
+            .where((employee) => employee.serviceIds.contains(_serviceId))
+            .toList();
   List<Service> get services => _serviceList;
   List<Appointment> get appointments => _rangeAppointments;
 
@@ -72,12 +76,16 @@ class CalendarProvider extends DbBoundProvider {
   }
 
   void setEmployee(String? id) {
+    if (_employeeId == id) return;
     _employeeId = id;
+    _appointmentsByDay = null;
     load();
   }
 
   void setService(String? id) {
+    if (_serviceId == id) return;
     _serviceId = id;
+    _appointmentsByDay = null;
     load();
   }
 
@@ -107,20 +115,27 @@ class CalendarProvider extends DbBoundProvider {
     notifyListeners();
   }
 
-  Future<void> load() async {
-    final generation = ++_loadGeneration;
+  Future<void> load({bool force = false}) {
+    return loadGuard.run(
+      'calendar:$_employeeId:$_serviceId',
+      _load,
+      force: force,
+    );
+  }
+
+  Future<void> _load(int generation) async {
     _loading = true;
     notifyListeners();
     try {
       final employees = await _employees.fetchEmployees();
       final services = await _services.fetchServices();
       final appointments = await _appointments.fetchAll();
-      if (generation != _loadGeneration) return;
+      if (!loadGuard.isCurrent(generation)) return;
       _employeeList = employees;
       _serviceList = services;
       _rangeAppointments = appointments;
     } catch (_) {
-      if (generation != _loadGeneration) return;
+      if (!loadGuard.isCurrent(generation)) return;
       if (_appointments is LocalAppointmentRepository) {
         _employeeList = db.employees;
         _serviceList = db.services;
@@ -130,8 +145,9 @@ class CalendarProvider extends DbBoundProvider {
         _serviceList = const [];
         _rangeAppointments = const [];
       }
+      _appointmentsByDay = null;
     } finally {
-      if (generation == _loadGeneration) {
+      if (loadGuard.isCurrent(generation)) {
         _loading = false;
         notifyListeners();
       }
@@ -141,7 +157,8 @@ class CalendarProvider extends DbBoundProvider {
   @override
   void onDatabaseChanged() {
     if (_appointments is! LocalAppointmentRepository) return;
-    _loadGeneration++;
+    loadGuard.invalidate();
+    _appointmentsByDay = null;
     _rangeAppointments = db.appointments;
     _employeeList = db.employees;
     _serviceList = db.services;
@@ -149,14 +166,29 @@ class CalendarProvider extends DbBoundProvider {
   }
 
   /// همه نوبت‌های یک روز (با اعمال فیلترها).
+  ///
+  /// ایندکس روزانه یک بار ساخته و تا تغییر داده/فیلتر نگه داشته
+  /// می‌شود؛ نمای ماه برای هر روز همهٔ نوبت‌ها را فیلتر نمی‌کند.
   List<Appointment> appointmentsOn(JalaliDate date) {
-    return _rangeAppointments.where((a) {
-      if (!a.jalali.sameDay(date)) return false;
-      if (_employeeId != null && a.employeeId != _employeeId) return false;
-      if (_serviceId != null && !a.serviceIds.contains(_serviceId)) return false;
-      return true;
-    }).toList()
-      ..sort((a, b) => a.startAt.compareTo(b.startAt));
+    var index = _appointmentsByDay;
+    if (index == null) {
+      index = <int, List<Appointment>>{};
+      for (final appointment in _rangeAppointments) {
+        if (_employeeId != null && appointment.employeeId != _employeeId) {
+          continue;
+        }
+        if (_serviceId != null &&
+            !appointment.serviceIds.contains(_serviceId)) {
+          continue;
+        }
+        (index[appointment.jalali.toJdn()] ??= []).add(appointment);
+      }
+      for (final dayAppointments in index.values) {
+        dayAppointments.sort((a, b) => a.startAt.compareTo(b.startAt));
+      }
+      _appointmentsByDay = index;
+    }
+    return index[date.toJdn()] ?? const [];
   }
 
   /// روزهای هفته جاری (شنبه تا جمعه) برای نمای هفتگی.
@@ -174,50 +206,86 @@ class CalendarProvider extends DbBoundProvider {
     final prevDays = prevMonth.monthLength;
     final cells = <CalendarCell>[];
     for (var i = leading - 1; i >= 0; i--) {
-      cells.add(CalendarCell(
-        date: JalaliDate(prevMonth.year, prevMonth.month, prevDays - i),
-        isCurrentMonth: false,
-      ));
+      cells.add(
+        CalendarCell(
+          date: JalaliDate(prevMonth.year, prevMonth.month, prevDays - i),
+          isCurrentMonth: false,
+        ),
+      );
     }
     for (var d = 1; d <= daysInMonth; d++) {
-      cells.add(CalendarCell(date: JalaliDate(first.year, first.month, d), isCurrentMonth: true));
+      cells.add(
+        CalendarCell(
+          date: JalaliDate(first.year, first.month, d),
+          isCurrentMonth: true,
+        ),
+      );
     }
     var next = JalaliDate(month.year, month.month, 1).addMonths(1);
     var i = 1;
     while (cells.length < 42) {
-      cells.add(CalendarCell(date: JalaliDate(next.year, next.month, i), isCurrentMonth: false));
+      cells.add(
+        CalendarCell(
+          date: JalaliDate(next.year, next.month, i),
+          isCurrentMonth: false,
+        ),
+      );
       i++;
     }
     return cells;
   }
 
   /// خانه‌های زمانی یک روز بر اساس ساعات کاری و نوبت‌های ثبت‌شده.
-  List<TimeSlot> slotsFor(JalaliDate date, {int? intervalMinutes, String? employee}) {
-    final stepMinutes = intervalMinutes ??
+  List<TimeSlot> slotsFor(
+    JalaliDate date, {
+    int? intervalMinutes,
+    String? employee,
+  }) {
+    final stepMinutes =
+        intervalMinutes ??
         (_appointments is LocalAppointmentRepository
             ? db.settings.bookingRules.slotIntervalMinutes
             : 30);
-    final dayAppointments = appointmentsOn(date)
-        .where((a) => employee == null || a.employeeId == employee)
-        .toList();
+    final dayAppointments = appointmentsOn(
+      date,
+    ).where((a) => employee == null || a.employeeId == employee).toList();
     final exception = exceptionFor(date);
     final shifts = employee != null
         ? _appointments is LocalAppointmentRepository
-            ? db.employeeShiftsForDate(employee, date.toDateTime())
-            : (_employeeList.where((item) => item.id == employee).firstOrNull?.schedule[date.weekday] ?? const <Shift>[])
+              ? db.employeeShiftsForDate(employee, date.toDateTime())
+              : (_employeeList
+                        .where((item) => item.id == employee)
+                        .firstOrNull
+                        ?.schedule[date.weekday] ??
+                    const <Shift>[])
         : exception != null
-            ? (exception.isClosed ? const <Shift>[] : exception.shifts)
-            : (db.settings.workingHours[date.weekday] ?? db.settings.workSchedules[date.weekday] ?? const <Shift>[]);
+        ? (exception.isClosed ? const <Shift>[] : exception.shifts)
+        : (db.settings.workingHours[date.weekday] ??
+              db.settings.workSchedules[date.weekday] ??
+              const <Shift>[]);
     final slots = <TimeSlot>[];
     for (final shift in shifts) {
-      for (var minutes = shift.startMinutes; minutes < shift.endMinutes; minutes += stepMinutes) {
-      final hour = minutes ~/ 60;
-      final minute = minutes % 60;
-      final start = date.toDateTime().add(Duration(hours: hour, minutes: minute));
-      final busy = dayAppointments.where((a) {
-        return !start.isBefore(a.startAt) && start.isBefore(a.endAt);
-      }).toList();
-        slots.add(TimeSlot(hour: hour, minute: minute, appointment: busy.isEmpty ? null : busy.first, isPast: date.sameDay(today) && DateTime.now().isAfter(start)));
+      for (
+        var minutes = shift.startMinutes;
+        minutes < shift.endMinutes;
+        minutes += stepMinutes
+      ) {
+        final hour = minutes ~/ 60;
+        final minute = minutes % 60;
+        final start = date.toDateTime().add(
+          Duration(hours: hour, minutes: minute),
+        );
+        final busy = dayAppointments.where((a) {
+          return !start.isBefore(a.startAt) && start.isBefore(a.endAt);
+        }).toList();
+        slots.add(
+          TimeSlot(
+            hour: hour,
+            minute: minute,
+            appointment: busy.isEmpty ? null : busy.first,
+            isPast: date.sameDay(today) && DateTime.now().isAfter(start),
+          ),
+        );
       }
     }
     return slots;
@@ -227,7 +295,9 @@ class CalendarProvider extends DbBoundProvider {
   ScheduleException? exceptionFor(JalaliDate date) {
     if (_appointments is! LocalAppointmentRepository) return null;
     final key = date.toDateTime().toIso8601String().substring(0, 10);
-    for (final exception in db.settings.scheduleExceptions) { if (exception.dateKey == key) return exception; }
+    for (final exception in db.settings.scheduleExceptions) {
+      if (exception.dateKey == key) return exception;
+    }
     return null;
   }
 
@@ -237,10 +307,11 @@ class CalendarProvider extends DbBoundProvider {
         return db.employeeShiftsForDate(employeeId, date.toDateTime()).isEmpty;
       }
       return _employeeList
-          .where((employee) => employee.id == employeeId)
-          .firstOrNull
-          ?.schedule[date.weekday]
-          ?.isEmpty ?? true;
+              .where((employee) => employee.id == employeeId)
+              .firstOrNull
+              ?.schedule[date.weekday]
+              ?.isEmpty ??
+          true;
     }
     final exception = exceptionFor(date);
     if (exception != null) return exception.isClosed;
@@ -248,7 +319,9 @@ class CalendarProvider extends DbBoundProvider {
   }
 
   int get monthlyAppointmentsCount => _rangeAppointments
-      .where((a) => a.jalali.month == _anchor.month && a.jalali.year == _anchor.year)
+      .where(
+        (a) => a.jalali.month == _anchor.month && a.jalali.year == _anchor.year,
+      )
       .length;
 }
 
@@ -275,5 +348,6 @@ class TimeSlot {
   final bool isPast;
 
   bool get isBooked => appointment != null;
-  String get label => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  String get label =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 }

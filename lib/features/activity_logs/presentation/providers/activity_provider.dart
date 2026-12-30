@@ -8,7 +8,8 @@ import '../../../../data/repositories/operations_repository.dart';
 /// گزارش فعالیت‌ها با فیلتر نوع و جست‌وجو.
 class ActivityProvider extends DbBoundProvider {
   ActivityProvider(this._repository, AppDatabase db)
-      : _operations = OperationsRepository(db), super(db) {
+    : _operations = OperationsRepository(db),
+      super(db) {
     load();
   }
 
@@ -20,7 +21,6 @@ class ActivityProvider extends DbBoundProvider {
   ActivityType? _type;
   String _query = '';
   bool _loading = true;
-  int _loadGeneration = 0;
   bool _undoing = false;
 
   List<ActivityLog> get logs => _logs;
@@ -29,22 +29,26 @@ class ActivityProvider extends DbBoundProvider {
   String get query => _query;
   bool get loading => _loading;
 
-  Future<void> load() async {
-    final generation = ++_loadGeneration;
+  Future<void> load({bool force = false}) {
+    return loadGuard.run('activity:$_type:$_query', _load, force: force);
+  }
+
+  Future<void> _load(int generation) async {
     _loading = true;
     notifyListeners();
     try {
       final logs = await _repository.fetchLogs(type: _type, query: _query);
       final recent = await _repository.fetchRecent(limit: 6);
-      if (generation != _loadGeneration) return;
+      if (!loadGuard.isCurrent(generation)) return;
       _logs = logs;
       _recent = recent;
     } catch (_) {
-      if (generation != _loadGeneration) return;
-      _logs = db.activityLogs.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      if (!loadGuard.isCurrent(generation)) return;
+      _logs = db.activityLogs.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       _recent = _logs.take(6).toList();
     } finally {
-      if (generation == _loadGeneration) {
+      if (loadGuard.isCurrent(generation)) {
         _loading = false;
         notifyListeners();
       }
@@ -59,7 +63,7 @@ class ActivityProvider extends DbBoundProvider {
     if (!_undoing) _refresh();
   }
 
-  Future<void> _refresh() async => load();
+  Future<void> _refresh() async => load(force: true);
 
   void filterType(ActivityType? type) {
     _type = type;
@@ -71,12 +75,13 @@ class ActivityProvider extends DbBoundProvider {
     _undoing = true;
     try {
       final result = _operations.undo(log.id);
-      if (result) await load();
+      if (result) await load(force: true);
       return result;
     } finally {
       _undoing = false;
     }
   }
+
   void search(String query) {
     _query = query;
     load();

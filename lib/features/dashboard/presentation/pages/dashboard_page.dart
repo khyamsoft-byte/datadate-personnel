@@ -32,13 +32,15 @@ class DashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dashboard = context.watch<DashboardProvider>();
+    // فقط وضعیت بارگذاری صفحه را گوش می‌دهد؛ تغییر دادهٔ هر بخش،
+    // فقط همان بخش را بازسازی می‌کند نه کل پیشخوان را.
+    final loaded = context.select<DashboardProvider, bool>((d) => d.loaded);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
-        child: !dashboard.loaded
-            ? _LoadingOrError(dashboard: dashboard)
+        child: !loaded
+            ? const _LoadingOrError()
             : LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 860;
@@ -46,7 +48,6 @@ class DashboardPage extends StatelessWidget {
                   // بخش‌های زیر صفحه تنبل ساخته می‌شوند؛ قبلاً همهٔ
                   // کارت‌های گلس پیشخوان از اول در درخت بودند.
                   return _DashboardBody(
-                    dashboard: dashboard,
                     wide: wide,
                     hPad: hPad,
                     viewportWidth: constraints.maxWidth,
@@ -59,12 +60,11 @@ class DashboardPage extends StatelessWidget {
 }
 
 class _LoadingOrError extends StatelessWidget {
-  const _LoadingOrError({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _LoadingOrError();
 
   @override
   Widget build(BuildContext context) {
-    final error = dashboard.loadError;
+    final error = context.select<DashboardProvider, bool>((d) => d.loadError);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -105,7 +105,7 @@ class _LoadingOrError extends StatelessWidget {
             ],
             const SizedBox(height: 18),
             FilledButton.icon(
-              onPressed: dashboard.retry,
+              onPressed: context.read<DashboardProvider>().retry,
               style: FilledButton.styleFrom(
                 backgroundColor: _black,
                 foregroundColor: _lime,
@@ -130,78 +130,109 @@ class _LoadingOrError extends StatelessWidget {
   }
 }
 
-class _DashboardBody extends StatelessWidget {
+class _DashboardBody extends StatefulWidget {
   const _DashboardBody({
-    required this.dashboard,
     required this.wide,
     required this.hPad,
     required this.viewportWidth,
   });
-  final DashboardProvider dashboard;
   final bool wide;
   final double hPad;
   final double viewportWidth;
 
   @override
+  State<_DashboardBody> createState() => _DashboardBodyState();
+}
+
+class _DashboardBodyState extends State<_DashboardBody>
+    with SingleTickerProviderStateMixin {
+  // یک کنترلر برای کل ورود پیشخوان: فقط transform/opacity، حداکثر
+  // ۶۰۰ میلی‌ثانیه، بدون تکرار هنگام اسکرول یا بازسازی داده‌ها.
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _entrance.forward();
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    var index = 0;
-    // فقط بخش‌های بالای صفحه انیمیشن ورود دارند و هر بخش لایهٔ
-    // بازکشیدن جدا دارد تا ساعت/سرچ/اسکرول بقیه را دوباره نکشد.
-    Widget section(Widget child) {
-      final i = index++;
+    final wide = widget.wide;
+    final hPad = widget.hPad;
+    final viewportWidth = widget.viewportWidth;
+    // هر بخش لایهٔ بازکشیدن جدا دارد تا ساعت/سرچ/اسکرول بقیه را
+    // دوباره نکشد. ترتیب و جهت‌ها دقیقاً طبق خواستهٔ کاربر است.
+    Widget section(Widget child, {required int order, double dy = 12}) {
       return RepaintBoundary(
-        child: i < 6 ? StaggeredEntrance(index: i, child: child) : child,
+        child: _DashboardEntrance(
+          animation: _entrance,
+          order: order,
+          dy: dy,
+          child: child,
+        ),
       );
     }
 
-    final bento = _BentoRow(dashboard: dashboard, wide: wide);
-    final overdue = _OverdueCard(dashboard: dashboard);
-    final invoices = _OpenInvoices(dashboard: dashboard);
-    final followUps = _FollowUps(dashboard: dashboard);
+    const overdue = _OverdueCard();
+    const invoices = _OpenInvoices();
+    const followUps = _FollowUps();
 
     final sections = <Widget>[
-      section(_Header(dashboard: dashboard, wide: wide)),
+      // اپ‌بار از کمی بالاتر پایین می‌نشیند.
+      section(_Header(wide: wide), order: 0, dy: -8),
       const _OfflineBanner(),
       const SizedBox(height: 16),
-      section(_Hero(dashboard: dashboard)),
+      // خود هیرو و کانتینر مشکی ثابت‌اند؛ فقط دو کانتینر لیمویی
+      // داخل _Hero با جهت‌های خواسته‌شده وارد می‌شوند.
+      RepaintBoundary(child: _Hero(entrance: _entrance)),
       const SizedBox(height: 6),
       // پرسنل درست زیر هیرو است تا پروفایل‌های هم‌پوشان بدون
       // اسکرول دیده شوند؛ قبلاً زیر KPI و بیرون از قاب اول بود.
-      section(_Presence(dashboard: dashboard)),
+      section(const _Presence(), order: 3),
       const SizedBox(height: 12),
-      section(const _DatadateGlassSearchBar()),
+      section(const _DatadateGlassSearchBar(), order: 4),
       const SizedBox(height: 12),
-      section(_PeriodChips(dashboard: dashboard)),
+      section(const _PeriodChips(), order: 5),
       const SizedBox(height: 14),
-      section(const _QuickActions()),
+      section(const _QuickActions(), order: 6),
       const SizedBox(height: 14),
-      section(_KpiCard(dashboard: dashboard)),
+      section(const _KpiCard(), order: 7),
       const SizedBox(height: 14),
-      section(bento),
+      section(_BentoRow(wide: wide), order: 8),
       const SizedBox(height: 14),
       if (wide)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(flex: 3, child: section(invoices)),
+            Expanded(flex: 3, child: RepaintBoundary(child: invoices)),
             const SizedBox(width: 14),
             Expanded(
               flex: 2,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  section(overdue),
+                  RepaintBoundary(child: overdue),
                   const SizedBox(height: 14),
-                  section(followUps),
+                  RepaintBoundary(child: followUps),
                 ],
               ),
             ),
           ],
         )
       else ...[
-        section(overdue),
-        section(invoices),
-        section(followUps),
+        RepaintBoundary(child: overdue),
+        RepaintBoundary(child: invoices),
+        RepaintBoundary(child: followUps),
       ],
     ];
 
@@ -218,6 +249,51 @@ class _DashboardBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// ورود پلکانی مخصوص پیشخوان روی همان یک کنترلر مشترک.
+///
+/// [dy] مثبت یعنی شروع از پایین و نشستن رو به بالا؛ منفی یعنی شروع
+/// از بالا و نشستن رو به پایین. بعد از پایان، بدون Opacity/Transform
+/// برمی‌گردد تا هیچ لایهٔ اضافه‌ای روی اسکرول نماند.
+class _DashboardEntrance extends StatelessWidget {
+  const _DashboardEntrance({
+    super.key,
+    required this.animation,
+    required this.order,
+    required this.dy,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final int order;
+  final double dy;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppMotion.reduced(context)) return child;
+    // فاصلهٔ شروع هر مرحله ۴۰ میلی‌ثانیه و مدت خودش ۲۸۰ میلی‌ثانیه
+    // است؛ آخرین مرحلهٔ مجاز (۸) دقیقاً در ۶۰۰ میلی‌ثانیه تمام می‌شود.
+    final start = (order.clamp(0, 8) * 40) / 600;
+    final end = ((order.clamp(0, 8) * 40) + 280) / 600;
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final raw = ((animation.value - start) / (end - start)).clamp(0.0, 1.0);
+        final t = Curves.easeOutCubic.transform(raw);
+        if (t >= 1) return child!;
+        return Opacity(
+          opacity: t.clamp(0, 1),
+          child: Transform.translate(
+            offset: Offset(0, dy * (1 - t)),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }
@@ -300,8 +376,7 @@ class _OfflineBanner extends StatelessWidget {
 
 // ------------------------------------------------------------------ هدر
 class _Header extends StatelessWidget {
-  const _Header({required this.dashboard, required this.wide});
-  final DashboardProvider dashboard;
+  const _Header({required this.wide});
   final bool wide;
 
   @override
@@ -334,7 +409,7 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        _NotificationsButton(dashboard: dashboard),
+        const _NotificationsButton(),
         const SizedBox(width: 10),
         const _ThemeToggleButton(),
       ],
@@ -344,12 +419,13 @@ class _Header extends StatelessWidget {
 
 /// زنگولهٔ اعلان‌ها به‌جای پروفایل بالای پیشخوان، با شمارندهٔ نخوانده‌ها.
 class _NotificationsButton extends StatelessWidget {
-  const _NotificationsButton({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _NotificationsButton();
 
   @override
   Widget build(BuildContext context) {
-    final unread = dashboard.unreadNotificationCount;
+    final unread = context.select<DashboardProvider, int>(
+      (d) => d.unreadNotificationCount,
+    );
     final dark = context.pal.isDark;
     return Semantics(
       button: true,
@@ -365,7 +441,10 @@ class _NotificationsButton extends StatelessWidget {
             child: InkWell(
               key: const ValueKey('dashboard-notifications-button'),
               customBorder: const CircleBorder(),
-              onTap: () => _showNotificationsSheet(context, dashboard),
+              onTap: () => _showNotificationsSheet(
+                context,
+                context.read<DashboardProvider>(),
+              ),
               child: SizedBox(
                 width: 48,
                 height: 48,
@@ -774,15 +853,25 @@ class _DatadateGlassSearchBar extends StatelessWidget {
 
 // ------------------------------------------------------------------ هیرو
 class _Hero extends StatelessWidget {
-  const _Hero({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _Hero({required this.entrance});
+  final Animation<double> entrance;
 
   @override
   Widget build(BuildContext context) {
     final jalali = JalaliDate.today();
-    final salesLabel = dashboard.period == DashboardPeriod.today
+    final data = context
+        .select<DashboardProvider, (DashboardPeriod, num, int, int, int)>(
+          (d) => (
+            d.period,
+            d.periodSales,
+            d.presentCount,
+            d.totalEmployees,
+            d.openInvoiceCount,
+          ),
+        );
+    final salesLabel = data.$1 == DashboardPeriod.today
         ? 'فروش امروز'
-        : 'فروش ${dashboard.period.label}';
+        : 'فروش ${data.$1.label}';
     final dark = context.pal.isDark;
     return Stack(
       clipBehavior: Clip.none,
@@ -791,23 +880,12 @@ class _Hero extends StatelessWidget {
           left: 24,
           right: 24,
           bottom: 0,
-          child: TweenAnimationBuilder<double>(
+          // کانتینر لیمویی بالا از کمی پایین‌تر رو به بالا می‌نشیند.
+          child: _DashboardEntrance(
             key: const ValueKey('dashboard-lime-tab-entrance'),
-            tween: Tween(begin: 0, end: 1),
-            duration: AppMotion.reduced(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 900),
-            curve: const Interval(.12, 1, curve: Curves.easeOutCubic),
-            builder: (context, t, child) => t >= 1
-                ? child!
-                : Opacity(
-                    opacity: t.clamp(0, 1),
-                    child: Transform.translate(
-                      // ورود نرم از بالا و پایین آمدن تا جای نهایی.
-                      offset: Offset(0, -24 * (1 - t)),
-                      child: child,
-                    ),
-                  ),
+            animation: entrance,
+            order: 1,
+            dy: 16,
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(
                 bottom: Radius.circular(20),
@@ -874,8 +952,16 @@ class _Hero extends StatelessWidget {
                       right: 24,
                       bottom: heroHeight - notchY - greetingTuck,
                       width: greetingWidth,
+                      // کانتینر لیمویی پایین از کمی بالاتر رو به پایین
+                      // می‌نشیند؛ کانتینر مشکی رویش ثابت می‌ماند.
                       child: RepaintBoundary(
-                        child: _GreetingCard(dashboard: dashboard),
+                        child: _DashboardEntrance(
+                          key: const ValueKey('dashboard-greeting-entrance'),
+                          animation: entrance,
+                          order: 2,
+                          dy: -14,
+                          child: const _GreetingCard(),
+                        ),
                       ),
                     ),
                     Positioned.fill(
@@ -915,21 +1001,24 @@ class _Hero extends StatelessWidget {
                         children: [
                           _HeroStat(
                             label: salesLabel,
-                            value: dashboard.periodSales.toDouble(),
+                            onceKey: 'dashboard-hero-sales-${data.$1.name}',
+                            value: data.$2.toDouble(),
                             format: _moneyShort,
                             limeValue: true,
                           ),
                           const SizedBox(width: 10),
                           _HeroStat(
                             label: 'پرسنل حاضر',
-                            value: dashboard.presentCount.toDouble(),
+                            onceKey: 'dashboard-hero-present',
+                            value: data.$3.toDouble(),
                             format: (v) =>
-                                '${FaNum.ofInt(v.round())} از ${FaNum.ofInt(dashboard.totalEmployees)} نفر',
+                                '${FaNum.ofInt(v.round())} از ${FaNum.ofInt(data.$4)} نفر',
                           ),
                           const SizedBox(width: 10),
                           _HeroStat(
                             label: 'فاکتور باز',
-                            value: dashboard.openInvoiceCount.toDouble(),
+                            onceKey: 'dashboard-hero-open-invoices',
+                            value: data.$5.toDouble(),
                             format: (v) => '${FaNum.ofInt(v.round())} فاکتور',
                           ),
                         ],
@@ -1057,8 +1146,7 @@ class _LimeTabText extends StatelessWidget {
 
 /// کانتینر سلام که از داخل هیرو بالا می‌آید؛ نام مجموعه یا فرد.
 class _GreetingCard extends StatefulWidget {
-  const _GreetingCard({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _GreetingCard();
 
   @override
   State<_GreetingCard> createState() => _GreetingCardState();
@@ -1103,105 +1191,100 @@ class _GreetingCardState extends State<_GreetingCard> {
         : hour < 18
         ? 'سلام، روز بخیر'
         : 'سلام، شب بخیر';
-    final todayChecks = widget.dashboard.weekCheckPressure
-        .where((d) => d.isToday)
-        .fold<int>(0, (sum, d) => sum + d.count);
+    final todayChecks = context.select<DashboardProvider, int>(
+      (d) => d.weekCheckPressure
+          .where((day) => day.isToday)
+          .fold<int>(0, (sum, day) => sum + day.count),
+    );
+    final presentCount = context.select<DashboardProvider, int>(
+      (d) => d.presentCount,
+    );
     final projectCount = context.select<BusinessSuiteProvider, int>(
       (p) => p.projects.length,
     );
     final rotating = [
       'امروز ${FaNum.ofInt(todayChecks)} چک سررسید داری',
-      '${FaNum.ofInt(widget.dashboard.presentCount)} پرسنل امروز سر کارن',
+      '${FaNum.ofInt(presentCount)} پرسنل امروز سر کارن',
       '${FaNum.ofInt(projectCount)} پروژه در جریانه',
     ];
-    return TweenAnimationBuilder<double>(
+    // ورود این کارت فقط با کنترلر مشترک پیشخوان است (از بالا رو به
+    // پایین)؛ انیمیشن داخلی جداگانه‌ای ندارد تا جهت‌ها تداخل نکنند.
+    return Container(
       key: const ValueKey('dashboard-greeting-card'),
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.reduced(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 850),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, child) => Transform.translate(
-        // از داخل کانتینر هیرو بالا می‌آید.
-        offset: Offset(0, 56 * (1 - t)),
-        child: Opacity(opacity: t.clamp(0, 1), child: child),
-      ),
-      child: Container(
-        // ۲۸ پیکسل پایینی زیر کانتینر مشکی هیرو پنهان است؛ ارتفاع و
-        // پدینگ پایین به همان اندازه بیشتر تا متن در بخش دیده‌شده بماند.
-        height: 146,
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 42),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0xFFD8F77E), _lime],
-          ),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-          boxShadow: [
-            BoxShadow(
-              color: _lime.withValues(alpha: .38),
-              blurRadius: 22,
-              offset: const Offset(0, 8),
-            ),
-          ],
+      // ۲۸ پیکسل پایینی زیر کانتینر مشکی هیرو پنهان است؛ ارتفاع و
+      // پدینگ پایین به همان اندازه بیشتر تا متن در بخش دیده‌شده بماند.
+      height: 146,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 42),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFFD8F77E), _lime],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              greeting,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        boxShadow: [
+          BoxShadow(
+            color: _lime.withValues(alpha: .38),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            greeting,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF3E5212),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            name,
+            key: const ValueKey('dashboard-greeting-name'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Lalezar',
+              fontSize: 25,
+              height: 1.1,
+              color: _black,
+            ),
+          ),
+          const SizedBox(height: 3),
+          AnimatedSwitcher(
+            duration: AppMotion.reduced(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 550),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, .35),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: Text(
+              rotating[_index],
+              key: ValueKey('dashboard-greeting-rotating-$_index'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
                 color: Color(0xFF3E5212),
               ),
             ),
-            const SizedBox(height: 5),
-            Text(
-              name,
-              key: const ValueKey('dashboard-greeting-name'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Lalezar',
-                fontSize: 25,
-                height: 1.1,
-                color: _black,
-              ),
-            ),
-            const SizedBox(height: 3),
-            AnimatedSwitcher(
-              duration: AppMotion.reduced(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 550),
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, .35),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                ),
-              ),
-              child: Text(
-                rotating[_index],
-                key: ValueKey('dashboard-greeting-rotating-$_index'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF3E5212),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1212,12 +1295,14 @@ class _HeroStat extends StatelessWidget {
     required this.label,
     required this.value,
     required this.format,
+    required this.onceKey,
     this.limeValue = false,
   });
 
   final String label;
   final double value;
   final String Function(double) format;
+  final String onceKey;
   final bool limeValue;
 
   @override
@@ -1241,6 +1326,7 @@ class _HeroStat extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
               child: CounterUp(
+                onceKey: onceKey,
                 value: value,
                 format: format,
                 style: TextStyle(
@@ -1259,12 +1345,14 @@ class _HeroStat extends StatelessWidget {
 
 // ------------------------------------------------------------ فیلتر دوره
 class _PeriodChips extends StatelessWidget {
-  _PeriodChips({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _PeriodChips();
 
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
+    final period = context.select<DashboardProvider, DashboardPeriod>(
+      (d) => d.period,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       decoration: BoxDecoration(
@@ -1286,8 +1374,10 @@ class _PeriodChips extends StatelessWidget {
             Expanded(
               child: _PeriodChip(
                 label: DashboardPeriod.values[i].label,
-                selected: dashboard.period == DashboardPeriod.values[i],
-                onTap: () => dashboard.setPeriod(DashboardPeriod.values[i]),
+                selected: period == DashboardPeriod.values[i],
+                onTap: () => context.read<DashboardProvider>().setPeriod(
+                  DashboardPeriod.values[i],
+                ),
               ),
             ),
           ],
@@ -1438,32 +1528,34 @@ class _QuickActions extends StatelessWidget {
 
 // ------------------------------------------------------------ شاخص‌های دوره
 class _KpiCard extends StatelessWidget {
-  const _KpiCard({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _KpiCard();
 
   @override
   Widget build(BuildContext context) {
+    final data = context
+        .select<DashboardProvider, (DashboardPeriod, int, num, num, num)>(
+          (d) => (
+            d.period,
+            d.periodInvoiceCount,
+            d.periodSales,
+            d.periodCollected,
+            d.periodRemaining,
+          ),
+        );
     final cells = <(String, double, String Function(double), Color)>[
       (
         'تعداد فاکتور',
-        dashboard.periodInvoiceCount.toDouble(),
+        data.$2.toDouble(),
         (v) => FaNum.ofInt(v.round()),
         context.pal.textPrimary,
       ),
-      ('فروش', dashboard.periodSales.toDouble(), _moneyShort, _limeDeep),
-      (
-        'دریافتی',
-        dashboard.periodCollected.toDouble(),
-        _moneyShort,
-        const Color(0xFF2E7D5B),
-      ),
+      ('فروش', data.$3.toDouble(), _moneyShort, _limeDeep),
+      ('دریافتی', data.$4.toDouble(), _moneyShort, const Color(0xFF2E7D5B)),
       (
         'مانده',
-        dashboard.periodRemaining.toDouble(),
+        data.$5.toDouble(),
         _moneyShort,
-        dashboard.periodRemaining > 0
-            ? const Color(0xFFC25E2E)
-            : context.pal.textPrimary,
+        data.$5 > 0 ? const Color(0xFFC25E2E) : context.pal.textPrimary,
       ),
     ];
     return _WhiteCard(
@@ -1472,7 +1564,7 @@ class _KpiCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'شاخص‌های ${dashboard.period.label}',
+            'شاخص‌های ${data.$1.label}',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
@@ -1491,6 +1583,7 @@ class _KpiCard extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: CounterUp(
+                          onceKey: 'dashboard-kpi-$i-${data.$1.name}',
                           value: cells[i].$2,
                           format: cells[i].$3,
                           style: TextStyle(
@@ -1526,12 +1619,14 @@ class _KpiCard extends StatelessWidget {
 
 // ------------------------------------------------------------ حضور امروز
 class _Presence extends StatelessWidget {
-  const _Presence({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _Presence();
 
   @override
   Widget build(BuildContext context) {
-    final presence = dashboard.presence;
+    final data = context.select<DashboardProvider, (List<PresenceItem>, int)>(
+      (d) => (d.presence, d.totalEmployees),
+    );
+    final presence = data.$1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1545,11 +1640,9 @@ class _Presence extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: presence.isEmpty
               ? _EmptyPresence(
-                  totalEmployees: dashboard.totalEmployees,
+                  totalEmployees: data.$2,
                   onAction: () => context.push(
-                    dashboard.totalEmployees == 0
-                        ? '/employees/new'
-                        : '/attendance',
+                    data.$2 == 0 ? '/employees/new' : '/attendance',
                   ),
                 )
               : _OverlappingPresence(presence: presence),
@@ -1766,8 +1859,7 @@ class _OverlappingPresence extends StatelessWidget {
 
 // ------------------------------------------------------------ بنتو: هفته + چک
 class _BentoRow extends StatelessWidget {
-  const _BentoRow({required this.dashboard, required this.wide});
-  final DashboardProvider dashboard;
+  const _BentoRow({required this.wide});
   final bool wide;
 
   @override
@@ -1776,15 +1868,9 @@ class _BentoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: wide ? 3 : 11,
-            child: _WeekChart(dashboard: dashboard),
-          ),
+          Expanded(flex: wide ? 3 : 11, child: const _WeekChart()),
           const SizedBox(width: 12),
-          Expanded(
-            flex: wide ? 2 : 9,
-            child: _ChecksCard(dashboard: dashboard),
-          ),
+          Expanded(flex: wide ? 2 : 9, child: const _ChecksCard()),
         ],
       ),
     );
@@ -1792,16 +1878,28 @@ class _BentoRow extends StatelessWidget {
 }
 
 class _WeekChart extends StatelessWidget {
-  const _WeekChart({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _WeekChart();
 
   @override
   Widget build(BuildContext context) {
-    final days = dashboard.weekSales;
+    final data = context
+        .select<
+          DashboardProvider,
+          (
+            List<WeekDaySales>,
+            num,
+            ({int paid, int partial, int unpaid}),
+            DashboardPeriod,
+          )
+        >(
+          (d) =>
+              (d.weekSales, d.weekSalesTotal, d.paymentStatusCounts, d.period),
+        );
+    final days = data.$1;
     final maxTotal = days
         .fold<num>(0, (m, d) => d.total > m ? d.total : m)
         .toDouble();
-    final counts = dashboard.paymentStatusCounts;
+    final counts = data.$3;
     final statusTotal = counts.paid + counts.partial + counts.unpaid;
     return _WhiteCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -1817,7 +1915,8 @@ class _WeekChart extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,
             child: CounterUp(
-              value: dashboard.weekSalesTotal.toDouble(),
+              onceKey: 'dashboard-week-sales',
+              value: data.$2.toDouble(),
               format: (v) => Fmt.compactMoney(v),
               style: TextStyle(
                 fontSize: 19,
@@ -1871,7 +1970,7 @@ class _WeekChart extends StatelessWidget {
           Divider(height: 1, color: context.pal.border),
           SizedBox(height: 10),
           Text(
-            'وضعیت پرداخت ${dashboard.period.label}',
+            'وضعیت پرداخت ${data.$4.label}',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -1903,7 +2002,7 @@ class _WeekChart extends StatelessWidget {
   }
 }
 
-class _ChartBar extends StatelessWidget {
+class _ChartBar extends StatefulWidget {
   const _ChartBar({
     required this.fraction,
     required this.highlighted,
@@ -1914,29 +2013,62 @@ class _ChartBar extends StatelessWidget {
   final bool highlighted;
   final int index;
 
+  static final Set<int> _completedIndexes = <int>{};
+  static final Map<int, double> _lastTargets = <int, double>{};
+
+  @override
+  State<_ChartBar> createState() => _ChartBarState();
+}
+
+class _ChartBarState extends State<_ChartBar> {
+  late double _begin;
+
+  double get _target => 7 + (62 - 7) * widget.fraction.clamp(0, 1).toDouble();
+
+  @override
+  void initState() {
+    super.initState();
+    _begin = _ChartBar._completedIndexes.contains(widget.index)
+        ? (_ChartBar._lastTargets[widget.index] ?? _target)
+        : 7;
+  }
+
+  @override
+  void didUpdateWidget(_ChartBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fraction != widget.fraction) {
+      _begin = 7 + (62 - 7) * oldWidget.fraction.clamp(0, 1).toDouble();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    const maxHeight = 62.0;
-    final target = 7 + (maxHeight - 7) * fraction.clamp(0, 1);
+    final target = _target;
+    _ChartBar._lastTargets[widget.index] = target;
     Widget bar(double height) => Container(
       height: height,
       decoration: BoxDecoration(
-        gradient: highlighted
+        gradient: widget.highlighted
             ? const LinearGradient(
                 colors: [Color(0xFFD2F47E), Color(0xFF9DBE3F)],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               )
             : null,
-        color: highlighted ? null : const Color(0xFFE6EDCE),
+        color: widget.highlighted ? null : const Color(0xFFE6EDCE),
         borderRadius: BorderRadius.circular(7),
       ),
     );
-    if (AppMotion.reduced(context)) return bar(target);
+    if (AppMotion.reduced(context) || _begin == target) {
+      _ChartBar._completedIndexes.add(widget.index);
+      return bar(target);
+    }
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 7, end: target),
-      duration: Duration(milliseconds: 650 + index * 70),
+      key: ValueKey<double>(target),
+      tween: Tween(begin: _begin, end: target),
+      duration: Duration(milliseconds: 650 + widget.index * 70),
       curve: Curves.easeOutCubic,
+      onEnd: () => _ChartBar._completedIndexes.add(widget.index),
       builder: (context, height, _) => bar(height),
     );
   }
@@ -2000,12 +2132,14 @@ class _StatusBar extends StatelessWidget {
 }
 
 class _ChecksCard extends StatelessWidget {
-  const _ChecksCard({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _ChecksCard();
 
   @override
   Widget build(BuildContext context) {
-    final checks = dashboard.upcomingChecks;
+    final data = context.select<DashboardProvider, (List<BizCheck>, num, int)>(
+      (d) => (d.upcomingChecks, d.upcomingChecksTotal, d.overdueChecksCount),
+    );
+    final checks = data.$1;
     return PressScale(
       onTap: () => context.push('/checks'),
       child: BlackGlassContainer(
@@ -2024,6 +2158,7 @@ class _ChecksCard extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             CounterUp(
+              onceKey: 'dashboard-upcoming-checks',
               value: checks.length.toDouble(),
               format: (v) => '${FaNum.ofInt(v.round())} چک',
               style: const TextStyle(
@@ -2035,16 +2170,14 @@ class _ChecksCard extends StatelessWidget {
             if (checks.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
-                'جمع نزدیک و گذشته: ${Fmt.money(dashboard.upcomingChecksTotal)}'
-                '${dashboard.overdueChecksCount > 0 ? ' · ${FaNum.ofInt(dashboard.overdueChecksCount)} سررسیدگذشته' : ''}',
+                'جمع نزدیک و گذشته: ${Fmt.money(data.$2)}'
+                '${data.$3 > 0 ? ' · ${FaNum.ofInt(data.$3)} سررسیدگذشته' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: dashboard.overdueChecksCount > 0
-                      ? const Color(0xFFFF9D9D)
-                      : Colors.white60,
+                  color: data.$3 > 0 ? const Color(0xFFFF9D9D) : Colors.white60,
                 ),
               ),
             ],
@@ -2124,12 +2257,14 @@ class _ChecksCard extends StatelessWidget {
 
 // ------------------------------------------------------------ سررسیدگذشته
 class _OverdueCard extends StatelessWidget {
-  const _OverdueCard({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _OverdueCard();
 
   @override
   Widget build(BuildContext context) {
-    final overdue = dashboard.overdueInvoices;
+    final data = context.select<DashboardProvider, (List<Invoice>, num)>(
+      (d) => (d.overdueInvoices, d.overdueRemaining),
+    );
+    final overdue = data.$1;
     final hasOverdue = overdue.isNotEmpty;
     return PressScale(
       onTap: () => context.push('/invoices'),
@@ -2175,7 +2310,7 @@ class _OverdueCard extends StatelessWidget {
                   SizedBox(height: 3),
                   Text(
                     hasOverdue
-                        ? '${FaNum.ofInt(overdue.length)} فاکتور · مانده ${Fmt.compactMoney(dashboard.overdueRemaining)}'
+                        ? '${FaNum.ofInt(overdue.length)} فاکتور · مانده ${Fmt.compactMoney(data.$2)}'
                         : 'فاکتور سررسیدگذشته‌ای ندارید.',
                     style: TextStyle(
                       fontSize: 11.5,
@@ -2199,12 +2334,13 @@ class _OverdueCard extends StatelessWidget {
 
 // ------------------------------------------------------------ فاکتورهای باز
 class _OpenInvoices extends StatelessWidget {
-  const _OpenInvoices({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _OpenInvoices();
 
   @override
   Widget build(BuildContext context) {
-    final invoices = dashboard.openInvoices;
+    final invoices = context.select<DashboardProvider, List<Invoice>>(
+      (d) => d.openInvoices,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2320,13 +2456,17 @@ class _InvoiceRow extends StatelessWidget {
 
 // ------------------------------------------------------------ پیگیری‌ها
 class _FollowUps extends StatelessWidget {
-  const _FollowUps({required this.dashboard});
-  final DashboardProvider dashboard;
+  const _FollowUps();
 
   @override
   Widget build(BuildContext context) {
-    final upcoming = dashboard.upcomingFollowUps;
-    final latest = dashboard.latestFollowUps;
+    final data = context
+        .select<
+          DashboardProvider,
+          (List<CustomerFollowUp>, List<CustomerFollowUp>)
+        >((d) => (d.upcomingFollowUps, d.latestFollowUps));
+    final upcoming = data.$1;
+    final latest = data.$2;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

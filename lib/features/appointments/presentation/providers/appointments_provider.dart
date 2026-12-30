@@ -23,7 +23,6 @@ class AppointmentsProvider extends DbBoundProvider {
   int _pageNumber = 1;
   int _pageSize = 8;
   bool _ascending = false;
-  int _loadGeneration = 0;
 
   PageResult<Appointment> get page => _page;
   List<Appointment> get items => _page.items;
@@ -34,8 +33,16 @@ class AppointmentsProvider extends DbBoundProvider {
   int get pageNumber => _pageNumber;
   int get pageSize => _pageSize;
 
-  Future<void> load() async {
-    final generation = ++_loadGeneration;
+  String get _loadKey =>
+      'appointments:${_filter.query}:${_filter.status}:${_filter.serviceId}:'
+      '${_filter.employeeId}:${_filter.fromDate}:${_filter.toDate}:'
+      '$_pageNumber:$_pageSize:$_ascending';
+
+  Future<void> load({bool force = false}) {
+    return loadGuard.run(_loadKey, _load, force: force);
+  }
+
+  Future<void> _load(int generation) async {
     _loading = true;
     notifyListeners();
     try {
@@ -46,19 +53,27 @@ class AppointmentsProvider extends DbBoundProvider {
         pageSize: _pageSize,
         ascending: _ascending,
       );
-      if (generation != _loadGeneration) return;
+      if (!loadGuard.isCurrent(generation)) return;
       _page = page;
     } catch (error) {
-      if (generation != _loadGeneration) return;
-      _loadNotice = AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
+      if (!loadGuard.isCurrent(generation)) return;
+      _loadNotice = AppFailure.from(
+        error,
+        fallback: AppErrorKind.fetch,
+      ).persianMessage;
       if (_repository is LocalAppointmentRepository) {
         final all = db.appointments;
-        _page = PageResult(items: all, total: all.length, page: 1, pageSize: _pageSize);
+        _page = PageResult(
+          items: all,
+          total: all.length,
+          page: 1,
+          pageSize: _pageSize,
+        );
       } else {
         _page = PageResult.empty(pageSize: _pageSize);
       }
     } finally {
-      if (generation == _loadGeneration) {
+      if (loadGuard.isCurrent(generation)) {
         _loading = false;
         notifyListeners();
       }
@@ -70,8 +85,12 @@ class AppointmentsProvider extends DbBoundProvider {
     if (_repository is LocalAppointmentRepository) _loadSilently();
   }
 
-  Future<void> _loadSilently() async {
-    final generation = ++_loadGeneration;
+  Future<void> _loadSilently() {
+    // تغییر دیتابیس یعنی داده عوض شده؛ پاسخ قبلی نباید یکی شود.
+    return loadGuard.run('$_loadKey:silent', _loadSilentlyNow, force: true);
+  }
+
+  Future<void> _loadSilentlyNow(int generation) async {
     try {
       var page = await _repository.fetchAppointments(
         filter: _filter,
@@ -79,7 +98,7 @@ class AppointmentsProvider extends DbBoundProvider {
         pageSize: _pageSize,
         ascending: _ascending,
       );
-      if (generation != _loadGeneration) return;
+      if (!loadGuard.isCurrent(generation)) return;
       // اگر صفحه فعلی خالی شد به صفحه قبل برگرد.
       if (page.items.isEmpty && _pageNumber > 1) {
         _pageNumber = (page.total / _pageSize).ceil().clamp(1, 999);
@@ -89,16 +108,24 @@ class AppointmentsProvider extends DbBoundProvider {
           pageSize: _pageSize,
           ascending: _ascending,
         );
-        if (generation != _loadGeneration) return;
+        if (!loadGuard.isCurrent(generation)) return;
       }
       _page = page;
       notifyListeners();
     } catch (error) {
-      if (generation != _loadGeneration) return;
-      _loadNotice = AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
+      if (!loadGuard.isCurrent(generation)) return;
+      _loadNotice = AppFailure.from(
+        error,
+        fallback: AppErrorKind.fetch,
+      ).persianMessage;
       if (_repository is LocalAppointmentRepository) {
         final all = db.appointments;
-        _page = PageResult(items: all, total: all.length, page: 1, pageSize: _pageSize);
+        _page = PageResult(
+          items: all,
+          total: all.length,
+          page: 1,
+          pageSize: _pageSize,
+        );
       } else {
         _page = PageResult.empty(pageSize: _pageSize);
       }
@@ -113,19 +140,25 @@ class AppointmentsProvider extends DbBoundProvider {
   }
 
   void setStatus(AppointmentStatus? status) {
-    _filter = status == null ? _filter.copyWith(clearStatus: true) : _filter.copyWith(status: status);
+    _filter = status == null
+        ? _filter.copyWith(clearStatus: true)
+        : _filter.copyWith(status: status);
     _pageNumber = 1;
     load();
   }
 
   void setService(String? serviceId) {
-    _filter = serviceId == null ? _filter.copyWith(clearService: true) : _filter.copyWith(serviceId: serviceId);
+    _filter = serviceId == null
+        ? _filter.copyWith(clearService: true)
+        : _filter.copyWith(serviceId: serviceId);
     _pageNumber = 1;
     load();
   }
 
   void setEmployee(String? employeeId) {
-    _filter = employeeId == null ? _filter.copyWith(clearEmployee: true) : _filter.copyWith(employeeId: employeeId);
+    _filter = employeeId == null
+        ? _filter.copyWith(clearEmployee: true)
+        : _filter.copyWith(employeeId: employeeId);
     _pageNumber = 1;
     load();
   }
@@ -186,7 +219,7 @@ class AppointmentsProvider extends DbBoundProvider {
     notifyListeners();
     try {
       await _repository.create(appointment);
-      await load();
+      await load(force: true);
       return true;
     } finally {
       _busy = false;
@@ -199,7 +232,7 @@ class AppointmentsProvider extends DbBoundProvider {
     notifyListeners();
     try {
       await _repository.update(appointment);
-      await load();
+      await load(force: true);
       return true;
     } finally {
       _busy = false;
@@ -207,25 +240,37 @@ class AppointmentsProvider extends DbBoundProvider {
     }
   }
 
-  Future<void> changeStatus(Appointment appointment, AppointmentStatus status, {String? reason}) async {
+  Future<void> changeStatus(
+    Appointment appointment,
+    AppointmentStatus status, {
+    String? reason,
+  }) async {
     await _repository.changeStatus(appointment, status, reason: reason);
-    await load();
+    await load(force: true);
   }
 
   Future<void> reschedule(Appointment appointment, DateTime newStart) async {
     await _repository.reschedule(appointment, newStart);
-    await load();
+    await load(force: true);
   }
 
   Future<void> delete(String id) async {
     await _repository.delete(id);
-    await load();
+    await load(force: true);
   }
 
-  Future<List<Appointment>> forCustomer(String customerId) => _repository.fetchForCustomer(customerId);
+  Future<List<Appointment>> forCustomer(String customerId) =>
+      _repository.fetchForCustomer(customerId);
 
-  Future<List<Appointment>> forDay(DateTime day, {String? employeeId, String? serviceId}) =>
-      _repository.fetchForDay(day, employeeId: employeeId, serviceId: serviceId);
+  Future<List<Appointment>> forDay(
+    DateTime day, {
+    String? employeeId,
+    String? serviceId,
+  }) => _repository.fetchForDay(
+    day,
+    employeeId: employeeId,
+    serviceId: serviceId,
+  );
 
   Future<Appointment?> byId(String id) => _repository.findById(id);
 

@@ -7,6 +7,7 @@ import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/jalali.dart';
+import 'agenda_index.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
 import 'follow_ups_page.dart';
@@ -19,21 +20,6 @@ class _DotColors {
   static const invoiceDue = Color(0xFFE8A33D);
   static const overdue = Color(0xFFD96C5F);
   static const check = Color(0xFF5B8DEF);
-}
-
-/// برنامه یک روز: پیگیری‌ها + سررسید فاکتورها + چک‌ها.
-class _DayAgenda {
-  const _DayAgenda({
-    required this.followUps,
-    required this.invoices,
-    required this.checks,
-  });
-
-  final List<CustomerFollowUp> followUps;
-  final List<Invoice> invoices;
-  final List<BizCheck> checks;
-
-  bool get isEmpty => followUps.isEmpty && invoices.isEmpty && checks.isEmpty;
 }
 
 /// تقویم شمسی پیگیری روزانه: ناوبری ماه، نقطه‌های رنگی پیگیری/سررسید
@@ -51,6 +37,8 @@ class FollowUpCalendarPage extends StatefulWidget {
 class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
   late JalaliDate _visibleMonth;
   late JalaliDate _selected;
+  AgendaIndex? _cachedAgendaIndex;
+  int? _cachedAgendaRevision;
 
   @override
   void initState() {
@@ -85,41 +73,17 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
   Future<void> _addFollowUp() =>
       showFollowUpFormDialog(context, initialDate: _selected.toDateTime());
 
-  bool _sameDay(DateTime date, JalaliDate day) =>
-      JalaliDate.fromDateTime(date).sameDay(day);
-
-  bool _inVisibleMonth(DateTime date) {
-    final j = JalaliDate.fromDateTime(date);
-    return j.year == _visibleMonth.year && j.month == _visibleMonth.month;
-  }
-
-  _DayAgenda _agendaFor(BusinessSuiteProvider provider, JalaliDate day) {
-    return _DayAgenda(
-      followUps:
-          provider.followUps.where((f) => _sameDay(f.scheduledAt, day)).toList()
-            ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt)),
-      invoices: provider.invoicesWithDueBalance
-          .where((i) => _sameDay(i.dueAt!, day))
-          .toList(),
-      checks: provider.checks
-          .where(
-            (c) => c.status == CheckStatus.pending && _sameDay(c.dueAt, day),
-          )
-          .toList(),
-    );
-  }
-
   /// نقطه‌های یک روز: پیگیری (سبز)، سررسید فاکتور (نارنجی)،
-  /// سررسید گذشته (قرمز)، چک (آبی).
-  List<Color> _dotsFor(BusinessSuiteProvider provider, JalaliDate day) {
-    final today = JalaliDate.today();
+  /// سررسید گذشته (قرمز)، چک (آبی). از ایندکس روزانه خوانده می‌شود؛
+  /// برای هر سلول هیچ فیلتری روی رکوردها اجرا نمی‌شود.
+  List<Color> _dotsFor(AgendaIndex index, JalaliDate day, JalaliDate today) {
     final isPast = day.isBefore(today);
-    final agenda = _agendaFor(provider, day);
+    final agenda = index.agendaFor(day);
     final hasOverdue =
         isPast &&
         (agenda.invoices.isNotEmpty ||
             agenda.checks.isNotEmpty ||
-            agenda.followUps.any((f) => f.status.isOpen));
+            agenda.hasOpenFollowUp);
     return [
       if (agenda.followUps.isNotEmpty && !(isPast && hasOverdue))
         _DotColors.followUp,
@@ -134,22 +98,25 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
     final pal = context.pal;
     final provider = context.watch<BusinessSuiteProvider>();
     final today = JalaliDate.today();
-    final monthFollowUps = provider.followUps
-        .where((f) => _inVisibleMonth(f.scheduledAt))
-        .toList();
-    final monthInvoiceDues = provider.invoicesWithDueBalance
-        .where((i) => _inVisibleMonth(i.dueAt!))
-        .toList();
-    final todayFollowUps = provider.followUps
-        .where((f) => _sameDay(f.scheduledAt, today))
-        .length;
-    final overdueInvoices = provider.invoicesWithDueBalance
-        .where((i) => JalaliDate.fromDateTime(i.dueAt!).isBefore(today))
-        .length;
-    final successfulThisMonth = monthFollowUps
-        .where((f) => f.status == FollowUpStatus.successful)
-        .length;
-    final agenda = _agendaFor(provider, _selected);
+    // یک ایندکس برای کل صفحه: سلول‌ها، خلاصه و برنامهٔ روز انتخاب‌شده
+    // همه از همین می‌خوانند، نه با فیلتر جداگانه برای هر سلول.
+    // تا وقتی دادهٔ کسب‌وکار عوض نشده، همان ایندکس دوباره استفاده
+    // می‌شود؛ تغییر ماه یا روز انتخابی بازسازی ایندکس نمی‌خواهد.
+    if (_cachedAgendaIndex == null ||
+        _cachedAgendaRevision != provider.dataRevision) {
+      _cachedAgendaIndex = AgendaIndex.build(
+        followUps: provider.followUps,
+        invoicesWithDueBalance: provider.invoicesWithDueBalance,
+        checks: provider.checks,
+      );
+      _cachedAgendaRevision = provider.dataRevision;
+    }
+    final agendaIndex = _cachedAgendaIndex!;
+    final summary = agendaIndex.summary(
+      visibleMonth: _visibleMonth,
+      today: today,
+    );
+    final agenda = agendaIndex.agendaFor(_selected);
 
     return BizScaffold(
       title: 'پیگیری روزانه',
@@ -176,8 +143,8 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        '${FaNum.ofInt(monthFollowUps.length)} پیگیری · '
-                        '${FaNum.ofInt(monthInvoiceDues.length)} سررسید فاکتور',
+                        '${FaNum.ofInt(summary.monthFollowUps)} پیگیری · '
+                        '${FaNum.ofInt(summary.monthInvoiceDues)} سررسید فاکتور',
                         style: lalezar(23, BizColors.lime),
                       ),
                       const SizedBox(height: 12),
@@ -185,20 +152,20 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
                         children: [
                           _heroGlassBox(
                             'امروز',
-                            '${FaNum.ofInt(todayFollowUps)} پیگیری',
+                            '${FaNum.ofInt(summary.todayFollowUps)} پیگیری',
                             HugeIcons.strokeRoundedCall02,
                           ),
                           const SizedBox(width: 9),
                           _heroGlassBox(
                             'سررسید گذشته',
-                            '${FaNum.ofInt(overdueInvoices)} فاکتور',
+                            '${FaNum.ofInt(summary.overdueInvoices)} فاکتور',
                             HugeIcons.strokeRoundedAlert02,
-                            danger: overdueInvoices > 0,
+                            danger: summary.overdueInvoices > 0,
                           ),
                           const SizedBox(width: 9),
                           _heroGlassBox(
                             'موفق این ماه',
-                            '${FaNum.ofInt(successfulThisMonth)} مورد',
+                            '${FaNum.ofInt(summary.successfulThisMonth)} مورد',
                             HugeIcons.strokeRoundedCheckmarkCircle02,
                           ),
                         ],
@@ -207,7 +174,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                _calendarCard(provider, today),
+                _calendarCard(agendaIndex, today),
                 SectionTitle(
                   _selected.sameDay(today)
                       ? 'برنامه امروز · ${_selected.weekdayName} ${FaNum.ofInt(_selected.day)} ${_selected.monthName}'
@@ -372,7 +339,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
     );
   }
 
-  Widget _calendarCard(BusinessSuiteProvider provider, JalaliDate today) {
+  Widget _calendarCard(AgendaIndex agendaIndex, JalaliDate today) {
     final pal = context.pal;
     final first = JalaliDate(_visibleMonth.year, _visibleMonth.month, 1);
     final leading = first.weekday; // ۰ = شنبه
@@ -447,7 +414,7 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
             Row(
               children: [
                 for (var i = 0; i < 7; i++)
-                  _dayCell(provider, cells[week * 7 + i], today),
+                  _dayCell(agendaIndex, cells[week * 7 + i], today),
               ],
             ),
           const SizedBox(height: 10),
@@ -503,16 +470,12 @@ class _FollowUpCalendarPageState extends State<FollowUpCalendarPage> {
     );
   }
 
-  Widget _dayCell(
-    BusinessSuiteProvider provider,
-    JalaliDate? day,
-    JalaliDate today,
-  ) {
+  Widget _dayCell(AgendaIndex agendaIndex, JalaliDate? day, JalaliDate today) {
     if (day == null) return const Expanded(child: SizedBox(height: 43));
     final pal = context.pal;
     final selected = day.sameDay(_selected);
     final isToday = day.sameDay(today);
-    final dots = _dotsFor(provider, day);
+    final dots = _dotsFor(agendaIndex, day, today);
     final hasOverdue = dots.contains(_DotColors.overdue);
     return Expanded(
       child: Padding(

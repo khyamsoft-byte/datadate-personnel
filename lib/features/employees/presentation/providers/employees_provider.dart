@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/models/app_failure.dart';
+import '../../../../core/providers/async_load_guard.dart';
 import '../../../../core/utils/fa_num.dart';
 import '../../../../data/models/employee.dart';
 import '../../../../data/models/employee_service_config.dart';
@@ -20,7 +21,7 @@ class EmployeesProvider extends ChangeNotifier {
   bool _busy = false;
   String? _loadNotice;
   String? _error;
-  int _generation = 0;
+  final AsyncLoadGuard _loadGuard = AsyncLoadGuard();
 
   List<Employee> get items => _items;
   List<Employee> get activeItems =>
@@ -30,33 +31,40 @@ class EmployeesProvider extends ChangeNotifier {
   String? get error => _error;
   String? get loadNotice => _loadNotice;
   int get totalCount => _items.length;
-  int get activeCount =>
-      _items.where((e) => e.employmentStatus == EmployeeStatus.active && e.isActive).length;
+  int get activeCount => _items
+      .where((e) => e.employmentStatus == EmployeeStatus.active && e.isActive)
+      .length;
   int get inactiveCount =>
       _items.where((e) => e.employmentStatus == EmployeeStatus.inactive).length;
   int get onLeaveCount =>
       _items.where((e) => e.employmentStatus == EmployeeStatus.onLeave).length;
-  int get suspendedCount =>
-      _items.where((e) => e.employmentStatus == EmployeeStatus.suspended).length;
+  int get suspendedCount => _items
+      .where((e) => e.employmentStatus == EmployeeStatus.suspended)
+      .length;
 
-  Future<void> load() async {
-    final generation = ++_generation;
+  Future<void> load({bool force = false}) {
+    return _loadGuard.run('employees', _load, force: force);
+  }
+
+  Future<void> _load(int generation) async {
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       final rows = await _repository.fetchEmployees();
-      if (generation != _generation) return;
+      if (!_loadGuard.isCurrent(generation)) return;
       _items = rows;
       _loadNotice = null;
     } catch (error) {
-      if (generation != _generation) return;
+      if (!_loadGuard.isCurrent(generation)) return;
       _items = const [];
-      _error =
-          AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
+      _error = AppFailure.from(
+        error,
+        fallback: AppErrorKind.fetch,
+      ).persianMessage;
       _loadNotice = _error;
     } finally {
-      if (generation == _generation) {
+      if (_loadGuard.isCurrent(generation)) {
         _loading = false;
         notifyListeners();
       }
@@ -86,7 +94,7 @@ class EmployeesProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.saveEmployeeServiceConfig(config);
-      await load();
+      await load(force: true);
     } finally {
       _busy = false;
       notifyListeners();
@@ -94,23 +102,25 @@ class EmployeesProvider extends ChangeNotifier {
   }
 
   bool phoneExists(String phone, {String? excludingId}) {
-    final normalized =
-        FaNum.toLatin(phone).replaceAll(RegExp(r'[^0-9]'), '');
-    return _items.any((employee) =>
-        employee.id != excludingId &&
-        FaNum.toLatin(employee.phone).replaceAll(RegExp(r'[^0-9]'), '') ==
-            normalized);
+    final normalized = FaNum.toLatin(phone).replaceAll(RegExp(r'[^0-9]'), '');
+    return _items.any(
+      (employee) =>
+          employee.id != excludingId &&
+          FaNum.toLatin(employee.phone).replaceAll(RegExp(r'[^0-9]'), '') ==
+              normalized,
+    );
   }
 
   Future<bool> _phoneExistsRemote(String phone, {String? excludingId}) async {
-    final normalized =
-        FaNum.toLatin(phone).replaceAll(RegExp(r'[^0-9]'), '');
+    final normalized = FaNum.toLatin(phone).replaceAll(RegExp(r'[^0-9]'), '');
     if (normalized.isEmpty) return false;
     final rows = await _repository.fetchEmployees();
-    return rows.any((employee) =>
-        employee.id != excludingId &&
-        FaNum.toLatin(employee.phone).replaceAll(RegExp(r'[^0-9]'), '') ==
-            normalized);
+    return rows.any(
+      (employee) =>
+          employee.id != excludingId &&
+          FaNum.toLatin(employee.phone).replaceAll(RegExp(r'[^0-9]'), '') ==
+              normalized,
+    );
   }
 
   Future<bool> create(Employee employee) async {
@@ -119,7 +129,7 @@ class EmployeesProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.create(employee);
-      await load();
+      await load(force: true);
       return true;
     } finally {
       _busy = false;
@@ -128,17 +138,14 @@ class EmployeesProvider extends ChangeNotifier {
   }
 
   Future<bool> update(Employee employee) async {
-    if (await _phoneExistsRemote(
-      employee.phone,
-      excludingId: employee.id,
-    )) {
+    if (await _phoneExistsRemote(employee.phone, excludingId: employee.id)) {
       return false;
     }
     _busy = true;
     notifyListeners();
     try {
       await _repository.update(employee);
-      await load();
+      await load(force: true);
       return true;
     } finally {
       _busy = false;
@@ -151,7 +158,7 @@ class EmployeesProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.delete(id);
-      await load();
+      await load(force: true);
       return true;
     } finally {
       _busy = false;
@@ -164,7 +171,7 @@ class EmployeesProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.setBusinessMembership(employeeId, userId);
-      await load();
+      await load(force: true);
     } finally {
       _busy = false;
       notifyListeners();
@@ -177,12 +184,15 @@ class EmployeesProvider extends ChangeNotifier {
       throw StateError('پرسنل برای بازیابی پیدا نشد.');
     }
     return update(
-      employee.copyWith(
-        isActive: true,
-        status: EmployeeStatus.active,
-      ),
+      employee.copyWith(isActive: true, status: EmployeeStatus.active),
     );
   }
 
   String nextId() => 'emp-${DateTime.now().microsecondsSinceEpoch}';
+
+  @override
+  void dispose() {
+    _loadGuard.dispose();
+    super.dispose();
+  }
 }

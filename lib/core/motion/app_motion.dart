@@ -71,24 +71,82 @@ class _PressScaleState extends State<PressScale> {
 }
 
 /// شمارنده افزایشی اعداد فارسی.
-class CounterUp extends StatelessWidget {
+///
+/// با [onceKey] انیمیشن از صفر فقط نخستین بار در نشست اپ اجرا می‌شود؛
+/// برگشت به تب یا بازسازی صفحه مقدار نهایی را نشان می‌دهد. اگر مقدار
+/// واقعاً عوض شود، فقط از مقدار قبلی تا مقدار تازه حرکت می‌کند.
+class CounterUp extends StatefulWidget {
   const CounterUp({
     super.key,
     required this.value,
     required this.format,
     this.style,
+    this.onceKey,
   });
   final double value;
   final String Function(double) format;
   final TextStyle? style;
+
+  /// شناسهٔ پایدار همین شاخص؛ مثلاً `dashboard-sales-today`.
+  final String? onceKey;
+
+  static final Set<String> _completedOnceKeys = <String>{};
+  static final Map<String, double> _lastValues = <String, double>{};
+
+  /// فقط برای تست؛ حافظهٔ نشست را پاک می‌کند.
+  @visibleForTesting
+  static void resetOnceCacheForTest() {
+    _completedOnceKeys.clear();
+    _lastValues.clear();
+  }
+
+  @override
+  State<CounterUp> createState() => _CounterUpState();
+}
+
+class _CounterUpState extends State<CounterUp> {
+  late double _begin;
+
+  @override
+  void initState() {
+    super.initState();
+    final key = widget.onceKey;
+    if (key != null && CounterUp._completedOnceKeys.contains(key)) {
+      // قبلاً در همین نشست دیده شده؛ از آخرین مقدار شروع می‌شود تا
+      // برگشت به صفحه دوباره از صفر نشمارد.
+      _begin = CounterUp._lastValues[key] ?? widget.value;
+    } else {
+      _begin = 0;
+    }
+  }
+
+  @override
+  void didUpdateWidget(CounterUp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _begin = oldWidget.value;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (AppMotion.reduced(context)) return Text(format(value), style: style);
+    final key = widget.onceKey;
+    if (key != null) CounterUp._lastValues[key] = widget.value;
+    if (AppMotion.reduced(context) || _begin == widget.value) {
+      if (key != null) CounterUp._completedOnceKeys.add(key);
+      return Text(widget.format(widget.value), style: widget.style);
+    }
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: value),
+      // با تغییر مقدار، Tween تازه از مقدار قبلی شروع می‌شود؛ با
+      // بازسازی هم‌مقدار هیچ انیمیشن تازه‌ای ساخته نمی‌شود.
+      key: ValueKey<double>(widget.value),
+      tween: Tween(begin: _begin, end: widget.value),
       duration: const Duration(milliseconds: 900),
       curve: Curves.easeOutCubic,
-      builder: (context, v, _) => Text(format(v), style: style),
+      onEnd: () {
+        if (key != null) CounterUp._completedOnceKeys.add(key);
+      },
+      builder: (context, v, _) => Text(widget.format(v), style: widget.style),
     );
   }
 }

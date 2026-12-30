@@ -154,6 +154,41 @@ class DashboardProvider extends ChangeNotifier {
   _DashboardAggregates? _aggregatesCache;
   List<WeekDayCheckPressure>? _weekPressureCache;
   DateTime? _weekPressureDay;
+  List<PresenceItem>? _presenceCache;
+  DateTime? _presenceDay;
+  List<DashboardNotification>? _notificationsCache;
+  DateTime? _notificationsDay;
+  List<BizCheck>? _upcomingChecksCache;
+  List<CustomerFollowUp>? _upcomingFollowUpsCache;
+  List<CustomerFollowUp>? _latestFollowUpsCache;
+  DateTime? _checksFollowUpsDay;
+  bool _disposed = false;
+
+  void _invalidateDerived() {
+    _aggregatesCache = null;
+    _weekPressureCache = null;
+    _presenceCache = null;
+    _notificationsCache = null;
+    _upcomingChecksCache = null;
+    _upcomingFollowUpsCache = null;
+    _latestFollowUpsCache = null;
+  }
+
+  void _ensureChecksFollowUpsCache() {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    if (_upcomingChecksCache != null && _checksFollowUpsDay == day) return;
+    _upcomingChecksCache = List<BizCheck>.unmodifiable(
+      _business.upcomingChecks,
+    );
+    _upcomingFollowUpsCache = List<CustomerFollowUp>.unmodifiable(
+      _business.upcomingFollowUps,
+    );
+    _latestFollowUpsCache = List<CustomerFollowUp>.unmodifiable(
+      _business.latestFollowUps.take(3),
+    );
+    _checksFollowUpsDay = day;
+  }
 
   void setPeriod(DashboardPeriod value) {
     if (_period == value) return;
@@ -167,18 +202,19 @@ class DashboardProvider extends ChangeNotifier {
   /// چند تغییر پشت‌سرهم کسب‌وکار/دیتابیس را در یک بازسازی پیشخوان
   /// یکی می‌کند تا صفحه در هر ذخیره چند بار کامل ساخته نشود.
   void _forward() {
-    _aggregatesCache = null;
-    _weekPressureCache = null;
+    if (_disposed) return;
+    _invalidateDerived();
     if (_forwardScheduled) return;
     _forwardScheduled = true;
     scheduleMicrotask(() {
       _forwardScheduled = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     });
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _business.removeListener(_forward);
     _db.removeListener(_forward);
     super.dispose();
@@ -400,6 +436,17 @@ class DashboardProvider extends ChangeNotifier {
 
   /// نوار حضور: حاضرها اول، بعد مرخصی‌ها و غایب‌ها؛ همهٔ پرسنل دیده می‌شوند.
   List<PresenceItem> get presence {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final cached = _presenceCache;
+    if (cached != null && _presenceDay == day) return cached;
+    final built = List<PresenceItem>.unmodifiable(_buildPresence());
+    _presenceCache = built;
+    _presenceDay = day;
+    return built;
+  }
+
+  List<PresenceItem> _buildPresence() {
     final presentIds = _presentIds;
     final leaveIds = _leaveIds;
     final items = <PresenceItem>[];
@@ -413,9 +460,10 @@ class DashboardProvider extends ChangeNotifier {
       }
     }
     // ورودهایی که به پرسنل فهرست وصل نیستند، با نام ثبت‌شده در ورود نمایش داده می‌شوند.
+    final employeeIds = employees.map((e) => e.id).toSet();
     for (final entry in _business.todayEntries) {
       if (!seen.contains(entry.employeeId) &&
-          !employees.any((e) => e.id == entry.employeeId)) {
+          !employeeIds.contains(entry.employeeId)) {
         items.add(
           PresenceItem(name: entry.employeeName, state: PresenceState.present),
         );
@@ -488,18 +536,42 @@ class DashboardProvider extends ChangeNotifier {
     return result;
   }
 
-  List<BizCheck> get upcomingChecks => _business.upcomingChecks;
-  num get upcomingChecksTotal => _business.upcomingChecksTotal;
+  List<BizCheck> get upcomingChecks {
+    _ensureChecksFollowUpsCache();
+    return _upcomingChecksCache!;
+  }
+
+  num get upcomingChecksTotal =>
+      upcomingChecks.fold<num>(0, (sum, c) => sum + c.amount);
   num get overdueChecksTotal => _business.overdueChecksTotal;
-  int get overdueChecksCount => _business.overdueChecks.length;
-  List<CustomerFollowUp> get upcomingFollowUps => _business.upcomingFollowUps;
-  List<CustomerFollowUp> get latestFollowUps =>
-      _business.latestFollowUps.take(3).toList();
+  int get overdueChecksCount => upcomingChecks.where((c) => c.isOverdue).length;
+  List<CustomerFollowUp> get upcomingFollowUps {
+    _ensureChecksFollowUpsCache();
+    return _upcomingFollowUpsCache!;
+  }
+
+  List<CustomerFollowUp> get latestFollowUps {
+    _ensureChecksFollowUpsCache();
+    return _latestFollowUpsCache!;
+  }
 
   // ------------------------------------------------------------ اعلان‌ها
   /// اعلان‌های واقعی: چک و فاکتور سررسید، مرخصی در انتظار،
   /// پایان/تمدید لایسنس و پیگیری‌های نزدیک یا گذشته.
   List<DashboardNotification> get notifications {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final cached = _notificationsCache;
+    if (cached != null && _notificationsDay == day) return cached;
+    final built = List<DashboardNotification>.unmodifiable(
+      _buildNotifications(),
+    );
+    _notificationsCache = built;
+    _notificationsDay = day;
+    return built;
+  }
+
+  List<DashboardNotification> _buildNotifications() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final items = <DashboardNotification>[];
@@ -655,8 +727,10 @@ class DashboardProvider extends ChangeNotifier {
   Future<void> _loadReadNotifications() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (_disposed) return;
       _readNotificationIds =
           (prefs.getStringList(_readNotificationsKey) ?? const []).toSet();
+      _notificationsCache = null;
       notifyListeners();
     } catch (_) {
       // خوانده‌شدن اعلان نباید مانع بازشدن پیشخوان شود.
@@ -665,6 +739,7 @@ class DashboardProvider extends ChangeNotifier {
 
   Future<void> markNotificationRead(String id) async {
     if (!_readNotificationIds.add(id)) return;
+    _notificationsCache = null;
     notifyListeners();
     await _persistReadNotifications();
   }
@@ -673,6 +748,7 @@ class DashboardProvider extends ChangeNotifier {
     final before = _readNotificationIds.length;
     _readNotificationIds.addAll(notifications.map((n) => n.id));
     if (_readNotificationIds.length == before) return;
+    _notificationsCache = null;
     notifyListeners();
     await _persistReadNotifications();
   }

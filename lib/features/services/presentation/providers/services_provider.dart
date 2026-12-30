@@ -32,15 +32,21 @@ class ServicesProvider extends DbBoundProvider {
   bool get activeOnly => _activeOnly;
   bool get inactiveOnly => _inactiveOnly;
   List<String> get categories => _categories;
-  EmployeeServiceConfig? employeeServiceConfig(String employeeId, String serviceId) =>
-      _employeeConfigs['$employeeId::$serviceId'];
+  EmployeeServiceConfig? employeeServiceConfig(
+    String employeeId,
+    String serviceId,
+  ) => _employeeConfigs['$employeeId::$serviceId'];
   String? get categoryFilter => _categoryFilter;
   num? get minimumPrice => _minimumPrice;
   num? get maximumPrice => _maximumPrice;
   List<Service> get activeServices => _items.where((s) => s.isActive).toList();
   int get activeCount => _items.where((s) => s.isActive).length;
 
-  Future<void> load() async {
+  Future<void> load({bool force = false}) {
+    return loadGuard.run('services:$_activeOnly', _load, force: force);
+  }
+
+  Future<void> _load(int generation) async {
     _loading = true;
     notifyListeners();
     try {
@@ -49,45 +55,68 @@ class ServicesProvider extends DbBoundProvider {
         _repository.fetchCategories(),
         _repository.fetchEmployeeServiceConfigs(),
       ]);
+      if (!loadGuard.isCurrent(generation)) return;
       _loadNotice = null;
       _items = results[0] as List<Service>;
       _categories = results[1] as List<String>;
       _employeeConfigs
         ..clear()
-        ..addEntries((results[2] as List<EmployeeServiceConfig>).map(
-          (config) => MapEntry('${config.employeeId}::${config.serviceId}', config),
-        ));
+        ..addEntries(
+          (results[2] as List<EmployeeServiceConfig>).map(
+            (config) =>
+                MapEntry('${config.employeeId}::${config.serviceId}', config),
+          ),
+        );
     } catch (error) {
-      _loadNotice = AppFailure.from(error, fallback: AppErrorKind.fetch).persianMessage;
+      if (!loadGuard.isCurrent(generation)) return;
+      _loadNotice = AppFailure.from(
+        error,
+        fallback: AppErrorKind.fetch,
+      ).persianMessage;
       if (_repository is LocalServiceRepository) {
         _items = db.services;
         _categories = db.serviceCategories;
         _employeeConfigs
           ..clear()
-          ..addEntries(db.employees
-              .expand((employee) => db.employeeServiceConfigsFor(employee.id))
-              .map((config) => MapEntry('${config.employeeId}::${config.serviceId}', config)));
+          ..addEntries(
+            db.employees
+                .expand((employee) => db.employeeServiceConfigsFor(employee.id))
+                .map(
+                  (config) => MapEntry(
+                    '${config.employeeId}::${config.serviceId}',
+                    config,
+                  ),
+                ),
+          );
       } else {
         _items = const [];
         _categories = const [];
         _employeeConfigs.clear();
       }
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (loadGuard.isCurrent(generation)) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
   @override
   void onDatabaseChanged() {
+    loadGuard.invalidate();
     if (_repository is! LocalServiceRepository) return;
     _items = db.services;
     _categories = db.serviceCategories;
     _employeeConfigs
       ..clear()
-      ..addEntries(db.employees
-          .expand((employee) => db.employeeServiceConfigsFor(employee.id))
-          .map((config) => MapEntry('${config.employeeId}::${config.serviceId}', config)));
+      ..addEntries(
+        db.employees
+            .expand((employee) => db.employeeServiceConfigsFor(employee.id))
+            .map(
+              (config) =>
+                  MapEntry('${config.employeeId}::${config.serviceId}', config),
+            ),
+      );
     notifyListeners();
   }
 
@@ -108,7 +137,10 @@ class ServicesProvider extends DbBoundProvider {
     load();
   }
 
-  void setCategoryFilter(String? value) { _categoryFilter = value; notifyListeners(); }
+  void setCategoryFilter(String? value) {
+    _categoryFilter = value;
+    notifyListeners();
+  }
 
   void setPriceRange({num? minimum, num? maximum}) {
     _minimumPrice = minimum;
@@ -121,7 +153,8 @@ class ServicesProvider extends DbBoundProvider {
     return _items.where((s) {
       if (_activeOnly && !s.isActive) return false;
       if (_inactiveOnly && s.isActive) return false;
-      if (_categoryFilter != null && s.category != _categoryFilter) return false;
+      if (_categoryFilter != null && s.category != _categoryFilter)
+        return false;
       if (_minimumPrice != null && s.price < _minimumPrice!) return false;
       if (_maximumPrice != null && s.price > _maximumPrice!) return false;
       if (q.isEmpty) return true;
@@ -133,24 +166,24 @@ class ServicesProvider extends DbBoundProvider {
 
   Future<bool> create(Service service) async {
     await _repository.create(service);
-    await load();
+    await load(force: true);
     return true;
   }
 
   Future<bool> update(Service service) async {
     await _repository.update(service);
-    await load();
+    await load(force: true);
     return true;
   }
 
   Future<void> remove(String id) async {
     await _repository.delete(id);
-    await load();
+    await load(force: true);
   }
 
   Future<void> toggle(String id, bool active) async {
     await _repository.toggle(id, active);
-    await load();
+    await load(force: true);
   }
 
   Future<void> addCategory(String name) async {
@@ -170,12 +203,12 @@ class ServicesProvider extends DbBoundProvider {
     await _repository.deleteCategory(name, moveServicesTo: moveServicesTo);
     _categories = await _repository.fetchCategories();
     if (_categoryFilter == name) _categoryFilter = null;
-    await load();
+    await load(force: true);
   }
 
   Future<void> saveEmployeeServiceConfig(EmployeeServiceConfig config) async {
     await _repository.saveEmployeeServiceConfig(config);
-    await load();
+    await load(force: true);
   }
 
   String nextId() => 'srv-${DateTime.now().millisecondsSinceEpoch}';
