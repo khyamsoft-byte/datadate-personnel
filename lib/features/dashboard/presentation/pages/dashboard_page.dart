@@ -12,7 +12,9 @@ import '../../../../core/motion/app_motion.dart';
 import '../../../../core/responsive/app_shell.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/glass_search_bar.dart';
-import '../../../../core/widgets/lens_clock.dart';
+import '../../../../core/widgets/cube_clock.dart';
+import '../../market_prices.dart';
+import '../../../business/settings_models.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
@@ -198,6 +200,7 @@ class _DashboardBodyState extends State<_DashboardBody>
       const SizedBox(height: 6),
       // پرسنل درست زیر هیرو است تا پروفایل‌های هم‌پوشان بدون
       // اسکرول دیده شوند؛ قبلاً زیر KPI و بیرون از قاب اول بود.
+      section(const DashboardMarketPrices(), order: 3),
       section(const _Presence(), order: 3),
       const SizedBox(height: 12),
       section(const _DatadateGlassSearchBar(), order: 4),
@@ -873,6 +876,10 @@ class _Hero extends StatelessWidget {
         ? 'فروش امروز'
         : 'فروش ${data.$1.label}';
     final dark = context.pal.isDark;
+    final dashboardSettings = context
+        .select<BusinessSuiteProvider, DashboardSettings>(
+          (p) => p.dashboardSettings,
+        );
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -987,9 +994,11 @@ class _Hero extends StatelessWidget {
                       top: 25,
                       // بازکشیدن عقربه‌ها نباید کل هیرو را دوباره بکشد.
                       child: RepaintBoundary(
-                        child: LensClock(
-                          key: const ValueKey('dashboard-lens-clock'),
+                        child: CubeClock(
                           size: clockSize,
+                          enabled: dashboardSettings.cubeClockEnabled,
+                          secondsPerTurn:
+                              dashboardSettings.cubeClockSpeed.secondsPerTurn,
                         ),
                       ),
                     ),

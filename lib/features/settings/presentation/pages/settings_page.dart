@@ -20,6 +20,7 @@ import '../../../business/image_picker_helper.dart';
 import '../../../business/image_processing.dart';
 import '../../../business/settings_models.dart';
 import '../../../business/widgets.dart';
+import '../../../dashboard/market_prices.dart';
 import '../providers/settings_provider.dart';
 
 /// مرکز تنظیمات (مرحلهٔ ۶): تب‌های اشتراک / عمومی / تنظیمات فاکتور /
@@ -633,6 +634,141 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 14),
         _livePreview(general),
+
+        _sectionHeader('پیشخوان', sideNote: 'ساعت مکعبی و قیمت بازار'),
+        BizCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Column(
+            children: [
+              _toggleRow(
+                icon: HugeIcons.strokeRoundedClock01,
+                title: 'چرخش ساعت مکعبی',
+                subtitle: 'قاب سه‌بعدی دور ساعت پیشخوان',
+                value: provider.dashboardSettings.cubeClockEnabled,
+                onChanged: (v) => provider.updateDashboardSettings(
+                  provider.dashboardSettings.copyWith(cubeClockEnabled: v),
+                ),
+              ),
+              _divider(),
+              _optionRow(
+                icon: HugeIcons.strokeRoundedRotate01,
+                title: 'سرعت چرخش ساعت',
+                subtitle: 'سرعت چرخش قاب مکعبی',
+                valueLabel: provider.dashboardSettings.cubeClockSpeed.label,
+                onTap: () => _pickOption<CubeClockSpeed>(
+                  title: 'سرعت چرخش ساعت مکعبی',
+                  options: const [
+                    (CubeClockSpeed.slow, 'آرام', 'چرخش ملایم‌تر و کم‌مصرف‌تر'),
+                    (CubeClockSpeed.normal, 'معمولی', 'تعادل حرکت و خوانایی'),
+                    (CubeClockSpeed.fast, 'سریع', 'چرخش محسوس‌تر'),
+                  ],
+                  current: provider.dashboardSettings.cubeClockSpeed,
+                  onPick: (v) => provider.updateDashboardSettings(
+                    provider.dashboardSettings.copyWith(cubeClockSpeed: v),
+                  ),
+                ),
+              ),
+              _divider(),
+              _toggleRow(
+                icon: HugeIcons.strokeRoundedMoneyBag02,
+                title: 'قیمت طلای ۱۸ عیار',
+                subtitle: 'نمایش قیمت هر گرم طلا در پیشخوان',
+                value: provider.dashboardSettings.showGoldPrice,
+                onChanged: (v) => provider.updateDashboardSettings(
+                  provider.dashboardSettings.copyWith(showGoldPrice: v),
+                ),
+              ),
+              _divider(),
+              _toggleRow(
+                icon: HugeIcons.strokeRoundedDollar01,
+                title: 'قیمت دلار',
+                subtitle: 'نمایش قیمت دلار بازار آزاد در پیشخوان',
+                value: provider.dashboardSettings.showDollarPrice,
+                onChanged: (v) => provider.updateDashboardSettings(
+                  provider.dashboardSettings.copyWith(showDollarPrice: v),
+                ),
+              ),
+              _divider(),
+              _toggleRow(
+                icon: HugeIcons.strokeRoundedMoneyBag02,
+                title: 'قیمت نقره ۹۹۹',
+                subtitle: 'نمایش قیمت هر گرم نقره در پیشخوان',
+                value: provider.dashboardSettings.showSilverPrice,
+                onChanged: (v) => provider.updateDashboardSettings(
+                  provider.dashboardSettings.copyWith(showSilverPrice: v),
+                ),
+              ),
+              _divider(),
+              _toggleRow(
+                icon: HugeIcons.strokeRoundedEuro,
+                title: 'قیمت یورو',
+                subtitle: 'نمایش قیمت یورو بازار آزاد در پیشخوان',
+                value: provider.dashboardSettings.showEuroPrice,
+                onChanged: (v) => provider.updateDashboardSettings(
+                  provider.dashboardSettings.copyWith(showEuroPrice: v),
+                ),
+              ),
+              _divider(),
+              _optionRow(
+                icon: HugeIcons.strokeRoundedRefresh,
+                title: 'به‌روزرسانی قیمت‌ها',
+                subtitle: 'فاصله دریافت خودکار از قیمت بازار',
+                valueLabel: provider.dashboardSettings.marketRefresh.label,
+                onTap: () => _pickOption<MarketRefreshInterval>(
+                  title: 'به‌روزرسانی قیمت‌های بازار',
+                  options: const [
+                    (
+                      MarketRefreshInterval.manual,
+                      'فقط دستی',
+                      'فقط با دکمه به‌روزرسانی',
+                    ),
+                    (
+                      MarketRefreshInterval.minutes5,
+                      'هر ۵ دقیقه',
+                      'دریافت خودکار هر ۵ دقیقه',
+                    ),
+                    (
+                      MarketRefreshInterval.minutes15,
+                      'هر ۱۵ دقیقه',
+                      'پیشنهادی؛ هماهنگ با منبع قیمت',
+                    ),
+                    (
+                      MarketRefreshInterval.minutes30,
+                      'هر ۳۰ دقیقه',
+                      'مصرف اینترنت کمتر',
+                    ),
+                    (
+                      MarketRefreshInterval.minutes60,
+                      'هر ۱ ساعت',
+                      'کمترین دریافت خودکار',
+                    ),
+                  ],
+                  current: provider.dashboardSettings.marketRefresh,
+                  onPick: (v) => provider.updateDashboardSettings(
+                    provider.dashboardSettings.copyWith(marketRefresh: v),
+                  ),
+                ),
+              ),
+              _divider(),
+              _linkRow(
+                icon: HugeIcons.strokeRoundedRefresh,
+                title: 'دریافت قیمت همین حالا',
+                subtitle: 'به‌روزرسانی دستی طلا، دلار، نقره و یورو',
+                onTap: () async {
+                  await MarketPriceService.instance.refresh(force: true);
+                  if (mounted) {
+                    showBizSnack(
+                      context,
+                      MarketPriceService.instance.failed
+                          ? 'دریافت قیمت ناموفق بود؛ آخرین قیمت ذخیره‌شده حفظ شد.'
+                          : 'قیمت‌های بازار به‌روز شد.',
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
         _sectionHeader('حضور و غیاب', sideNote: 'روش ثبت ورود و خروج'),
         const _AttendanceSettingsCard(),
         _sectionHeader('هوش مصنوعی', sideNote: 'کلید خودتان؛ پیش‌فرض خاموش'),

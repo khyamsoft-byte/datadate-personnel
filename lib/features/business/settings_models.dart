@@ -556,6 +556,106 @@ class TagLabelSettings {
   }
 }
 
+// ---------------------------------------------------------------- پیشخوان
+/// سرعت چرخش قاب مکعبی ساعت پیشخوان.
+enum CubeClockSpeed {
+  slow('آرام', 18),
+  normal('معمولی', 12),
+  fast('سریع', 8);
+
+  const CubeClockSpeed(this.label, this.secondsPerTurn);
+  final String label;
+  final int secondsPerTurn;
+  static CubeClockSpeed fromKey(String? key) => values.firstWhere(
+    (v) => v.name == key,
+    orElse: () => CubeClockSpeed.normal,
+  );
+}
+
+/// فاصلهٔ به‌روزرسانی خودکار قیمت طلا و دلار؛ صفر یعنی فقط دستی.
+enum MarketRefreshInterval {
+  manual('فقط دستی', 0),
+  minutes5('هر ۵ دقیقه', 5),
+  minutes15('هر ۱۵ دقیقه', 15),
+  minutes30('هر ۳۰ دقیقه', 30),
+  minutes60('هر ۱ ساعت', 60);
+
+  const MarketRefreshInterval(this.label, this.minutes);
+  final String label;
+  final int minutes;
+  static MarketRefreshInterval fromKey(String? key) => values.firstWhere(
+    (v) => v.name == key,
+    orElse: () => MarketRefreshInterval.minutes15,
+  );
+}
+
+class DashboardSettings {
+  const DashboardSettings({
+    this.showGoldPrice = true,
+    this.showDollarPrice = true,
+    this.showSilverPrice = true,
+    this.showEuroPrice = true,
+    this.cubeClockEnabled = true,
+    this.cubeClockSpeed = CubeClockSpeed.normal,
+    this.marketRefresh = MarketRefreshInterval.minutes15,
+  });
+  final bool showGoldPrice;
+  final bool showDollarPrice;
+  final bool showSilverPrice;
+  final bool showEuroPrice;
+  final bool cubeClockEnabled;
+  final CubeClockSpeed cubeClockSpeed;
+  final MarketRefreshInterval marketRefresh;
+  bool get showMarketPrices =>
+      showGoldPrice || showDollarPrice || showSilverPrice || showEuroPrice;
+  DashboardSettings copyWith({
+    bool? showGoldPrice,
+    bool? showDollarPrice,
+    bool? showSilverPrice,
+    bool? showEuroPrice,
+    bool? cubeClockEnabled,
+    CubeClockSpeed? cubeClockSpeed,
+    MarketRefreshInterval? marketRefresh,
+  }) => DashboardSettings(
+    showGoldPrice: showGoldPrice ?? this.showGoldPrice,
+    showDollarPrice: showDollarPrice ?? this.showDollarPrice,
+    showSilverPrice: showSilverPrice ?? this.showSilverPrice,
+    showEuroPrice: showEuroPrice ?? this.showEuroPrice,
+    cubeClockEnabled: cubeClockEnabled ?? this.cubeClockEnabled,
+    cubeClockSpeed: cubeClockSpeed ?? this.cubeClockSpeed,
+    marketRefresh: marketRefresh ?? this.marketRefresh,
+  );
+  Map<String, dynamic> toJson() => {
+    'showGoldPrice': showGoldPrice,
+    'showDollarPrice': showDollarPrice,
+    'showSilverPrice': showSilverPrice,
+    'showEuroPrice': showEuroPrice,
+    'cubeClockEnabled': cubeClockEnabled,
+    'cubeClockSpeed': cubeClockSpeed.name,
+    'marketRefresh': marketRefresh.name,
+  };
+  factory DashboardSettings.fromJson(Map<String, dynamic> j) =>
+      DashboardSettings(
+        showGoldPrice: j['showGoldPrice'] is bool
+            ? j['showGoldPrice'] as bool
+            : true,
+        showDollarPrice: j['showDollarPrice'] is bool
+            ? j['showDollarPrice'] as bool
+            : true,
+        showSilverPrice: j['showSilverPrice'] is bool
+            ? j['showSilverPrice'] as bool
+            : true,
+        showEuroPrice: j['showEuroPrice'] is bool
+            ? j['showEuroPrice'] as bool
+            : true,
+        cubeClockEnabled: j['cubeClockEnabled'] is bool
+            ? j['cubeClockEnabled'] as bool
+            : true,
+        cubeClockSpeed: CubeClockSpeed.fromKey(_str(j['cubeClockSpeed'])),
+        marketRefresh: MarketRefreshInterval.fromKey(_str(j['marketRefresh'])),
+      );
+}
+
 // ---------------------------------------------------------------- مجموع
 /// همهٔ تنظیمات مرحلهٔ ۶ در یک مدل ماندگار.
 class AppSettings {
@@ -563,20 +663,24 @@ class AppSettings {
     this.general = const GeneralSettings(),
     this.invoice = const InvoiceSettings(),
     this.tags = const TagLabelSettings(),
+    this.dashboard = const DashboardSettings(),
   });
 
   final GeneralSettings general;
   final InvoiceSettings invoice;
   final TagLabelSettings tags;
+  final DashboardSettings dashboard;
 
   AppSettings copyWith({
     GeneralSettings? general,
     InvoiceSettings? invoice,
     TagLabelSettings? tags,
+    DashboardSettings? dashboard,
   }) => AppSettings(
     general: general ?? this.general,
     invoice: invoice ?? this.invoice,
     tags: tags ?? this.tags,
+    dashboard: dashboard ?? this.dashboard,
   );
 
   String invoiceTagLabel(InvoiceTag tag) => tags.invoiceTagLabel(tag);
@@ -587,6 +691,7 @@ class AppSettings {
     'general': general.toJson(),
     'invoice': invoice.toJson(),
     'tags': tags.toJson(),
+    'dashboard': dashboard.toJson(),
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -597,6 +702,7 @@ class AppSettings {
       general: GeneralSettings.fromJson(sub('general')),
       invoice: InvoiceSettings.fromJson(sub('invoice')),
       tags: TagLabelSettings.fromJson(sub('tags')),
+      dashboard: DashboardSettings.fromJson(sub('dashboard')),
     );
   }
 }

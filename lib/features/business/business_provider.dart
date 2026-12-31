@@ -128,6 +128,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   GeneralSettings get generalSettings => appSettings.general;
   InvoiceSettings get invoiceSettings => appSettings.invoice;
+  DashboardSettings get dashboardSettings => appSettings.dashboard;
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode & 0xffff}';
@@ -723,6 +724,9 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   Future<void> updateInvoiceSettings(InvoiceSettings value) =>
       updateAppSettings(appSettings.copyWith(invoice: value));
+
+  Future<void> updateDashboardSettings(DashboardSettings value) =>
+      updateAppSettings(appSettings.copyWith(dashboard: value));
 
   Future<void> updateTagLabels(TagLabelSettings value) =>
       updateAppSettings(appSettings.copyWith(tags: value));
