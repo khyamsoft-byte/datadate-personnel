@@ -13,6 +13,7 @@ import '../../core/utils/jalali.dart';
 import 'backup_integrity.dart';
 import 'business_models.dart';
 import 'excel_import.dart';
+import 'report_export_filters.dart';
 import 'settings_models.dart';
 
 enum BackupSchedule {
@@ -1389,9 +1390,32 @@ class BusinessSuiteProvider extends ChangeNotifier {
   int get activeProjectsCount =>
       projects.where((p) => p.status == ProjectStatus.active).length;
 
-  /// ردیف‌های گزارش همه پروژه‌ها به ترتیب سود (رتبه‌بندی سود).
-  List<List<Object?>> rowsProjectsReport() {
-    final ranking = projectProfitRanking;
+  /// ردیف‌های گزارش پروژه‌ها به ترتیب سود (رتبه‌بندی سود).
+  ///
+  /// فیلتر زمانی بر اساس تاریخ شروع پروژه اعمال می‌شود و جمع‌ها فقط
+  /// پروژه‌های همان بازه را شامل می‌شوند.
+  List<List<Object?>> rowsProjectsReport({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) {
+    final dateRange = range.resolve(now: now);
+    final ranking =
+        projects
+            .where((project) => dateRange.contains(project.startAt))
+            .map(projectFinance)
+            .toList()
+          ..sort((a, b) => b.profit.compareTo(a.profit));
+    final income = ranking.fold<num>(0, (sum, f) => sum + f.income);
+    final materials = ranking.fold<num>(
+      0,
+      (sum, f) => sum + f.project.materialsCost,
+    );
+    final personnel = ranking.fold<num>(
+      0,
+      (sum, f) => sum + f.project.personnelCost,
+    );
+    final other = ranking.fold<num>(0, (sum, f) => sum + f.project.otherCost);
+    final profit = ranking.fold<num>(0, (sum, f) => sum + f.profit);
     return [
       [
         'رتبه',
@@ -1424,19 +1448,27 @@ class BusinessSuiteProvider extends ChangeNotifier {
         'جمع کل',
         '',
         '',
-        totalProjectsIncome.round(),
-        totalProjectsMaterialsCost.round(),
-        totalProjectsPersonnelCost.round(),
-        totalProjectsOtherCost.round(),
-        totalProjectsProfit.round(),
+        income.round(),
+        materials.round(),
+        personnel.round(),
+        other.round(),
+        profit.round(),
         '',
       ],
     ];
   }
 
-  String csvProjectsReport() => _csv(rowsProjectsReport());
-  Uint8List xlsxProjectsReport() =>
-      buildXlsx(rowsProjectsReport(), sheetName: 'پروژه‌ها');
+  String csvProjectsReport({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => _csv(rowsProjectsReport(range: range, now: now));
+  Uint8List xlsxProjectsReport({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => buildXlsx(
+    rowsProjectsReport(range: range, now: now),
+    sheetName: 'پروژه‌ها',
+  );
 
   String csvProject(BizProject project) {
     final f = projectFinance(project);
@@ -2039,62 +2071,91 @@ class BusinessSuiteProvider extends ChangeNotifier {
     return rows;
   }
 
-  List<List<Object?>> rowsInventory() => [
-    [
-      'نام',
-      'بارکد',
-      'پوشه',
-      'وضعیت',
-      'موجودی',
-      'واحد',
-      'قیمت خرید',
-      'قیمت پیش‌فرض فروش',
-      'حداقل موجودی',
-      'ارزش خرید',
-      'ارزش فروش',
-    ],
-    for (final e in inventory)
+  /// ردیف‌های خروجی انبار.
+  ///
+  /// خود کالا تاریخ ساخت/ویرایش ندارد؛ در بازه‌های محدود، کالاهایی
+  /// می‌آیند که در آن بازه گردش انبار ثبت‌شده دارند. موجودی و ارزش‌ها
+  /// وضعیت فعلی کالا هستند، نه موجودی تاریخی پایان بازه.
+  List<List<Object?>> rowsInventory({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) {
+    final dateRange = range.resolve(now: now);
+    final movedItemIds = range == ReportExportRange.all
+        ? null
+        : stockMovements
+              .where((movement) => dateRange.contains(movement.createdAt))
+              .map((movement) => movement.itemId)
+              .toSet();
+    final items = movedItemIds == null
+        ? inventory
+        : inventory.where((item) => movedItemIds.contains(item.id)).toList();
+    final activeItems = items.where((item) => !item.archived);
+    final purchaseValue = activeItems.fold<num>(
+      0,
+      (sum, item) => sum + item.purchaseValue,
+    );
+    final saleValue = activeItems.fold<num>(
+      0,
+      (sum, item) => sum + item.saleValue,
+    );
+    return [
       [
-        e.name,
-        e.displayBarcode,
-        folderName(e.folderId),
-        e.archived ? 'بایگانی' : 'فعال',
-        e.stockQty,
-        e.unit,
-        e.purchasePrice.round(),
-        e.salePrice.round(),
-        e.minStock,
-        e.purchaseValue.round(),
-        e.saleValue.round(),
+        'نام',
+        'بارکد',
+        'پوشه',
+        'وضعیت',
+        'موجودی',
+        'واحد',
+        'قیمت خرید',
+        'قیمت پیش‌فرض فروش',
+        'حداقل موجودی',
+        'ارزش خرید',
+        'ارزش فروش',
       ],
-    [],
-    [
-      'جمع ارزش خرید (فعال)',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      inventoryPurchaseValue.round(),
-      '',
-    ],
-    [
-      'جمع ارزش فروش (فعال)',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      inventorySaleValue.round(),
-    ],
-  ];
+      for (final e in items)
+        [
+          e.name,
+          e.displayBarcode,
+          folderName(e.folderId),
+          e.archived ? 'بایگانی' : 'فعال',
+          e.stockQty,
+          e.unit,
+          e.purchasePrice.round(),
+          e.salePrice.round(),
+          e.minStock,
+          e.purchaseValue.round(),
+          e.saleValue.round(),
+        ],
+      [],
+      [
+        'جمع ارزش خرید (فعال)',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        purchaseValue.round(),
+        '',
+      ],
+      [
+        'جمع ارزش فروش (فعال)',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        saleValue.round(),
+      ],
+    ];
+  }
 
   /// گزارش ارزش انبار: جمع به تفکیک پوشه + ارزش هر کالا.
   String csvInventoryValueReport() => _csv([
@@ -2134,56 +2195,70 @@ class BusinessSuiteProvider extends ChangeNotifier {
   static String _csv(List<List<Object?>> rows) =>
       '\uFEFF${rows.map((r) => r.map(_csvCell).join(',')).join('\n')}';
 
-  List<List<Object?>> rowsInvoices() => [
-    [
-      'شماره',
-      'مشتری',
-      'تلفن',
-      'پرسنل',
-      'تاریخ صدور',
-      'سررسید',
-      'وضعیت',
-      'جمع کل',
-      'پرداخت‌شده',
-      'مانده',
-    ],
-    for (final i in invoices)
+  List<List<Object?>> rowsInvoices({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) {
+    final dateRange = range.resolve(now: now);
+    return [
       [
-        i.number,
-        i.customerName,
-        i.customerPhone,
-        i.staffName,
-        i.issuedAt.toIso8601String().substring(0, 10),
-        i.dueAt?.toIso8601String().substring(0, 10) ?? '',
-        i.effectiveStatus.label,
-        i.grandTotal.round(),
-        i.paidAmount.round(),
-        i.remaining.round(),
+        'شماره',
+        'مشتری',
+        'تلفن',
+        'پرسنل',
+        'تاریخ صدور',
+        'سررسید',
+        'وضعیت',
+        'جمع کل',
+        'پرداخت‌شده',
+        'مانده',
       ],
-  ];
+      for (final i in invoices.where((i) => dateRange.contains(i.issuedAt)))
+        [
+          i.number,
+          i.customerName,
+          i.customerPhone,
+          i.staffName,
+          i.issuedAt.toIso8601String().substring(0, 10),
+          i.dueAt?.toIso8601String().substring(0, 10) ?? '',
+          i.effectiveStatus.label,
+          i.grandTotal.round(),
+          i.paidAmount.round(),
+          i.remaining.round(),
+        ],
+    ];
+  }
 
-  List<List<Object?>> rowsAttendance() => [
-    [
-      'پرسنل',
-      'ورود',
-      'خروج',
-      'تأخیر (دقیقه)',
-      'اضافه‌کاری (دقیقه)',
-      'کارکرد (دقیقه)',
-      'روش',
-    ],
-    for (final e in attendance)
+  List<List<Object?>> rowsAttendance({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) {
+    final dateRange = range.resolve(now: now);
+    return [
       [
-        e.employeeName,
-        e.checkIn.toIso8601String(),
-        e.checkOut?.toIso8601String() ?? '',
-        e.lateMinutes,
-        e.overtimeMinutes,
-        e.workedMinutes,
-        e.method,
+        'پرسنل',
+        'ورود',
+        'خروج',
+        'تأخیر (دقیقه)',
+        'اضافه‌کاری (دقیقه)',
+        'کارکرد (دقیقه)',
+        'روش',
       ],
-  ];
+      for (final e in attendance.where((e) => dateRange.contains(e.checkIn)))
+        [
+          e.employeeName,
+          e.checkIn.toIso8601String(),
+          e.checkOut?.toIso8601String() ?? '',
+          e.lateMinutes,
+          e.overtimeMinutes,
+          e.workedMinutes,
+          e.method,
+        ],
+    ];
+  }
 
+  /// حقوق ذاتاً تجمیع ماه شمسی جاری است؛ بازه امروز/هفته/همه برای آن
+  /// اعمال نمی‌شود تا عدد ماهانه با برچسب بازه دیگری صادر نشود.
   List<List<Object?>> rowsPayroll(
     List<({String id, String name, Set<int> workWeekdays})> employees,
   ) => [
@@ -2241,13 +2316,39 @@ class BusinessSuiteProvider extends ChangeNotifier {
       }(),
   ];
 
-  String csvInventory() => _csv(rowsInventory());
-  Uint8List xlsxInventory() => buildXlsx(rowsInventory(), sheetName: 'انبار');
-  String csvInvoices() => _csv(rowsInvoices());
-  Uint8List xlsxInvoices() => buildXlsx(rowsInvoices(), sheetName: 'فاکتورها');
-  String csvAttendance() => _csv(rowsAttendance());
-  Uint8List xlsxAttendance() =>
-      buildXlsx(rowsAttendance(), sheetName: 'حضور و غیاب');
+  String csvInventory({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => _csv(rowsInventory(range: range, now: now));
+  Uint8List xlsxInventory({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => buildXlsx(
+    rowsInventory(range: range, now: now),
+    sheetName: 'انبار',
+  );
+  String csvInvoices({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => _csv(rowsInvoices(range: range, now: now));
+  Uint8List xlsxInvoices({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => buildXlsx(
+    rowsInvoices(range: range, now: now),
+    sheetName: 'فاکتورها',
+  );
+  String csvAttendance({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => _csv(rowsAttendance(range: range, now: now));
+  Uint8List xlsxAttendance({
+    ReportExportRange range = ReportExportRange.all,
+    DateTime? now,
+  }) => buildXlsx(
+    rowsAttendance(range: range, now: now),
+    sheetName: 'حضور و غیاب',
+  );
   String csvPayroll(
     List<({String id, String name, Set<int> workWeekdays})> employees,
   ) => _csv(rowsPayroll(employees));
