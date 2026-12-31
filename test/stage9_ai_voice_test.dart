@@ -98,7 +98,9 @@ void main() {
     });
   });
 
-  testWidgets('پنل صوتی: تب‌نما، متن، پیش‌نمایش و قرص ضبط', (tester) async {
+  testWidgets('پنل صوتی مرحله‌ای: مشتری، ردیف و حلقهٔ ویس پایین', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -124,11 +126,14 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('با صدات می‌درخشه'), findsOneWidget);
+    expect(find.textContaining('در حال شنیدن'), findsOneWidget);
     expect(find.textContaining('هوش مصنوعی خاموش'), findsNothing);
-    expect(find.byKey(const ValueKey('voice-pill')), findsOneWidget);
-    expect(find.byKey(const ValueKey('voice-stop')), findsOneWidget);
-    expect(find.byKey(const ValueKey('voice-timer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-ring-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-ring-painter')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('voice-bottom-text-field')),
+      findsOneWidget,
+    );
     expect(find.textContaining('۶۲۰'), findsWidgets);
   });
 
@@ -241,17 +246,12 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    // نام ثبت‌شدهٔ مشتری موجود می‌نشیند، نه «آقای رضایی».
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is TextField && w.controller?.text == 'علی رضایی',
-      ),
-      findsOneWidget,
-    );
+    // نام ثبت‌شدهٔ مشتری موجود در خلاصهٔ مرحلهٔ ردیف می‌نشیند.
+    expect(find.text('علی رضایی'), findsOneWidget);
     expect(find.textContaining('مشتری موجود'), findsOneWidget);
     expect(find.textContaining('۰۹۱۲۱۲۳۴۵۶۷'), findsOneWidget);
     expect(find.textContaining('۱ فاکتور'), findsOneWidget);
     // ردیف کامل است؛ بخش جمع و دکمه صدور ظاهر شده است.
-    expect(find.text('ذخیره فاکتور'), findsOneWidget);
+    expect(find.text('ثبت فاکتور'), findsOneWidget);
   });
 }
