@@ -148,19 +148,22 @@ class _InventoryPageState extends State<InventoryPage> {
 
     final saved = await showModalBottomSheet<InventoryItem>(
       context: context,
+      // شیت باید روی ناوبری اصلی باز شود؛ در ناوبری داخلی صفحه، نوبار
+      // شناور و دکمهٔ + روی بخش پایینی فرم می‌مانند.
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
           final pal = ctx.pal;
+          final media = MediaQuery.of(ctx);
+          final keyboardBottom = media.viewInsets.bottom;
+          final availableHeight = media.size.height - keyboardBottom;
           return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(ctx).bottom,
-            ),
+            padding: EdgeInsets.only(bottom: keyboardBottom),
             child: Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(ctx).height * .92,
-              ),
+              key: const ValueKey('product-form-sheet'),
+              constraints: BoxConstraints(maxHeight: availableHeight * .92),
               decoration: BoxDecoration(
                 color: pal.background,
                 borderRadius: const BorderRadius.vertical(
@@ -168,7 +171,15 @@ class _InventoryPageState extends State<InventoryPage> {
                 ),
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+                key: const ValueKey('product-form-scroll'),
+                // فاصلهٔ امن پایین: آخرین فیلد و دکمهٔ ذخیره همیشه کامل
+                // بالای لبهٔ صفحه/کیبورد اسکرول می‌شوند.
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  14,
+                  18,
+                  28 + (keyboardBottom > 0 ? 0 : media.padding.bottom),
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -334,6 +345,7 @@ class _InventoryPageState extends State<InventoryPage> {
                       const SizedBox(height: 12),
                     ],
                     BizButton(
+                      key: const ValueKey('product-form-save'),
                       label: existing == null ? 'ذخیره کالا' : 'ذخیره تغییرات',
                       expand: true,
                       onPressed: () {
