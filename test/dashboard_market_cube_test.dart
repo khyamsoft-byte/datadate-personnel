@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:datetime/app/theme/app_palette.dart';
 import 'package:datetime/app/theme/app_theme.dart';
-import 'package:datetime/core/widgets/cube_clock.dart';
+import 'package:datetime/core/widgets/lens_clock.dart';
 import 'package:datetime/data/local/app_database.dart';
 import 'package:datetime/data/repositories/settings_repository.dart';
 import 'package:datetime/features/business/business_provider.dart';
@@ -40,13 +40,11 @@ void main() {
     expect(defaults.showDollarPrice, isTrue);
     expect(defaults.showSilverPrice, isTrue);
     expect(defaults.showEuroPrice, isTrue);
-    expect(defaults.cubeClockEnabled, isTrue);
     expect(defaults.marketRefresh, MarketRefreshInterval.minutes15);
     const custom = AppSettings(
       dashboard: DashboardSettings(
         showGoldPrice: false,
         showSilverPrice: false,
-        cubeClockSpeed: CubeClockSpeed.fast,
         marketRefresh: MarketRefreshInterval.manual,
       ),
     );
@@ -55,7 +53,6 @@ void main() {
     );
     expect(restored.dashboard.showGoldPrice, isFalse);
     expect(restored.dashboard.showSilverPrice, isFalse);
-    expect(restored.dashboard.cubeClockSpeed, CubeClockSpeed.fast);
     expect(restored.dashboard.marketRefresh, MarketRefreshInterval.manual);
   });
 
@@ -91,7 +88,7 @@ void main() {
     expect(cachedService.prices.gold18?.priceToman, 25330800);
   });
 
-  testWidgets('cube clock and market cards render; capture dashboard/settings', (
+  testWidgets('lens clock and market cards render; capture dashboard/settings', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -183,7 +180,7 @@ void main() {
       final tag = pal.isDark ? 'dark' : 'light';
       await tester.pumpWidget(app(pal, const DashboardPage()));
       await tester.pump(const Duration(milliseconds: 900));
-      expect(find.byType(CubeClock), findsOneWidget);
+      expect(find.byType(LensClock), findsOneWidget);
       expect(
         find.byKey(const ValueKey('dashboard-market-prices')),
         findsOneWidget,
@@ -205,7 +202,7 @@ void main() {
       await tester.pumpWidget(app(pal, const SettingsPage()));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.scrollUntilVisible(
-        find.text('چرخش ساعت مکعبی'),
+        find.text('قیمت طلای ۱۸ عیار'),
         300,
         scrollable: find.byType(Scrollable).first,
       );

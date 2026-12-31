@@ -496,7 +496,7 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
         label: 'مانده طلب',
         value: receivable,
         color: const Color(0xFFE4572E),
-        pattern: _DonutPattern.checker,
+        pattern: _DonutPattern.smooth,
       ),
     ].where((item) => item.value > 0).toList();
 
@@ -724,7 +724,7 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
                 color: pal.isDark
                     ? const Color(0xFFFFB4A8)
                     : const Color(0xFFB84A3F),
-                size: 18,
+                size: 15,
               ),
               const SizedBox(width: 8),
               Text('فاکتورهای سررسیدگذشته', style: vazir(13, pal.textPrimary)),
@@ -767,7 +767,7 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
   }
 }
 
-enum _DonutPattern { diagonalStripes, checker }
+enum _DonutPattern { diagonalStripes, smooth }
 
 class _DonutSegment {
   const _DonutSegment({
@@ -884,19 +884,17 @@ class _PatternDonutPainter extends CustomPainter {
             paint,
           );
         }
-      case _DonutPattern.checker:
+      case _DonutPattern.smooth:
+        // بافت عادی و صاف؛ بدون مربع‌های شطرنجی.
         final paint = Paint()
-          ..color = Colors.black.withValues(alpha: .13)
-          ..style = PaintingStyle.fill;
-        const cell = 8.0;
-        var row = 0;
-        for (var y = bounds.top; y < bounds.bottom; y += cell, row++) {
-          var col = 0;
-          for (var x = bounds.left; x < bounds.right; x += cell, col++) {
-            if ((row + col).isEven) {
-              canvas.drawRect(Rect.fromLTWH(x, y, cell, cell), paint);
-            }
-          }
+          ..color = Colors.white.withValues(alpha: .10)
+          ..strokeWidth = 2;
+        for (var x = bounds.left - bounds.height; x < bounds.right; x += 14) {
+          canvas.drawLine(
+            Offset(x, bounds.bottom),
+            Offset(x + bounds.height, bounds.top),
+            paint,
+          );
         }
     }
     canvas.restore();

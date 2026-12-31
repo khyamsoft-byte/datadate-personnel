@@ -12,9 +12,8 @@ import '../../../../core/motion/app_motion.dart';
 import '../../../../core/responsive/app_shell.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/glass_search_bar.dart';
-import '../../../../core/widgets/cube_clock.dart';
+import '../../../../core/widgets/lens_clock.dart';
 import '../../market_prices.dart';
-import '../../../business/settings_models.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../../core/utils/fa_num.dart';
 import '../../../../core/utils/formatters.dart';
@@ -198,10 +197,7 @@ class _DashboardBodyState extends State<_DashboardBody>
       // داخل _Hero با جهت‌های خواسته‌شده وارد می‌شوند.
       RepaintBoundary(child: _Hero(entrance: _entrance)),
       const SizedBox(height: 6),
-      // پرسنل درست زیر هیرو است تا پروفایل‌های هم‌پوشان بدون
-      // اسکرول دیده شوند؛ قبلاً زیر KPI و بیرون از قاب اول بود.
       section(const DashboardMarketPrices(), order: 3),
-      section(const _Presence(), order: 3),
       const SizedBox(height: 12),
       section(const _DatadateGlassSearchBar(), order: 4),
       const SizedBox(height: 12),
@@ -210,8 +206,10 @@ class _DashboardBodyState extends State<_DashboardBody>
       section(const _QuickActions(), order: 6),
       const SizedBox(height: 14),
       section(const _KpiCard(), order: 7),
+      // باکس پرسنل زیر شاخص‌های امروز/دوره قرار می‌گیرد.
+      section(const _Presence(), order: 8),
       const SizedBox(height: 14),
-      section(_BentoRow(wide: wide), order: 8),
+      section(_BentoRow(wide: wide), order: 9),
       const SizedBox(height: 14),
       if (wide)
         Row(
@@ -876,10 +874,6 @@ class _Hero extends StatelessWidget {
         ? 'فروش امروز'
         : 'فروش ${data.$1.label}';
     final dark = context.pal.isDark;
-    final dashboardSettings = context
-        .select<BusinessSuiteProvider, DashboardSettings>(
-          (p) => p.dashboardSettings,
-        );
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -994,11 +988,9 @@ class _Hero extends StatelessWidget {
                       top: 25,
                       // بازکشیدن عقربه‌ها نباید کل هیرو را دوباره بکشد.
                       child: RepaintBoundary(
-                        child: CubeClock(
+                        child: LensClock(
+                          key: const ValueKey('dashboard-lens-clock'),
                           size: clockSize,
-                          enabled: dashboardSettings.cubeClockEnabled,
-                          secondsPerTurn:
-                              dashboardSettings.cubeClockSpeed.secondsPerTurn,
                         ),
                       ),
                     ),
@@ -2289,8 +2281,8 @@ class _OverdueCard extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: const Color(
                   0xFFD96C5F,
@@ -2302,7 +2294,7 @@ class _OverdueCard extends StatelessWidget {
                 color: context.pal.isDark
                     ? const Color(0xFFFFB4A8)
                     : const Color(0xFFB84A3F),
-                size: 22,
+                size: 18,
               ),
             ),
             const SizedBox(width: 12),
@@ -2367,7 +2359,7 @@ class _OpenInvoices extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: _EmptyRow(
                     icon: HugeIcons.strokeRoundedInvoice01,
-                    iconSize: 37,
+                    iconSize: 33,
                     text: 'فاکتور بازی وجود ندارد.',
                     actionLabel: 'فاکتور جدید',
                     onAction: () => context.push('/invoices/new'),
@@ -2403,10 +2395,10 @@ class _InvoiceRow extends StatelessWidget {
           children: [
             Image.asset(
               'assets/icons3d/invoice.webp',
-              width: 37,
-              height: 37,
-              cacheWidth: 74,
-              cacheHeight: 74,
+              width: 33,
+              height: 33,
+              cacheWidth: 66,
+              cacheHeight: 66,
             ),
             const SizedBox(width: 11),
             Expanded(

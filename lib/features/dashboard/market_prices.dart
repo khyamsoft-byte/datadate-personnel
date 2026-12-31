@@ -319,8 +319,8 @@ class _DashboardMarketPricesState extends State<DashboardMarketPrices> {
             : prices.fromCache || _service.failed
             ? 'آخرین قیمت ذخیره‌شده'
             : updated == null
-            ? 'منبع: ${MarketPriceService.sourceName}'
-            : 'منبع: ${MarketPriceService.sourceName} • ${FaNum.convert('${updated.hour.toString().padLeft(2, '0')}:${updated.minute.toString().padLeft(2, '0')}')}';
+            ? ''
+            : 'آخرین به‌روزرسانی: ${FaNum.convert('${updated.hour.toString().padLeft(2, '0')}:${updated.minute.toString().padLeft(2, '0')}')}';
         return Padding(
           key: const ValueKey('dashboard-market-prices'),
           padding: const EdgeInsets.only(top: 12),

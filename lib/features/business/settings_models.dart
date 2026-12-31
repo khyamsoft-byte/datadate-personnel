@@ -557,21 +557,6 @@ class TagLabelSettings {
 }
 
 // ---------------------------------------------------------------- پیشخوان
-/// سرعت چرخش قاب مکعبی ساعت پیشخوان.
-enum CubeClockSpeed {
-  slow('آرام', 18),
-  normal('معمولی', 12),
-  fast('سریع', 8);
-
-  const CubeClockSpeed(this.label, this.secondsPerTurn);
-  final String label;
-  final int secondsPerTurn;
-  static CubeClockSpeed fromKey(String? key) => values.firstWhere(
-    (v) => v.name == key,
-    orElse: () => CubeClockSpeed.normal,
-  );
-}
-
 /// فاصلهٔ به‌روزرسانی خودکار قیمت طلا و دلار؛ صفر یعنی فقط دستی.
 enum MarketRefreshInterval {
   manual('فقط دستی', 0),
@@ -595,16 +580,12 @@ class DashboardSettings {
     this.showDollarPrice = true,
     this.showSilverPrice = true,
     this.showEuroPrice = true,
-    this.cubeClockEnabled = true,
-    this.cubeClockSpeed = CubeClockSpeed.normal,
     this.marketRefresh = MarketRefreshInterval.minutes15,
   });
   final bool showGoldPrice;
   final bool showDollarPrice;
   final bool showSilverPrice;
   final bool showEuroPrice;
-  final bool cubeClockEnabled;
-  final CubeClockSpeed cubeClockSpeed;
   final MarketRefreshInterval marketRefresh;
   bool get showMarketPrices =>
       showGoldPrice || showDollarPrice || showSilverPrice || showEuroPrice;
@@ -613,16 +594,12 @@ class DashboardSettings {
     bool? showDollarPrice,
     bool? showSilverPrice,
     bool? showEuroPrice,
-    bool? cubeClockEnabled,
-    CubeClockSpeed? cubeClockSpeed,
     MarketRefreshInterval? marketRefresh,
   }) => DashboardSettings(
     showGoldPrice: showGoldPrice ?? this.showGoldPrice,
     showDollarPrice: showDollarPrice ?? this.showDollarPrice,
     showSilverPrice: showSilverPrice ?? this.showSilverPrice,
     showEuroPrice: showEuroPrice ?? this.showEuroPrice,
-    cubeClockEnabled: cubeClockEnabled ?? this.cubeClockEnabled,
-    cubeClockSpeed: cubeClockSpeed ?? this.cubeClockSpeed,
     marketRefresh: marketRefresh ?? this.marketRefresh,
   );
   Map<String, dynamic> toJson() => {
@@ -630,8 +607,6 @@ class DashboardSettings {
     'showDollarPrice': showDollarPrice,
     'showSilverPrice': showSilverPrice,
     'showEuroPrice': showEuroPrice,
-    'cubeClockEnabled': cubeClockEnabled,
-    'cubeClockSpeed': cubeClockSpeed.name,
     'marketRefresh': marketRefresh.name,
   };
   factory DashboardSettings.fromJson(Map<String, dynamic> j) =>
@@ -648,10 +623,6 @@ class DashboardSettings {
         showEuroPrice: j['showEuroPrice'] is bool
             ? j['showEuroPrice'] as bool
             : true,
-        cubeClockEnabled: j['cubeClockEnabled'] is bool
-            ? j['cubeClockEnabled'] as bool
-            : true,
-        cubeClockSpeed: CubeClockSpeed.fromKey(_str(j['cubeClockSpeed'])),
         marketRefresh: MarketRefreshInterval.fromKey(_str(j['marketRefresh'])),
       );
 }

@@ -298,7 +298,11 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _iconTile(List<List<dynamic>> icon, {bool lime = false}) {
+  Widget _iconTile(
+    List<List<dynamic>> icon, {
+    bool lime = false,
+    double iconSize = 22,
+  }) {
     return Container(
       width: 46,
       height: 46,
@@ -309,7 +313,7 @@ class _SettingsPageState extends State<SettingsPage> {
       alignment: Alignment.center,
       child: HugeIcon(
         icon: icon,
-        size: 22,
+        size: iconSize,
         color: lime ? BizColors.onLime : BizColors.lime,
       ),
     );
@@ -635,40 +639,11 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(height: 14),
         _livePreview(general),
 
-        _sectionHeader('پیشخوان', sideNote: 'ساعت مکعبی و قیمت بازار'),
+        _sectionHeader('پیشخوان', sideNote: 'قیمت بازار'),
         BizCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Column(
             children: [
-              _toggleRow(
-                icon: HugeIcons.strokeRoundedClock01,
-                title: 'چرخش ساعت مکعبی',
-                subtitle: 'قاب سه‌بعدی دور ساعت پیشخوان',
-                value: provider.dashboardSettings.cubeClockEnabled,
-                onChanged: (v) => provider.updateDashboardSettings(
-                  provider.dashboardSettings.copyWith(cubeClockEnabled: v),
-                ),
-              ),
-              _divider(),
-              _optionRow(
-                icon: HugeIcons.strokeRoundedRotate01,
-                title: 'سرعت چرخش ساعت',
-                subtitle: 'سرعت چرخش قاب مکعبی',
-                valueLabel: provider.dashboardSettings.cubeClockSpeed.label,
-                onTap: () => _pickOption<CubeClockSpeed>(
-                  title: 'سرعت چرخش ساعت مکعبی',
-                  options: const [
-                    (CubeClockSpeed.slow, 'آرام', 'چرخش ملایم‌تر و کم‌مصرف‌تر'),
-                    (CubeClockSpeed.normal, 'معمولی', 'تعادل حرکت و خوانایی'),
-                    (CubeClockSpeed.fast, 'سریع', 'چرخش محسوس‌تر'),
-                  ],
-                  current: provider.dashboardSettings.cubeClockSpeed,
-                  onPick: (v) => provider.updateDashboardSettings(
-                    provider.dashboardSettings.copyWith(cubeClockSpeed: v),
-                  ),
-                ),
-              ),
-              _divider(),
               _toggleRow(
                 icon: HugeIcons.strokeRoundedMoneyBag02,
                 title: 'قیمت طلای ۱۸ عیار',
@@ -791,7 +766,8 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               _divider(),
               _linkRow(
-                icon: HugeIcons.strokeRoundedCustomerSupport,
+                icon: HugeIcons.strokeRoundedCustomerService01,
+                iconSize: 18,
                 title: 'پشتیبانی',
                 subtitle: 'راه‌های دریافت کمک و پیگیری مشکل',
                 onTap: _showSupportDialog,
@@ -869,6 +845,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _linkRow({
     required List<List<dynamic>> icon,
+    double iconSize = 22,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
@@ -880,7 +857,7 @@ class _SettingsPageState extends State<SettingsPage> {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            _iconTile(icon),
+            _iconTile(icon, iconSize: iconSize),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
