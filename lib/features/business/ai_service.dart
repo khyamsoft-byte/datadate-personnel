@@ -49,6 +49,30 @@ class ParsedInvoiceDraft {
   }
 }
 
+enum VoiceParseStage { customer, product }
+
+/// نتیجهٔ پارسر مرحله‌ای محلی با میزان اطمینان؛ مبنای تصمیم برای
+/// رفتن سراغ مدل ابری فقط در حالت مبهم/کم‌اطمینان.
+class VoiceStageParse {
+  const VoiceStageParse({
+    required this.draft,
+    required this.confidence,
+    required this.usedCloudAi,
+  });
+  final ParsedInvoiceDraft? draft;
+  final double confidence;
+  final bool usedCloudAi;
+  bool get isLowConfidence => confidence < AiService.lowConfidenceThreshold;
+}
+
+typedef AiAskOverride =
+    Future<String> Function({
+      required AiSettings settings,
+      required String? apiKey,
+      required String prompt,
+      required String system,
+    });
+
 class AiService {
   const AiService._();
 
@@ -173,6 +197,240 @@ class AiService {
         : 'اتصال و مدل پاسخ دادند: ${answer.trim()}';
   }
 
+  static const double lowConfidenceThreshold = 0.65;
+
+  static const _knownUnits = {
+    'عدد',
+    'کیلو',
+    'بسته',
+    'متر',
+    'مترمربع',
+    'لیتر',
+    'کارتن',
+    'دست',
+    'جفت',
+    'جلسه',
+    'ساعت',
+    'گرم',
+    'تن',
+    'شاخه',
+    'حلقه',
+    'قوطی',
+  };
+
+  /// نرمال‌سازی گفتار فارسی پیش از پارس: ی/ک، رقم‌ها، نشانه‌ها و
+  /// شکل‌های تومان. عددهای گفتاری در خود پارسر محلی به عدد تبدیل
+  /// می‌شوند (دو تا=۲، دویست هزار تومان=۲۰۰۰۰۰).
+  static String normalizePersianVoice(String text) => FaNum.toLatin(text)
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll('\u200c', ' ')
+      .replaceAll(RegExp(r'[،؛:!?؟.]+'), ' ')
+      .replaceAll(RegExp(r'(?<!\S)تومن(?!\S)'), 'تومان')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  static String _stripCustomerFiller(String text) {
+    var t = normalizePersianVoice(text);
+    for (final prefix in [
+      'اسم مشتری',
+      'نام مشتری',
+      'مشتری',
+      'برای',
+      'به نام',
+      'لطفاً',
+      'لطفا',
+    ]) {
+      if (t.startsWith('$prefix ')) t = t.substring(prefix.length).trim();
+    }
+    for (final title in ['آقای', 'خانم', 'جناب']) {
+      // عنوان فقط وقتی حذف می‌شود که نام کامل باقی بماند؛
+      // «آقای سعیدی» همان‌طور که گفته شده نمایش داده می‌شود.
+      if (t.startsWith('$title ') &&
+          t.substring(title.length).trim().contains(' ')) {
+        t = t.substring(title.length).trim();
+      }
+    }
+    return t;
+  }
+
+  /// پارسر محلی مرحلهٔ مشتری: فقط نام یا شمارهٔ موبایل.
+  static VoiceStageParse parseCustomerStage(String transcript) {
+    final text = normalizePersianVoice(transcript);
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length >= 10) {
+      return VoiceStageParse(
+        draft: ParsedInvoiceDraft(
+          customerName: digits,
+          items: const [],
+          sourceLabel: 'تجزیه محلی',
+          transcript: text,
+        ),
+        confidence: 0.95,
+        usedCloudAi: false,
+      );
+    }
+    final name = _stripCustomerFiller(text);
+    final tokens = name.split(' ').where((e) => e.isNotEmpty).toList();
+    // اگر متن نشانهٔ محصول/قیمت دارد، برای مرحلهٔ مشتری مبهم است.
+    final looksLikeProduct = RegExp(
+      r'تومان|عدد|کیلو|بسته|متر|قیمت|\d',
+    ).hasMatch(name);
+    final confidence = tokens.isEmpty
+        ? 0.0
+        : looksLikeProduct
+        ? 0.4
+        : tokens.length >= 2
+        ? 0.9
+        : 0.75;
+    return VoiceStageParse(
+      draft: name.isEmpty
+          ? null
+          : ParsedInvoiceDraft(
+              customerName: name,
+              items: const [],
+              sourceLabel: 'تجزیه محلی',
+              transcript: text,
+            ),
+      confidence: confidence,
+      usedCloudAi: false,
+    );
+  }
+
+  /// پارسر محلی مرحلهٔ محصول: نام، تعداد، واحد و قیمت.
+  static VoiceStageParse parseProductStage(String transcript) {
+    final text = normalizePersianVoice(transcript);
+    final draft = parseInvoiceLocally(text, partial: true);
+    if (draft == null || draft.items.isEmpty) {
+      return const VoiceStageParse(
+        draft: null,
+        confidence: 0,
+        usedCloudAi: false,
+      );
+    }
+    final item = draft.items.first;
+    final hasExplicitQty = RegExp(
+      r'(\d+|یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*(تا|عدد|کیلو|بسته|متر|لیتر|کارتن|دست|جفت|جلسه|ساعت)',
+    ).hasMatch(text);
+    var confidence = 0.45; // نام محصول
+    if (hasExplicitQty) confidence += 0.2;
+    if (_knownUnits.contains(item.unit)) confidence += 0.1;
+    if (item.unitPrice > 0) confidence += 0.25;
+    // چند قلم در یک ویس محصول، مبهم است؛ هر محصول یک ویس جدا دارد.
+    if (draft.items.length > 1) confidence = confidence.clamp(0, 0.5);
+    return VoiceStageParse(
+      draft: ParsedInvoiceDraft(
+        customerName: '',
+        items: [item],
+        sourceLabel: 'تجزیه محلی',
+        transcript: text,
+      ),
+      confidence: confidence.clamp(0, 1).toDouble(),
+      usedCloudAi: false,
+    );
+  }
+
+  static VoiceStageParse parseVoiceStageLocally(
+    String transcript,
+    VoiceParseStage stage,
+  ) => stage == VoiceParseStage.customer
+      ? parseCustomerStage(transcript)
+      : parseProductStage(transcript);
+
+  /// خط لولهٔ ترکیبی: اول پارسر محلی؛ مدل ابری فقط وقتی اطمینان کم
+  /// است و سوییچ اصلی روشن و کلید کاربر ثبت شده باشد. خروجی مدل
+  /// JSON سخت‌گیرانه است و پیش از پرکردن فیلدها اعتبارسنجی می‌شود؛
+  /// اگر مدل در دسترس نباشد، همان نتیجهٔ محلی برمی‌گردد.
+  static Future<VoiceStageParse> parseVoiceStageHybrid({
+    required String transcript,
+    required VoiceParseStage stage,
+    required AiSettings settings,
+    required String? apiKey,
+    AiAskOverride? askOverride,
+  }) async {
+    final local = parseVoiceStageLocally(transcript, stage);
+    final key = apiKey?.trim() ?? '';
+    if (!local.isLowConfidence || !settings.enabled || key.isEmpty) {
+      return local;
+    }
+    try {
+      final askFn = askOverride ?? ask;
+      final answer = await askFn(
+        settings: settings,
+        apiKey: key,
+        system: 'تو فقط JSON معتبر برمی‌گردانی، بدون هیچ توضیح اضافه.',
+        prompt: stage == VoiceParseStage.customer
+            ? 'از متن فارسی زیر فقط مشتری را استخراج کن و فقط JSON برگردان: '
+                  '{"customer":"نام یا رشتهٔ خالی","phone":"شماره یا رشتهٔ خالی"}. '
+                  'چیزی از خودت نساز.\nمتن: ${normalizePersianVoice(transcript)}'
+            : 'از متن فارسی زیر فقط یک محصول استخراج کن و فقط JSON برگردان: '
+                  '{"product":"نام محصول","quantity":عدد,"unit":"واحد","price":قیمت واحد به تومان عددی}. '
+                  'اگر چیزی نیست quantity را 1 و price را 0 بگذار و چیزی از خودت نساز.\n'
+                  'متن: ${normalizePersianVoice(transcript)}',
+      );
+      final cloud = _stageDraftFromModelJson(answer, stage, transcript);
+      if (cloud == null) return local;
+      return VoiceStageParse(draft: cloud, confidence: 0.9, usedCloudAi: true);
+    } catch (_) {
+      return local;
+    }
+  }
+
+  static ParsedInvoiceDraft? _stageDraftFromModelJson(
+    String answer,
+    VoiceParseStage stage,
+    String transcript,
+  ) {
+    try {
+      final jsonText = answer.replaceAll(RegExp(r'```json|```'), '').trim();
+      final start = jsonText.indexOf('{');
+      final end = jsonText.lastIndexOf('}');
+      if (start < 0 || end <= start) return null;
+      final decoded =
+          jsonDecode(jsonText.substring(start, end + 1))
+              as Map<String, dynamic>;
+      if (stage == VoiceParseStage.customer) {
+        final customer = (decoded['customer'] as String? ?? '').trim();
+        final phone = (decoded['phone'] as String? ?? '').replaceAll(
+          RegExp(r'[^0-9]'),
+          '',
+        );
+        final value = phone.length >= 10 ? phone : customer;
+        if (value.isEmpty || value.length > 80) return null;
+        return ParsedInvoiceDraft(
+          customerName: value,
+          items: const [],
+          sourceLabel: 'هوش مصنوعی',
+          transcript: transcript.trim(),
+        );
+      }
+      final product = (decoded['product'] as String? ?? '').trim();
+      final quantity = decoded['quantity'];
+      final price = decoded['price'];
+      var unit = (decoded['unit'] as String? ?? 'عدد').trim();
+      if (!_knownUnits.contains(unit)) unit = 'عدد';
+      if (product.isEmpty || product.length > 120) return null;
+      if (quantity is! num || quantity <= 0 || quantity > 100000) return null;
+      if (price is! num || price < 0 || price > 1000000000000) return null;
+      return ParsedInvoiceDraft(
+        customerName: '',
+        items: [
+          InvoiceItem(
+            id: BusinessSuiteProvider.newId(),
+            name: product,
+            qty: quantity.toDouble(),
+            unit: unit,
+            unitPrice: price,
+          ),
+        ],
+        sourceLabel: 'هوش مصنوعی',
+        transcript: transcript.trim(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// تجزیهٔ متن فاکتور: با مدل (اگر روشن و کلیددار) وگرنه محلی.
   /// خطای مدل هم به تجزیهٔ محلی برمی‌گردد و برچسبش روشن است.
   static Future<ParsedInvoiceDraft?> parseInvoice({
@@ -182,6 +440,13 @@ class AiService {
   }) async {
     final text = transcript.trim();
     if (text.isEmpty) return null;
+    // اول پارسر محلی؛ مدل ابری فقط برای متن مبهم/کم‌اطمینان.
+    final localFirst = parseInvoiceLocally(text, partial: true);
+    final localConfident =
+        localFirst != null &&
+        localFirst.items.isNotEmpty &&
+        localFirst.items.every((i) => i.name.isNotEmpty && i.unitPrice > 0);
+    if (localConfident) return localFirst;
     if (settings.enabled && (apiKey?.trim().isNotEmpty ?? false)) {
       try {
         final answer = await ask(

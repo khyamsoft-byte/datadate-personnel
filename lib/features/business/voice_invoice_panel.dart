@@ -49,6 +49,7 @@ class _EditableItem {
 
   /// قیمت دستی کاربر؛ پرشدن زنده روی آن نمی‌نویسد.
   bool priceTouched = false;
+  bool priceFromInventory = false;
   final nameFocus = FocusNode();
   final priceFocus = FocusNode();
   final qtyFocus = FocusNode();
@@ -174,7 +175,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   Timer? _timer;
   Timer? _levelFallbackTimer;
   Timer? _levelCheckTimer;
-  Timer? _liveParseTimer;
+  Timer? _silenceTimer;
   Timer? _autoTimer;
   DateTime _lastTimerReset = DateTime.fromMillisecondsSinceEpoch(0);
   bool _chromeHidden = false;
@@ -220,7 +221,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     _timer?.cancel();
     _levelFallbackTimer?.cancel();
     _levelCheckTimer?.cancel();
-    _liveParseTimer?.cancel();
+    _silenceTimer?.cancel();
     _autoTimer?.cancel();
     _activeVoiceSession = null;
     _activeVoiceStage = null;
@@ -343,19 +344,73 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  /// شباهت فازی نام کالا: هم‌پوشانی واژه‌ها + پیشوند مشترک.
+  double _nameSimilarity(String a, String b) {
+    final x = _normName(a), y = _normName(b);
+    if (x.isEmpty || y.isEmpty) return 0;
+    if (x == y) return 1;
+    if (x.contains(y) || y.contains(x)) return .9;
+    final xt = x.split(' ').toSet(), yt = y.split(' ').toSet();
+    final common = xt.intersection(yt).length;
+    final jaccard = common / xt.union(yt).length;
+    var prefix = 0;
+    while (prefix < x.length && prefix < y.length && x[prefix] == y[prefix]) {
+      prefix++;
+    }
+    final prefixScore = prefix / (x.length > y.length ? x.length : y.length);
+    return (jaccard * .75 + prefixScore * .25).clamp(0, 1).toDouble();
+  }
+
   InventoryItem? _matchInventory(String name, BusinessSuiteProvider provider) {
     final spoken = _normName(name);
     if (spoken.isEmpty) return null;
-    InventoryItem? contains;
+    InventoryItem? best;
+    var bestScore = 0.0;
     for (final product in provider.activeInventory) {
-      final stored = _normName(product.name);
-      if (stored == spoken) return product;
-      if (contains == null &&
-          (stored.contains(spoken) || spoken.contains(stored))) {
-        contains = product;
+      final score = _nameSimilarity(spoken, product.name);
+      if (score > bestScore) {
+        bestScore = score;
+        best = product;
       }
     }
-    return contains;
+    return bestScore >= .6 ? best : null;
+  }
+
+  /// جستجوی زندهٔ نام کالا در انبار هنگام گفتن/تایپ‌کردن.
+  List<InventoryItem> _searchInventory(
+    String name,
+    BusinessSuiteProvider provider,
+  ) {
+    final query = _normName(name);
+    if (query.isEmpty) return const [];
+    final scored = <(InventoryItem, double)>[
+      for (final product in provider.activeInventory)
+        (product, _nameSimilarity(query, product.name)),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    return [
+      for (final entry in scored)
+        if (entry.$2 >= .45) entry.$1,
+    ].take(5).toList();
+  }
+
+  void _selectInventoryProduct(
+    InventoryItem product,
+    BusinessSuiteProvider provider,
+  ) {
+    setState(() {
+      _current.name.value = TextEditingValue(
+        text: product.name,
+        selection: TextSelection.collapsed(offset: product.name.length),
+      );
+      _current.inventoryItemId = product.id;
+      if (!_current.priceTouched && parseAmount(_current.price.text) <= 0) {
+        _current.price.text = groupedAmountText(amountText(product.salePrice));
+        _current.unit = product.unit;
+      }
+      _priceMissing = parseAmount(_current.price.text) <= 0;
+      _error = null;
+    });
+    _onEdited();
   }
 
   /// قیمت گفته‌شده مقدم است؛ بدون قیمت، قیمت و واحد انبار می‌نشیند.
@@ -363,12 +418,20 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     final product = _matchInventory(row.name.text, provider);
     if (product == null) {
       row.inventoryItemId = null;
+      if (row.priceFromInventory) {
+        row.price.clear();
+        row.priceFromInventory = false;
+      }
       return;
     }
     row.inventoryItemId = product.id;
+    if (!row.priceTouched && parseAmount(row.price.text) == product.salePrice) {
+      row.priceFromInventory = true;
+    }
     if (!row.priceTouched && parseAmount(row.price.text) <= 0) {
       row.price.text = groupedAmountText(amountText(product.salePrice));
       row.unit = product.unit;
+      row.priceFromInventory = true;
     }
   }
 
@@ -461,6 +524,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
           ? ''
           : groupedAmountText(amountText(parsed.unitPrice));
       _current.priceTouched = false;
+      _current.priceFromInventory = false;
     }
     _applyInventory(_current, provider);
     _priceMissing =
@@ -527,7 +591,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       }
     });
     _scheduleAuto();
-    _scrollToCurrent();
+    // پرشدن زندهٔ فیلدها نباید صفحه را به بالای کارت/نام کالا برگرداند؛
+    // اسکرول فقط هنگام ورود به مرحله یا ساخت ردیف جدید انجام می‌شود.
+    if (scope != _VoiceScope.singleRow) _scrollToCurrent();
   }
 
   Future<void> _parseInitial() async {
@@ -552,52 +618,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     _applyDraft(draft, provider);
   }
 
-  void _scheduleLiveFill({int? voiceSession}) {
-    _liveParseTimer?.cancel();
-    _autoTimer?.cancel();
-    _liveParseTimer = Timer(const Duration(milliseconds: 180), () {
-      if (!mounted) return;
-      // نتیجهٔ دیررس نشست قبلی نباید مرحلهٔ بعدی را پر کند.
+  /// ویس کامل هر مرحله: متن جزئی فقط نمایش داده می‌شود و هیچ فیلدی
+  /// تکه‌تکه پر نمی‌شود. پس از دو ثانیه سکوت، ضبط استوپ و متن کامل
+  /// یک‌بار پارس و روی همان مرحله اعمال می‌شود.
+  void _scheduleSilenceStop({int? voiceSession}) {
+    _silenceTimer?.cancel();
+    if (_transcript.text.trim().isEmpty) return;
+    _silenceTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted || !_recording) return;
       if (voiceSession != null && voiceSession != _activeVoiceSession) return;
-      final segment = _transcript.text.trim();
-      if (segment.isEmpty) return;
-      final provider = context.read<BusinessSuiteProvider>();
-      final draft = AiService.parseInvoiceLivePartial(segment);
-      final voiceStage = (voiceSession ?? _activeVoiceSession) == null
-          ? null
-          : _activeVoiceStage;
-      if (voiceStage == _VoiceStage.customer) {
-        setState(() {
-          if (draft != null && draft.customerName.isNotEmpty) {
-            _setCustomer(draft.customerName, provider);
-          } else {
-            _setCustomer(_customerNameFromSegment(segment), provider);
-          }
-        });
-      } else if (voiceStage == _VoiceStage.row) {
-        if (draft == null || draft.items.isEmpty) {
-          // نام محصول تنها ممکن است هنوز قلم کامل نسازد؛ در فیلد متن
-          // می‌ماند و با ادامهٔ همان ویس یا متن نهایی اعمال می‌شود.
-          _scheduleAuto();
-          return;
-        }
-        _applyDraft(draft, provider, scope: _VoiceScope.singleRow);
-        return;
-      } else if (draft == null) {
-        if (_stage == _VoiceStage.customer) {
-          setState(
-            () => _setCustomer(_customerNameFromSegment(segment), provider),
-          );
-        }
-      } else if (_stage == _VoiceStage.customer && draft.customerName.isEmpty) {
-        setState(
-          () => _setCustomer(_customerNameFromSegment(segment), provider),
-        );
-      } else {
-        _applyDraft(draft, provider);
-        return;
-      }
-      _scheduleAuto();
+      unawaited(_stopVoiceSession());
     });
   }
 
@@ -613,10 +643,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
           _current.name.text.trim().isNotEmpty &&
           parseAmount(_current.price.text) <= 0 &&
           !_recording) {
+        // فقط برجسته‌سازی؛ فوکوس کاربر هنگام تایپ/گفتن نام کالا
+        // دزدیده نمی‌شود. فوکوس قیمت فقط با اقدام صریح کاربر است.
         _priceMissing = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _current.priceFocus.requestFocus();
-        });
       }
       return;
     }
@@ -704,7 +733,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
 
   Future<void> _clearCurrentStage() async {
     _autoTimer?.cancel();
-    _liveParseTimer?.cancel();
+    _silenceTimer?.cancel();
     // پاک‌کردن مرحله یعنی پایان ویس همان مرحله؛ متن نهایی دور ریخته
     // می‌شود و به مرحلهٔ بعد نمی‌رود.
     await _stopVoiceSession(parseFinal: false);
@@ -762,7 +791,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     // هیچ نشست قبلی خودکار به مرحلهٔ بعد ادامه پیدا نمی‌کند.
     HapticFeedback.mediumImpact();
     _autoTimer?.cancel();
-    _liveParseTimer?.cancel();
+    _silenceTimer?.cancel();
     final session = ++_nextVoiceSession;
     final sessionStage = _stage;
     setState(() {
@@ -785,7 +814,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
         );
         if (!_stoppingRecording) {
           _autoTimer?.cancel();
-          _scheduleLiveFill(voiceSession: session);
+          _scheduleSilenceStop(voiceSession: session);
         }
       },
       onLevel: (level) {
@@ -797,7 +826,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
         if (level > .18 &&
             now.difference(_lastTimerReset).inMilliseconds > 500) {
           _lastTimerReset = now;
-          _scheduleAuto();
+          _scheduleSilenceStop(voiceSession: session);
         }
       },
       onError: (errorFa) {
@@ -859,7 +888,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     final session = _activeVoiceSession;
     final sessionStage = _activeVoiceStage ?? _stage;
     _autoTimer?.cancel();
-    _liveParseTimer?.cancel();
+    _silenceTimer?.cancel();
     if (mounted) {
       setState(() {
         _stoppingRecording = true;
@@ -913,11 +942,17 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       _parsing = true;
       _error = null;
     });
-    var draft = await AiService.parseInvoice(
+    // خط لولهٔ ترکیبی: پارسر محلی اول؛ مدل ابری فقط در ابهام و
+    // با سوییچ روشن + کلید کاربر.
+    final hybrid = await AiService.parseVoiceStageHybrid(
       transcript: segment,
+      stage: sessionStage == _VoiceStage.customer
+          ? VoiceParseStage.customer
+          : VoiceParseStage.product,
       settings: provider.aiSettings,
-      apiKey: provider.aiSettings.enabled ? await provider.readApiKey() : null,
+      apiKey: provider.aiReady ? await provider.readApiKey() : null,
     );
+    var draft = hybrid.draft;
     draft ??= AiService.parseInvoiceLivePartial(segment);
     if (!mounted) return;
     setState(() => _parsing = false);
@@ -1605,13 +1640,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
               label: 'محصول',
               hint: 'نام محصول',
               onChanged: (_) {
-                _applyInventory(_current, provider);
-                _priceMissing =
-                    _current.name.text.trim().isNotEmpty &&
-                    parseAmount(_current.price.text) <= 0;
+                setState(() {
+                  _applyInventory(_current, provider);
+                  _priceMissing =
+                      _current.name.text.trim().isNotEmpty &&
+                      parseAmount(_current.price.text) <= 0;
+                });
                 _onEdited();
               },
             ),
+            _inventorySearch(provider),
             const SizedBox(height: 10),
             _field(
               controller: _current.price,
@@ -1624,6 +1662,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
               highlighted: _priceMissing,
               onChanged: (_) {
                 _current.priceTouched = true;
+                _current.priceFromInventory = false;
                 _priceMissing = parseAmount(_current.price.text) <= 0;
                 _onEdited();
               },
@@ -1674,6 +1713,115 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _inventorySearch(BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final name = _current.name.text.trim();
+    if (name.isEmpty) return const SizedBox.shrink();
+    final results = _searchInventory(name, provider);
+    final linked = results.where((e) => e.id == _current.inventoryItemId);
+    return Padding(
+      key: const ValueKey('voice-inventory-search'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (results.isEmpty) ...[
+            Row(
+              children: [
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedSearch01,
+                  size: 16,
+                  color: pal.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'در انبار پیدا نشد؛ به‌عنوان کالای جدید به فاکتور اضافه می‌شود.',
+                    style: vazir(11.5, pal.textMuted, weight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.icon(
+                key: const ValueKey('voice-add-to-invoice'),
+                onPressed: () {
+                  if (_current.isComplete) {
+                    unawaited(_registerCurrentRow());
+                  } else {
+                    setState(() {
+                      _priceMissing = parseAmount(_current.price.text) <= 0;
+                      _error = _priceMissing
+                          ? 'قیمت این کالا را بگویید یا بنویسید تا به فاکتور اضافه شود.'
+                          : 'تعداد و واحد را کامل کنید تا به فاکتور اضافه شود.';
+                    });
+                    if (_priceMissing) _current.priceFocus.requestFocus();
+                  }
+                },
+                icon: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  size: 16,
+                  color: Colors.white,
+                ),
+                label: const Text('اضافه به فاکتور'),
+              ),
+            ),
+          ] else ...[
+            Row(
+              children: [
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                  size: 16,
+                  color: BizColors.limeDeep,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    linked.isNotEmpty
+                        ? 'در انبار پیدا شد و به همین کالا وصل است.'
+                        : 'در انبار پیدا شد؛ برای انتخاب بزنید.',
+                    key: const ValueKey('voice-inventory-found'),
+                    style: vazir(
+                      11.5,
+                      BizColors.limeDeep,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final product in results)
+                  ActionChip(
+                    key: ValueKey('voice-inventory-result-${product.id}'),
+                    label: Text(
+                      '${product.name} · ${Fmt.money(product.salePrice)}',
+                      style: vazir(
+                        11,
+                        pal.textPrimary,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                    backgroundColor: product.id == _current.inventoryItemId
+                        ? BizColors.lime.withValues(alpha: .35)
+                        : pal.surfaceAlt,
+                    side: BorderSide(color: pal.border),
+                    onPressed: () => _selectInventoryProduct(product, provider),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1980,15 +2128,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
                     minLines: 1,
                     maxLines: 2,
                     onChanged: (_) {
+                      // تایپ هم تکه‌تکه پارس نمی‌شود؛ فقط با ارسال،
+                      // متن کامل یک‌بار اعمال می‌شود.
                       _autoTimer?.cancel();
-                      _scheduleLiveFill();
                     },
-                    onSubmitted: (_) {
-                      if (_stage == _VoiceStage.customer) {
-                        unawaited(_confirmCustomer());
-                      } else if (_current.isComplete) {
-                        unawaited(_registerCurrentRow());
-                      }
+                    onSubmitted: (value) {
+                      final segment = value.trim();
+                      if (segment.isEmpty) return;
+                      unawaited(
+                        _parseSegmentFinal(segment, sessionStage: _stage),
+                      );
                     },
                     style: vazir(
                       13.5,

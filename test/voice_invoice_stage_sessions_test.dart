@@ -163,18 +163,19 @@ void main() {
       await _tapMic(tester);
       expect(recognizer.starts, 1);
       expect(find.byKey(const ValueKey('voice-radial-ring')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('voice-mic-button')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('voice-mic-button')), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-ring-stop')), findsOneWidget);
       recognizer.emit('آقای سعیدی');
       await tester.pump(const Duration(milliseconds: 250));
-      expect(_fieldWith('آقای سعیدی'), findsNWidgets(2));
+      // متن جزئی فقط نمایش است؛ فیلد مشتری هنوز پر نشده.
+      expect(_fieldWith('آقای سعیدی'), findsOneWidget);
       expect(recognizer.stops, 0);
 
-      // مکث دوثانیه‌ای: اول ویس مشتری استوپ، بعد ردیف محصول؛
-      // نشست تازه خودکار شروع نمی‌شود.
+      // سکوت: ویس استوپ و متن کامل یک‌بار پارس می‌شود؛ بعد مکث
+      // مرحله به ردیف محصول می‌رود و نشست تازه خودکار شروع نمی‌شود.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_fieldWith('آقای سعیدی'), findsNWidgets(2));
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('ردیف ۱'), findsOneWidget);
@@ -194,6 +195,11 @@ void main() {
       expect(find.byKey(const ValueKey('voice-radial-ring')), findsOneWidget);
       recognizer.emit('دریل شارژی تسکو ۲ عدد پنج میلیون تومان');
       await tester.pump(const Duration(milliseconds: 250));
+      // جزئی‌ها فیلد محصول را پر نمی‌کنند.
+      expect(_fieldWith('دریل شارژی تسکو'), findsNothing);
+      expect(_fieldWith('5,000,000'), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(_fieldWith('دریل شارژی تسکو'), findsOneWidget);
       expect(_fieldWith('5,000,000'), findsOneWidget);
 
@@ -212,13 +218,11 @@ void main() {
       expect(recognizer.starts, 3);
       recognizer.emit('چای ۱ عدد چهارصد هزار تومان');
       await tester.pump(const Duration(milliseconds: 250));
-      expect(_fieldWith('چای'), findsOneWidget);
+      expect(_fieldWith('چای'), findsNothing);
 
       // بستن با ضربدر همان محصول را استوپ می‌کند و فیلدش می‌ماند.
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('voice-ring-stop')),
-      );
+      await tester.ensureVisible(find.byKey(const ValueKey('voice-ring-stop')));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.byKey(const ValueKey('voice-ring-stop')));
       await tester.pump(const Duration(milliseconds: 500));
@@ -240,11 +244,10 @@ void main() {
     recognizer.emit('آقای سعید');
     await tester.pump(const Duration(milliseconds: 250));
     recognizer.finalOnStop = 'آقای سعیدی';
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('voice-customer-confirm')),
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byKey(const ValueKey('voice-customer-confirm')));
+    // استوپ دستی: متن کامل یک‌بار پارس می‌شود، بعد مکث مرحله.
+    await _tapMic(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 300));
     expect(recognizer.stops, 1);
     expect(recognizer.starts, 1);
@@ -254,7 +257,7 @@ void main() {
     await _tapMic(tester);
     recognizer.emit('دریل شارژی تسکو ۲ عدد چهار میلیون تومان');
     await tester.pump(const Duration(milliseconds: 250));
-    expect(_fieldWith('4,000,000'), findsOneWidget);
+    expect(_fieldWith('4,000,000'), findsNothing);
     recognizer.finalOnStop = 'دریل شارژی تسکو ۲ عدد پنج میلیون تومان';
     await _tapMic(tester);
     await tester.pump(const Duration(milliseconds: 300));
@@ -315,9 +318,7 @@ void main() {
 
   for (final dark in [false, true]) {
     final suffix = dark ? 'dark' : 'light';
-    testWidgets('capture restored radial voice ring $suffix', (
-      tester,
-    ) async {
+    testWidgets('capture restored radial voice ring $suffix', (tester) async {
       await _fonts(tester);
       final recognizer = _FakeRecognizer();
       final key = GlobalKey();
@@ -336,7 +337,7 @@ void main() {
         ).writeAsBytes(bytes!.buffer.asUint8List());
       });
 
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 4));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('ردیف ۱'), findsOneWidget);
       await _tapMic(tester);

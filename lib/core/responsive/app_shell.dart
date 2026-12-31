@@ -102,10 +102,9 @@ ContextAddAction contextAddAction(String location) {
     return const ContextAddAction('کالای جدید', '/products?add=product');
   }
   if (at('/inventory')) {
-    return const ContextAddAction(
-      'ثبت گردش',
-      '/inventory?tab=movements&add=movement',
-    );
+    // دکمهٔ + در انبار یعنی ثبت کالای جدید؛ ثبت گردش/انبارگردانی
+    // دکمهٔ جداگانهٔ خودش را داخل تب گردش دارد.
+    return const ContextAddAction('کالای جدید', '/inventory?add=product');
   }
   if (at('/employees')) {
     return const ContextAddAction('افزودن پرسنل', '/employees/new');
