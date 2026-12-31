@@ -162,12 +162,12 @@ void main() {
 
       await _tapMic(tester);
       expect(recognizer.starts, 1);
-      expect(find.byKey(const ValueKey('voice-stage-hero')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-radial-ring')), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('voice-hero-mic-button')),
+        find.byKey(const ValueKey('voice-mic-button')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('voice-hero-stop')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-ring-stop')), findsOneWidget);
       recognizer.emit('آقای سعیدی');
       await tester.pump(const Duration(milliseconds: 250));
       expect(_fieldWith('آقای سعیدی'), findsNWidgets(2));
@@ -180,7 +180,7 @@ void main() {
       expect(find.text('ردیف ۱'), findsOneWidget);
       expect(recognizer.stops, 1);
       expect(recognizer.starts, 1);
-      expect(find.byKey(const ValueKey('voice-hero-stop')), findsNothing);
+      expect(find.byKey(const ValueKey('voice-ring-stop')), findsNothing);
       expect(find.text('بگو، فاکتورش می‌کنم'), findsNothing);
 
       // متن دیررس نشست مشتری نباید محصول را پر کند.
@@ -191,7 +191,7 @@ void main() {
       // محصول اول فقط با زدن دوبارهٔ میکروفون ویس می‌گیرد.
       await _tapMic(tester);
       expect(recognizer.starts, 2);
-      expect(find.byKey(const ValueKey('voice-stage-hero')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-radial-ring')), findsOneWidget);
       recognizer.emit('دریل شارژی تسکو ۲ عدد پنج میلیون تومان');
       await tester.pump(const Duration(milliseconds: 250));
       expect(_fieldWith('دریل شارژی تسکو'), findsOneWidget);
@@ -203,7 +203,7 @@ void main() {
       expect(find.text('ردیف ۲'), findsOneWidget);
       expect(recognizer.stops, 2);
       expect(recognizer.starts, 2);
-      expect(find.byKey(const ValueKey('voice-hero-stop')), findsNothing);
+      expect(find.byKey(const ValueKey('voice-ring-stop')), findsNothing);
 
       // محصول دوم هم تا زدن میکروفون شروع نمی‌شود.
       await tester.pump(const Duration(seconds: 3));
@@ -217,15 +217,15 @@ void main() {
       // بستن با ضربدر همان محصول را استوپ می‌کند و فیلدش می‌ماند.
       await tester.pump(const Duration(milliseconds: 500));
       await tester.ensureVisible(
-        find.byKey(const ValueKey('voice-hero-stop')),
+        find.byKey(const ValueKey('voice-ring-stop')),
       );
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.byKey(const ValueKey('voice-hero-stop')));
+      await tester.tap(find.byKey(const ValueKey('voice-ring-stop')));
       await tester.pump(const Duration(milliseconds: 500));
       expect(recognizer.stops, 3);
       expect(recognizer.starts, 3);
       expect(find.text('ردیف ۲'), findsOneWidget);
-      expect(find.byKey(const ValueKey('voice-hero-stop')), findsNothing);
+      expect(find.byKey(const ValueKey('voice-ring-stop')), findsNothing);
       expect(_fieldWith('چای'), findsOneWidget);
     },
   );
@@ -315,7 +315,7 @@ void main() {
 
   for (final dark in [false, true]) {
     final suffix = dark ? 'dark' : 'light';
-    testWidgets('capture concept2 hero without voice ring $suffix', (
+    testWidgets('capture restored radial voice ring $suffix', (
       tester,
     ) async {
       await _fonts(tester);
@@ -325,14 +325,14 @@ void main() {
       await _tapMic(tester);
       recognizer.emit('آقای سعیدی');
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(const ValueKey('voice-stage-hero')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-radial-ring')), findsOneWidget);
       var boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 2);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         await File(
-          'ui-preview/111-concept2-hero-customer-$suffix.png',
+          'ui-preview/115-radial-ring-customer-$suffix.png',
         ).writeAsBytes(bytes!.buffer.asUint8List());
       });
 
@@ -342,17 +342,17 @@ void main() {
       await _tapMic(tester);
       recognizer.emit('دریل شارژی تسکو ۲ عدد پنج میلیون تومان');
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(const ValueKey('voice-stage-hero')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-radial-ring')), findsOneWidget);
       boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 2);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         await File(
-          'ui-preview/112-concept2-hero-row-$suffix.png',
+          'ui-preview/116-radial-ring-row-$suffix.png',
         ).writeAsBytes(bytes!.buffer.asUint8List());
       });
-      await tester.tap(find.byKey(const ValueKey('voice-hero-stop')));
+      await tester.tap(find.byKey(const ValueKey('voice-ring-stop')));
       await tester.pump(const Duration(milliseconds: 500));
     });
   }

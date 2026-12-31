@@ -126,11 +126,11 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('در حال گوش دادن'), findsOneWidget);
+    expect(find.textContaining('در حال شنیدن'), findsOneWidget);
     expect(find.textContaining('هوش مصنوعی خاموش'), findsNothing);
     expect(find.byKey(const ValueKey('voice-mic-button')), findsOneWidget);
-    expect(find.byKey(const ValueKey('voice-stage-hero')), findsOneWidget);
-    expect(find.byKey(const ValueKey('voice-hero-mic-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-radial-ring')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-mic-button')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('voice-bottom-text-field')),
       findsOneWidget,

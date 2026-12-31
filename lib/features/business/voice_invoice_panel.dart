@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../app/theme/app_palette.dart';
 import '../../core/utils/fa_num.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/widgets/voice_ring.dart';
 import 'ai_service.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
@@ -83,7 +84,8 @@ class _EditableItem {
 /// فاکتور صوتی مرحله‌ای تأییدشده:
 /// مشتری ← ردیف جاری ← قلم ثبت‌شده ← ردیف بعدی.
 ///
-/// هیروی مشکی مرحله بالا و دکمهٔ ویس پایین صفحه است. ذخیرهٔ نهایی فقط با
+/// طراحی مرحله‌ای قبلی با حلقهٔ شعاعی زیر سؤال و دکمهٔ ویس پایین صفحه.
+/// ذخیرهٔ نهایی فقط با
 /// زدن «ثبت فاکتور» انجام می‌شود؛ مکث دوثانیه‌ای فقط مرحله/ردیف را
 /// جلو می‌برد و فاکتور را ذخیره نمی‌کند.
 class VoiceInvoicePanel extends StatefulWidget {
@@ -1067,159 +1069,70 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     );
   }
 
-  /// هیروی مشکی طرح ۲: عنوان مرحله سمت راست، دکمهٔ میکروفون ساده
-  /// سمت چپ؛ بدون Voice Ring. وضعیت ضبط و متن زنده داخل هیرو دیده
-  /// می‌شود و ضربدر، ضبط همان مرحله را متوقف می‌کند.
-  Widget _stageHero({required String title, required String example}) {
+  /// حلقهٔ خط‌های کوتاه زیر سؤال مرحله؛ هنگام ضبط پالس می‌زند و
+  /// ضربدر کنار آن ضبط همان مرحله را متوقف می‌کند.
+  Widget _radialRing() {
     final pal = context.pal;
     final active = _recording || _stoppingRecording || _parsing;
-    return Container(
-      key: const ValueKey('voice-stage-hero'),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [Color(0xFF1B1D16), BizColors.black, Color(0xFF101208)],
-        ),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: BizColors.lime.withValues(alpha: .55)),
-        boxShadow: [
-          BoxShadow(
-            color: BizColors.lime.withValues(alpha: pal.isDark ? .14 : .22),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            textDirection: TextDirection.rtl,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: BizColors.lime.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                          color: BizColors.lime.withValues(alpha: .5),
-                        ),
-                      ),
-                      child: Text(
-                        _stage == _VoiceStage.customer
-                            ? 'مرحلهٔ مشتری'
-                            : 'مرحلهٔ محصول',
-                        style: vazir(
-                          11,
-                          BizColors.lime,
-                          weight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      title,
-                      textAlign: TextAlign.right,
-                      style: lalezar(36, Colors.white, height: 1.2),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      active
-                          ? (_parsing || _stoppingRecording
-                                ? 'در حال پردازش…'
-                                : 'در حال گوش دادن به شما…')
-                          : example,
-                      style: vazir(
-                        13,
-                        Colors.white.withValues(alpha: .62),
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                children: [
-                  _micButton(size: 76, hero: true),
-                  if (active) ...[
-                    const SizedBox(height: 8),
-                    IconButton(
-                      key: const ValueKey('voice-hero-stop'),
-                      tooltip: 'بستن',
-                      onPressed: _stoppingRecording || _parsing
-                          ? null
-                          : () => unawaited(_stopVoiceSession()),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: .08),
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: .25),
-                        ),
-                      ),
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-          if (active) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .06),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withValues(alpha: .14)),
-              ),
-              child: ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _transcript,
-                builder: (context, value, _) => Text(
-                  value.text.trim().isEmpty
-                      ? (_parsing || _stoppingRecording
-                            ? 'در حال پردازش…'
-                            : 'در حال شنیدن…  $_timerText')
-                      : value.text.trim(),
-                  key: const ValueKey('voice-hero-transcript'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: vazir(
-                    14,
-                    Colors.white,
-                    weight: FontWeight.w800,
-                    height: 1.6,
+    final complete = _stage == _VoiceStage.customer
+        ? _customer.text.trim().isNotEmpty && !active
+        : _current.isComplete && !active;
+    final state = _parsing || _stoppingRecording
+        ? RadialVoiceRingState.processing
+        : _recording
+        ? RadialVoiceRingState.listening
+        : complete
+        ? RadialVoiceRingState.complete
+        : RadialVoiceRingState.idle;
+    return Center(
+      child: SizedBox(
+        width: 164,
+        height: 96,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            RadialVoiceRing(
+              key: const ValueKey('voice-radial-ring'),
+              state: state,
+              level: _level,
+              size: 96,
+              dark: pal.isDark,
+            ),
+            if (active)
+              Positioned(
+                left: 0,
+                top: 28,
+                child: IconButton(
+                  key: const ValueKey('voice-ring-stop'),
+                  tooltip: 'بستن',
+                  onPressed: _stoppingRecording || _parsing
+                      ? null
+                      : () => unawaited(_stopVoiceSession()),
+                  style: IconButton.styleFrom(
+                    backgroundColor: pal.surface,
+                    side: BorderSide(color: pal.border),
+                  ),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedCancel01,
+                    size: 18,
+                    color: pal.textPrimary,
                   ),
                 ),
               ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
 
-  /// دکمهٔ میکروفون ساده با پالس ملایم هنگام ضبط؛ بدون حلقه.
-  Widget _micButton({required double size, bool hero = false}) {
+  /// دکمهٔ میکروفون ساده با پالس ملایم هنگام ضبط.
+  Widget _micButton({required double size}) {
     final recording = _recording && !_stoppingRecording;
     return Semantics(
       button: true,
       label: recording ? 'توقف ضبط' : 'شروع ضبط',
       child: GestureDetector(
-        key: ValueKey(hero ? 'voice-hero-mic-button' : 'voice-mic-button'),
+        key: const ValueKey('voice-mic-button'),
         onTap: _parsing || _stoppingRecording ? null : _toggleRecording,
         child: ValueListenableBuilder<double>(
           valueListenable: _level,
@@ -1234,7 +1147,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
                 shape: BoxShape.circle,
                 color: BizColors.lime,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: hero ? .35 : .2),
+                  color: Colors.white.withValues(alpha: .2),
                   width: 1.5,
                 ),
                 boxShadow: [
@@ -1272,8 +1185,19 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       key: const ValueKey('voice-stage-customer'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _stageHero(title: 'اسم مشتریت چیه؟', example: 'مثلاً آقای سعیدی'),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
+        Text(
+          'اسم مشتریت چیه؟',
+          style: lalezar(34, pal.textPrimary, height: 1.25),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'مثلاً آقای سعیدی',
+          style: vazir(14, pal.textMuted, weight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        _radialRing(),
+        const SizedBox(height: 14),
         _field(
           controller: _customer,
           label: 'نام مشتری',
@@ -1334,11 +1258,6 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       key: const ValueKey('voice-stage-row'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _stageHero(
-          title: 'ردیف ${FaNum.ofInt(_currentRowNumber)}',
-          example: 'مثلاً ۲ عدد دریل شارژی تسکو',
-        ),
-        const SizedBox(height: 14),
         _customerSummary(provider),
         if (_registered.isNotEmpty) ...[
           const SizedBox(height: 16),
@@ -1370,6 +1289,36 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
           ],
         ],
         const SizedBox(height: 14),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              decoration: BoxDecoration(
+                color: BizColors.lime.withValues(alpha: pal.isDark ? .18 : .45),
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(color: BizColors.limeDeep),
+              ),
+              child: Text(
+                'ردیف ${FaNum.ofInt(_currentRowNumber)}',
+                style: vazir(
+                  12,
+                  pal.isDark ? BizColors.lime : BizColors.onLime,
+                  weight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'مثلاً ۲ عدد دریل شارژی تسکو',
+                style: vazir(12.5, pal.textMuted, weight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        _radialRing(),
+        const SizedBox(height: 8),
         _currentRowCard(provider),
         SizedBox(
           height: 62,
@@ -1650,47 +1599,34 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
               ),
             ),
             const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: _field(
-                    controller: _current.name,
-                    focusNode: _current.nameFocus,
-                    label: 'نام محصول',
-                    hint: 'نام محصول',
-                    onChanged: (_) {
-                      _applyInventory(_current, provider);
-                      _priceMissing =
-                          _current.name.text.trim().isNotEmpty &&
-                          parseAmount(_current.price.text) <= 0;
-                      _onEdited();
-                    },
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: _field(
-                    controller: _current.price,
-                    focusNode: _current.priceFocus,
-                    label: 'قیمت واحد',
-                    hint: 'تومان',
-                    keyboard: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    textAlign: TextAlign.center,
-                    money: true,
-                    highlighted: _priceMissing,
-                    onChanged: (_) {
-                      _current.priceTouched = true;
-                      _priceMissing = parseAmount(_current.price.text) <= 0;
-                      _onEdited();
-                    },
-                  ),
-                ),
-              ],
+            _field(
+              controller: _current.name,
+              focusNode: _current.nameFocus,
+              label: 'محصول',
+              hint: 'نام محصول',
+              onChanged: (_) {
+                _applyInventory(_current, provider);
+                _priceMissing =
+                    _current.name.text.trim().isNotEmpty &&
+                    parseAmount(_current.price.text) <= 0;
+                _onEdited();
+              },
+            ),
+            const SizedBox(height: 10),
+            _field(
+              controller: _current.price,
+              focusNode: _current.priceFocus,
+              label: 'قیمت واحد (تومان)',
+              hint: 'قیمت',
+              keyboard: const TextInputType.numberWithOptions(decimal: true),
+              textAlign: TextAlign.center,
+              money: true,
+              highlighted: _priceMissing,
+              onChanged: (_) {
+                _current.priceTouched = true;
+                _priceMissing = parseAmount(_current.price.text) <= 0;
+                _onEdited();
+              },
             ),
             if (_priceMissing) ...[
               const SizedBox(height: 6),
@@ -1820,12 +1756,8 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
 
   BoxDecoration _cardDecoration(AppPalette pal, {bool highlighted = false}) {
     return BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [pal.surface, pal.surfaceAlt],
-      ),
-      borderRadius: BorderRadius.circular(28),
+      color: pal.surface,
+      borderRadius: BorderRadius.circular(24),
       border: Border.all(
         color: highlighted
             ? BizColors.limeDeep.withValues(alpha: .75)
@@ -1862,52 +1794,44 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
         width: highlighted ? 1.5 : 1,
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6, right: 4),
-          child: Text(
-            label,
-            style: vazir(12, pal.textMuted, weight: FontWeight.w700),
+    return TextField(
+      controller: controller,
+      focusNode: focusNode,
+      keyboardType: keyboard,
+      textAlign: textAlign,
+      inputFormatters: money ? const [ThousandSeparatorFormatter()] : null,
+      onChanged: (value) {
+        onChanged?.call(value);
+        if (mounted) setState(() {});
+      },
+      style: vazir(14, pal.textPrimary, weight: FontWeight.w700),
+      decoration: InputDecoration(
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintText: hint,
+        labelStyle: vazir(12, pal.textMuted),
+        floatingLabelStyle: vazir(12, pal.textSecondary),
+        hintStyle: vazir(13, pal.textMuted),
+        prefixIcon: icon == null
+            ? null
+            : HugeIcon(icon: icon, size: 19, color: pal.textMuted),
+        filled: true,
+        fillColor: pal.surfaceAlt,
+        constraints: const BoxConstraints(minHeight: 54),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: highlighted ? pal.danger : BizColors.limeDeep,
+            width: 1.5,
           ),
         ),
-        TextField(
-          controller: controller,
-          focusNode: focusNode,
-          keyboardType: keyboard,
-          textAlign: textAlign,
-          inputFormatters: money ? const [ThousandSeparatorFormatter()] : null,
-          onChanged: (value) {
-            onChanged?.call(value);
-            if (mounted) setState(() {});
-          },
-          style: vazir(14, pal.textPrimary, weight: FontWeight.w700),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: vazir(13, pal.textMuted),
-            prefixIcon: icon == null
-                ? null
-                : HugeIcon(icon: icon, size: 19, color: pal.textMuted),
-            filled: true,
-            fillColor: pal.surfaceAlt,
-            constraints: const BoxConstraints(minHeight: 54),
-            border: border,
-            enabledBorder: border,
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                color: highlighted ? pal.danger : BizColors.limeDeep,
-                width: 1.5,
-              ),
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 13,
-            ),
-          ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
         ),
-      ],
+      ),
     );
   }
 
@@ -1920,55 +1844,43 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: pal.border),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6, right: 4),
-          child: Text(
-            'واحد',
-            style: vazir(12, pal.textMuted, weight: FontWeight.w700),
-          ),
+    return DropdownButtonFormField<String>(
+      key: ValueKey('voice-unit-${_current.id}-${_current.unit}'),
+      initialValue: _current.unit,
+      isExpanded: true,
+      icon: HugeIcon(
+        icon: HugeIcons.strokeRoundedArrowDown01,
+        size: 18,
+        color: pal.textMuted,
+      ),
+      style: vazir(14, pal.textPrimary, weight: FontWeight.w700),
+      decoration: InputDecoration(
+        labelText: 'واحد',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: vazir(12, pal.textMuted),
+        filled: true,
+        fillColor: pal.surfaceAlt,
+        constraints: const BoxConstraints(minHeight: 54),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: BizColors.limeDeep, width: 1.5),
         ),
-        DropdownButtonFormField<String>(
-          key: ValueKey('voice-unit-${_current.id}-${_current.unit}'),
-          initialValue: _current.unit,
-          isExpanded: true,
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedArrowDown01,
-            size: 18,
-            color: pal.textMuted,
-          ),
-          style: vazir(14, pal.textPrimary, weight: FontWeight.w700),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: pal.surfaceAlt,
-            constraints: const BoxConstraints(minHeight: 54),
-            border: border,
-            enabledBorder: border,
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(
-                color: BizColors.limeDeep,
-                width: 1.5,
-              ),
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 13,
-            ),
-          ),
-          items: [
-            for (final unit in units)
-              DropdownMenuItem<String>(value: unit, child: Text(unit)),
-          ],
-          onChanged: (value) {
-            if (value == null) return;
-            setState(() => _current.unit = value);
-            _onEdited();
-          },
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
         ),
+      ),
+      items: [
+        for (final unit in units)
+          DropdownMenuItem<String>(value: unit, child: Text(unit)),
       ],
+      onChanged: (value) {
+        if (value == null) return;
+        setState(() => _current.unit = value);
+        _onEdited();
+      },
     );
   }
 
@@ -2118,7 +2030,13 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
             ),
             const SizedBox(height: 10),
             if (_parsing || _stoppingRecording || _recording)
-              const SizedBox(key: ValueKey('voice-status'), height: 10)
+              Text(
+                _parsing || _stoppingRecording
+                    ? 'در حال پردازش…'
+                    : 'در حال شنیدن…  $_timerText',
+                key: const ValueKey('voice-status'),
+                style: vazir(11.5, pal.textMuted, weight: FontWeight.w700),
+              )
             else if (!_recognizer.supported)
               Text(
                 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بنویسید.',
