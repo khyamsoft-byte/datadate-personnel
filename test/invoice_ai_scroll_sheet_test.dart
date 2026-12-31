@@ -107,6 +107,12 @@ void main() {
       'دریل شارژی تسکو ۲ عدد پنج میلیون تومان',
     );
     await tester.pump(const Duration(milliseconds: 300));
+    // هیروی بلندتر یعنی تأیید مشتری با اسکرول دیده شده؛ برگرد بالا تا
+    // تب‌ها دوباره ظاهر شوند.
+    await tester.dragFrom(const Offset(8, 300), const Offset(0, 520));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.dragFrom(const Offset(8, 300), const Offset(0, 520));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('invoice-tab-ai')), findsOneWidget);
     expect(ShellNavVisibility.hidden.value, isFalse);
     await _capture(tester, key, 'ui-preview/105-invoice-ai-scroll-top.png');
@@ -119,10 +125,10 @@ void main() {
     );
     expect(find.byKey(const ValueKey('invoice-tab-ai')), findsNothing);
     expect(ShellNavVisibility.hidden.value, isTrue);
-    expect(find.byKey(const ValueKey('voice-ring-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-mic-button')), findsOneWidget);
     await _capture(tester, key, 'ui-preview/106-invoice-ai-scroll-hidden.png');
 
-    await tester.dragFrom(const Offset(195, 220), const Offset(0, 320));
+    await tester.dragFrom(const Offset(8, 300), const Offset(0, 520));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('invoice-tab-ai')), findsOneWidget);
     expect(ShellNavVisibility.hidden.value, isFalse);

@@ -98,7 +98,7 @@ void main() {
     });
   });
 
-  testWidgets('پنل صوتی مرحله‌ای: مشتری، ردیف و حلقهٔ ویس پایین', (
+  testWidgets('پنل صوتی مرحله‌ای: مشتری، ردیف و هیروی مشکی بدون حلقه', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(780, 1688);
@@ -126,11 +126,11 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('در حال شنیدن'), findsOneWidget);
+    expect(find.textContaining('در حال گوش دادن'), findsOneWidget);
     expect(find.textContaining('هوش مصنوعی خاموش'), findsNothing);
-    expect(find.byKey(const ValueKey('voice-ring-button')), findsOneWidget);
-    expect(find.byKey(const ValueKey('voice-ring-sheet')), findsOneWidget);
-    expect(find.byKey(const ValueKey('voice-ring-painter')), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('voice-mic-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-stage-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-hero-mic-button')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('voice-bottom-text-field')),
       findsOneWidget,
