@@ -13,9 +13,13 @@ import 'ai_service.dart';
 import 'business_models.dart';
 import 'business_provider.dart';
 import 'speech_recognition.dart';
+import 'voice_recognizer_contract.dart';
 import 'widgets.dart';
 
 enum _VoiceStage { customer, row }
+
+/// دامنهٔ اعمال یک متن: ویس هر مرحله فقط همان مرحله را پر می‌کند.
+enum _VoiceScope { unrestricted, customerOnly, singleRow }
 
 class _EditableItem {
   _EditableItem(InvoiceItem item)
@@ -93,6 +97,7 @@ class VoiceInvoicePanel extends StatefulWidget {
     this.initiallyRecording = false,
     this.tinyAsrStatusOverride,
     this.tinyAsrProgressOverride,
+    this.recognizerOverride,
   });
 
   final Future<void> Function(ParsedInvoiceDraft draft) onSave;
@@ -107,12 +112,16 @@ class VoiceInvoicePanel extends StatefulWidget {
   final String? tinyAsrStatusOverride;
   final double? tinyAsrProgressOverride;
 
+  /// فقط برای تست نشست‌های ضبط؛ در اپ recognizer واقعی ساخته می‌شود.
+  final VoiceRecognizerContract? recognizerOverride;
+
   @override
   State<VoiceInvoicePanel> createState() => _VoiceInvoicePanelState();
 }
 
 class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
-  final _recognizer = VoiceRecognizer();
+  late final VoiceRecognizerContract _recognizer =
+      widget.recognizerOverride ?? VoiceRecognizer();
 
   /// متن بخش جاری (مشتری یا ردیف جاری) در فیلد پایین صفحه.
   final _transcript = TextEditingController();
@@ -130,6 +139,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   BizCustomer? _matchedCustomer;
 
   bool _recording = false;
+  bool _stoppingRecording = false;
+  int _nextVoiceSession = 0;
+  int? _activeVoiceSession;
+  _VoiceStage? _activeVoiceStage;
+  Future<void>? _stopVoiceFuture;
   bool _parsing = false;
   bool _saving = false;
   bool _priceMissing = false;
@@ -137,6 +151,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   double _swipeDy = 0;
   bool _swiping = false;
   double? _swipeStartY;
+
+  /// کشیدن ردیف به بالا باید کمی بیشتر از قبل باشد تا ردیف بعدی
+  /// با یک حرکت کوتاه و اتفاقی ساخته نشود.
+  static const double _rowSwipeThreshold = 72;
+  static const double _rowSwipeMax = 150;
   String? _error;
   String? _sourceLabel;
   String _tinyStatus = 'checking';
@@ -147,6 +166,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
 
   Timer? _timer;
   Timer? _levelFallbackTimer;
+  Timer? _levelCheckTimer;
   Timer? _liveParseTimer;
   Timer? _autoTimer;
   DateTime _lastTimerReset = DateTime.fromMillisecondsSinceEpoch(0);
@@ -189,8 +209,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   void dispose() {
     _timer?.cancel();
     _levelFallbackTimer?.cancel();
+    _levelCheckTimer?.cancel();
     _liveParseTimer?.cancel();
     _autoTimer?.cancel();
+    _activeVoiceSession = null;
+    _activeVoiceStage = null;
     _scrollController.dispose();
     unawaited(_recognizer.stop());
     _level.dispose();
@@ -400,20 +423,42 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
         parseAmount(_current.price.text) <= 0;
   }
 
-  void _applyDraft(ParsedInvoiceDraft draft, BusinessSuiteProvider provider) {
+  void _applyDraft(
+    ParsedInvoiceDraft draft,
+    BusinessSuiteProvider provider, {
+    _VoiceScope scope = _VoiceScope.unrestricted,
+  }) {
     final withInventory = _withInventoryPrices(draft, provider);
     setState(() {
       _sourceLabel = withInventory.sourceLabel;
-      if (withInventory.customerName.isNotEmpty) {
+      if (scope != _VoiceScope.singleRow &&
+          withInventory.customerName.isNotEmpty) {
         _setCustomer(withInventory.customerName, provider);
       }
-      _discountPercent.text = amountText(withInventory.discountPercent);
-      _discountAmount = withInventory.discountAmount;
-      _taxPercent.text = amountText(withInventory.taxPercent);
-      _settlementDays.text = withInventory.settlementDays?.toString() ?? '';
+      if (scope == _VoiceScope.unrestricted) {
+        _discountPercent.text = amountText(withInventory.discountPercent);
+        _discountAmount = withInventory.discountAmount;
+        _taxPercent.text = amountText(withInventory.taxPercent);
+        _settlementDays.text = withInventory.settlementDays?.toString() ?? '';
+      }
 
-      if (withInventory.items.isNotEmpty) {
-        // اگر چند قلم یکجا گفته شد، کامل‌های قبلی ثبت و آخری ردیف جاری است.
+      if (scope == _VoiceScope.customerOnly) {
+        // ویس مشتری فقط مشتری را پر می‌کند؛ اگر در همان گفته قلمی هم
+        // آمده باشد، وارد ردیف محصول نمی‌شود و برای محصول ویس جدا لازم است.
+      } else if (scope == _VoiceScope.singleRow) {
+        // هر محصول فقط یک ویس جدا دارد: از یک نشست فقط اولین قلم،
+        // آن هم فقط در ردیف جاری، اعمال می‌شود.
+        if (withInventory.items.isNotEmpty) {
+          _applyParsedItem(
+            withInventory.items.first,
+            provider,
+            preserveManualPrice: true,
+          );
+          _stage = _VoiceStage.row;
+        }
+      } else if (withInventory.items.isNotEmpty) {
+        // متن تایپی/اولیه می‌تواند چند قلم داشته باشد؛ کامل‌های قبلی
+        // ثبت و آخری ردیف جاری است. این مسیر ویس مرحله‌ای نیست.
         for (final item in withInventory.items.take(
           withInventory.items.length - 1,
         )) {
@@ -462,24 +507,44 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     _applyDraft(draft, provider);
   }
 
-  void _scheduleLiveFill() {
+  void _scheduleLiveFill({int? voiceSession}) {
     _liveParseTimer?.cancel();
     _autoTimer?.cancel();
     _liveParseTimer = Timer(const Duration(milliseconds: 180), () {
       if (!mounted) return;
+      // نتیجهٔ دیررس نشست قبلی نباید مرحلهٔ بعدی را پر کند.
+      if (voiceSession != null && voiceSession != _activeVoiceSession) return;
       final segment = _transcript.text.trim();
       if (segment.isEmpty) return;
       final provider = context.read<BusinessSuiteProvider>();
       final draft = AiService.parseInvoiceLivePartial(segment);
-      if (draft == null) {
+      final voiceStage = (voiceSession ?? _activeVoiceSession) == null
+          ? null
+          : _activeVoiceStage;
+      if (voiceStage == _VoiceStage.customer) {
+        setState(() {
+          if (draft != null && draft.customerName.isNotEmpty) {
+            _setCustomer(draft.customerName, provider);
+          } else {
+            _setCustomer(_customerNameFromSegment(segment), provider);
+          }
+        });
+      } else if (voiceStage == _VoiceStage.row) {
+        if (draft == null || draft.items.isEmpty) {
+          // نام محصول تنها ممکن است هنوز قلم کامل نسازد؛ در فیلد متن
+          // می‌ماند و با ادامهٔ همان ویس یا متن نهایی اعمال می‌شود.
+          _scheduleAuto();
+          return;
+        }
+        _applyDraft(draft, provider, scope: _VoiceScope.singleRow);
+        return;
+      } else if (draft == null) {
         if (_stage == _VoiceStage.customer) {
           setState(
             () => _setCustomer(_customerNameFromSegment(segment), provider),
           );
         }
       } else if (_stage == _VoiceStage.customer && draft.customerName.isEmpty) {
-        // در مرحلهٔ مشتری، گفتهٔ اول نام مشتری است؛ تجزیه‌گر ممکن است
-        // نام تنها را قلم ببیند، ولی نباید مشتری را گم کند.
         setState(
           () => _setCustomer(_customerNameFromSegment(segment), provider),
         );
@@ -512,10 +577,12 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     }
     _autoTimer = Timer(const Duration(seconds: 2), () {
       if (!mounted || _parsing || _saving) return;
+      // مکث کامل شد: اول ویس همین مرحله استوپ و متن نهاییش اعمال
+      // می‌شود، بعد مرحله جلو می‌رود و میکروفون خاموش می‌ماند.
       if (_stage == _VoiceStage.customer) {
-        _confirmCustomer();
+        unawaited(_confirmCustomer());
       } else if (_current.isComplete) {
-        _registerCurrentRow();
+        unawaited(_registerCurrentRow());
       }
     });
   }
@@ -532,7 +599,12 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     _transcript.clear();
   }
 
-  void _confirmCustomer() {
+  Future<void> _confirmCustomer() async {
+    _autoTimer?.cancel();
+    // مشتری دریافت شد: ویس مشتری همین‌جا تمام می‌شود و به ردیف
+    // محصول ادامه پیدا نمی‌کند؛ برای محصول باید دوباره میکروفون زده شود.
+    await _stopVoiceSession();
+    if (!mounted) return;
     if (_customer.text.trim().isEmpty) {
       setState(() => _error = 'اول اسم مشتری را بگویید یا بنویسید.');
       return;
@@ -548,10 +620,14 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     _finishSegment();
     HapticFeedback.selectionClick();
     _scrollToCurrent();
-    _scheduleAuto();
   }
 
-  bool _registerCurrentRow() {
+  Future<bool> _registerCurrentRow() async {
+    _autoTimer?.cancel();
+    // هر محصول یک ویس جدا: پیش از ساخت ردیف بعدی، ضبط همین محصول
+    // استوپ و متن نهاییش فقط روی همین ردیف اعمال می‌شود.
+    await _stopVoiceSession();
+    if (!mounted) return false;
     final provider = context.read<BusinessSuiteProvider>();
     _applyInventory(_current, provider);
     if (!_current.isComplete) {
@@ -581,9 +657,13 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     return true;
   }
 
-  void _clearCurrentStage() {
+  Future<void> _clearCurrentStage() async {
     _autoTimer?.cancel();
     _liveParseTimer?.cancel();
+    // پاک‌کردن مرحله یعنی پایان ویس همان مرحله؛ متن نهایی دور ریخته
+    // می‌شود و به مرحلهٔ بعد نمی‌رود.
+    await _stopVoiceSession(parseFinal: false);
+    if (!mounted) return;
     final provider = context.read<BusinessSuiteProvider>();
     setState(() {
       _error = null;
@@ -626,42 +706,59 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   }
 
   Future<void> _toggleRecording() async {
+    if (_stoppingRecording || _parsing) return;
     if (_recording) {
-      await _stopRecording();
+      HapticFeedback.mediumImpact();
+      await _stopVoiceSession();
       return;
     }
+
+    // هر مرحله/محصول فقط با زدن دوبارهٔ میکروفون ویس تازه می‌گیرد؛
+    // هیچ نشست قبلی خودکار به مرحلهٔ بعد ادامه پیدا نمی‌کند.
     HapticFeedback.mediumImpact();
     _autoTimer?.cancel();
+    _liveParseTimer?.cancel();
+    final session = ++_nextVoiceSession;
+    final sessionStage = _stage;
     setState(() {
       _error = null;
       _elapsedSeconds = 0;
       _level.value = 0;
       _consumedRecognizerText = '';
+      _activeVoiceSession = session;
+      _activeVoiceStage = sessionStage;
     });
     final started = await _recognizer.start(
       onResult: (transcript, isFinal) {
-        if (!mounted) return;
+        // فقط نتیجهٔ همین نشست پذیرفته می‌شود؛ نتیجهٔ دیررس ویس
+        // مشتری/محصول قبلی وارد مرحلهٔ بعدی نمی‌شود.
+        if (!mounted || session != _activeVoiceSession) return;
         final segment = _segmentFromRecognizer(transcript);
         _transcript.value = TextEditingValue(
           text: segment,
           selection: TextSelection.collapsed(offset: segment.length),
         );
-        _autoTimer?.cancel();
-        _scheduleLiveFill();
+        if (!_stoppingRecording) {
+          _autoTimer?.cancel();
+          _scheduleLiveFill(voiceSession: session);
+        }
       },
       onLevel: (level) {
-        if (!mounted || !_recording) return;
+        if (!mounted || !_recording || session != _activeVoiceSession) return;
         _level.value = (_level.value * .55 + level * .45).clamp(0.0, 1.0);
-        // صدای واقعی یعنی کاربر هنوز حرف می‌زند؛ تایمر مکث از نو شروع شود.
+        // صدای واقعی یعنی کاربر هنوز حرف می‌زند؛ مکث دوثانیه‌ای
+        // از آخرین صدا دوباره شمرده می‌شود، نه اینکه حذف شود.
         final now = DateTime.now();
         if (level > .18 &&
             now.difference(_lastTimerReset).inMilliseconds > 500) {
           _lastTimerReset = now;
-          _autoTimer?.cancel();
+          _scheduleAuto();
         }
       },
       onError: (errorFa) {
-        if (!mounted) return;
+        if (!mounted || session != _activeVoiceSession) return;
+        _activeVoiceSession = null;
+        _activeVoiceStage = null;
         setState(() {
           _error = errorFa;
           _recording = false;
@@ -669,34 +766,87 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
         });
         _timer?.cancel();
         _levelFallbackTimer?.cancel();
+        _levelCheckTimer?.cancel();
       },
     );
     if (!mounted) return;
-    if (started) {
+    if (started && session == _activeVoiceSession) {
       setState(() => _recording = true);
       _startTimers(simulatedLevel: false);
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
-        if (mounted && _recording && !_recognizer.levelIsReal) {
+      _levelCheckTimer?.cancel();
+      _levelCheckTimer = Timer(const Duration(milliseconds: 900), () {
+        if (mounted &&
+            _recording &&
+            session == _activeVoiceSession &&
+            !_recognizer.levelIsReal) {
           _startTimers(simulatedLevel: true);
         }
+      });
+    } else if (session == _activeVoiceSession) {
+      _activeVoiceSession = null;
+      _activeVoiceStage = null;
+      setState(() {
+        _recording = false;
+        _level.value = 0;
       });
     }
   }
 
-  Future<void> _stopRecording() async {
-    HapticFeedback.mediumImpact();
-    _liveParseTimer?.cancel();
-    await _recognizer.stop();
-    _timer?.cancel();
-    _levelFallbackTimer?.cancel();
-    if (!mounted) return;
-    setState(() {
-      _recording = false;
-      _level.value = 0;
+  /// پایان قطعی ویس مرحلهٔ جاری.
+  ///
+  /// در طول [VoiceRecognizerContract.stop] متن نهایی همان نشست هنوز
+  /// پذیرفته می‌شود؛ بعد نشست باطل، حلقه خاموش و متن فقط روی همان
+  /// مشتری/ردیف اعمال می‌شود. مرحلهٔ بعد تا زدن میکروفون خاموش است.
+  Future<void> _stopVoiceSession({bool parseFinal = true}) {
+    final running = _stopVoiceFuture;
+    if (running != null) return running;
+    if (!_recording && _activeVoiceSession == null) {
+      return Future<void>.value();
+    }
+    final future = _stopVoiceSessionInternal(parseFinal: parseFinal);
+    _stopVoiceFuture = future;
+    return future.whenComplete(() {
+      if (identical(_stopVoiceFuture, future)) _stopVoiceFuture = null;
     });
+  }
+
+  Future<void> _stopVoiceSessionInternal({required bool parseFinal}) async {
+    final session = _activeVoiceSession;
+    final sessionStage = _activeVoiceStage ?? _stage;
+    _autoTimer?.cancel();
+    _liveParseTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _stoppingRecording = true;
+        _level.value = 0;
+      });
+    }
+    try {
+      await _recognizer.stop();
+    } finally {
+      _timer?.cancel();
+      _levelFallbackTimer?.cancel();
+      _levelCheckTimer?.cancel();
+      if (session == _activeVoiceSession) {
+        _activeVoiceSession = null;
+        _activeVoiceStage = null;
+      }
+      if (mounted) {
+        setState(() {
+          _recording = false;
+          _stoppingRecording = false;
+          _level.value = 0;
+        });
+      } else {
+        _recording = false;
+        _stoppingRecording = false;
+      }
+    }
+    if (!mounted || !parseFinal) return;
+
     final segment = _transcript.text.trim();
     if (segment.isEmpty) {
-      if (_stage == _VoiceStage.customer && _customer.text.isEmpty) {
+      if (sessionStage == _VoiceStage.customer && _customer.text.isEmpty) {
         setState(
           () => _error =
               'متنی از صدا ساخته نشد؛ نزدیک میکروفون صحبت کنید و اگر کتابخانهٔ تبدیل ویس به متن را دانلود نکرده‌اید، اول آن را دانلود کنید.',
@@ -705,10 +855,13 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       _scheduleAuto();
       return;
     }
-    await _parseSegmentFinal(segment);
+    await _parseSegmentFinal(segment, sessionStage: sessionStage);
   }
 
-  Future<void> _parseSegmentFinal(String segment) async {
+  Future<void> _parseSegmentFinal(
+    String segment, {
+    required _VoiceStage sessionStage,
+  }) async {
     if (_parsing) return;
     final provider = context.read<BusinessSuiteProvider>();
     setState(() {
@@ -723,26 +876,25 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     draft ??= AiService.parseInvoiceLivePartial(segment);
     if (!mounted) return;
     setState(() => _parsing = false);
-    if (draft == null) {
-      if (_stage == _VoiceStage.customer) {
-        setState(
-          () => _setCustomer(_customerNameFromSegment(segment), provider),
-        );
-        _scheduleAuto();
-      } else {
-        setState(
-          () => _error =
-              'از این متن قلمی ساخته نشد؛ مثلاً بگویید: «۲ عدد دریل شارژی تسکو، پنج میلیون تومان».',
-        );
-      }
-      return;
-    }
-    if (_stage == _VoiceStage.customer && draft.customerName.isEmpty) {
-      setState(() => _setCustomer(_customerNameFromSegment(segment), provider));
+    if (sessionStage == _VoiceStage.customer) {
+      setState(() {
+        if (draft != null && draft.customerName.isNotEmpty) {
+          _setCustomer(draft.customerName, provider);
+        } else {
+          _setCustomer(_customerNameFromSegment(segment), provider);
+        }
+      });
       _scheduleAuto();
       return;
     }
-    _applyDraft(draft, provider);
+    if (draft == null || draft.items.isEmpty) {
+      setState(
+        () => _error =
+            'از این متن قلمی ساخته نشد؛ مثلاً بگویید: «۲ عدد دریل شارژی تسکو، پنج میلیون تومان».',
+      );
+      return;
+    }
+    _applyDraft(draft, provider, scope: _VoiceScope.singleRow);
   }
 
   ParsedInvoiceDraft _currentDraft({bool includeCurrent = true}) {
@@ -769,8 +921,13 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   Future<void> _saveFinal() async {
     if (_saving) return;
     _autoTimer?.cancel();
-    if (_registered.isEmpty && _current.isComplete) {
-      if (!_registerCurrentRow()) return;
+    // ثبت نهایی هم ویس مرحلهٔ جاری را اول تمام می‌کند تا متن نهایی
+    // همان محصول پیش از ذخیره اعمال شود و ضبط ادامه پیدا نکند.
+    await _stopVoiceSession();
+    if (!mounted) return;
+    _autoTimer?.cancel();
+    if (_current.isComplete) {
+      if (!await _registerCurrentRow()) return;
     }
     if (_registered.isEmpty) {
       setState(() => _error = 'اول حداقل یک قلم کامل ثبت کنید.');
@@ -784,20 +941,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     if (_current.hasAnyData && !_current.isComplete) {
       setState(() {
         _priceMissing = parseAmount(_current.price.text) <= 0;
-        _error = 'ردیف جاری کامل نیست؛ کاملش کنید یا با سطل آشغال پاکش کنید.';
+        _error =
+            'ردیف جاری کامل نیست؛ کاملش کنید یا با دکمهٔ دوباره از اول شروع کنید.';
       });
       if (_priceMissing) _current.priceFocus.requestFocus();
       return;
-    }
-    if (_recording) {
-      await _recognizer.stop();
-      _timer?.cancel();
-      _levelFallbackTimer?.cancel();
-      if (!mounted) return;
-      setState(() {
-        _recording = false;
-        _level.value = 0;
-      });
     }
     setState(() => _saving = true);
     await widget.onSave(_currentDraft(includeCurrent: false));
@@ -907,7 +1055,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
               Expanded(
                 child: FilledButton.icon(
                   key: const ValueKey('voice-customer-confirm'),
-                  onPressed: _confirmCustomer,
+                  onPressed: () => unawaited(_confirmCustomer()),
                   style: FilledButton.styleFrom(
                     backgroundColor: BizColors.lime,
                     foregroundColor: BizColors.onLime,
@@ -928,7 +1076,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
                 ),
               ),
               const SizedBox(width: 10),
-              _trashButton(),
+              _redoButton(),
             ],
           ),
           const SizedBox(height: 8),
@@ -1011,14 +1159,14 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
         _currentRowCard(provider),
         SizedBox(
           height: 62,
-          child: _swipeDy <= -48
+          child: _swipeDy <= -_rowSwipeThreshold
               ? Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Center(
                     child: IconButton.filled(
                       key: const ValueKey('voice-row-plus'),
                       tooltip: 'ثبت ردیف',
-                      onPressed: _registerCurrentRow,
+                      onPressed: () => unawaited(_registerCurrentRow()),
                       style: IconButton.styleFrom(
                         backgroundColor: BizColors.lime,
                         foregroundColor: BizColors.onLime,
@@ -1084,8 +1232,12 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
             ),
           ),
           TextButton.icon(
-            onPressed: () {
+            onPressed: () async {
               _autoTimer?.cancel();
+              await _stopVoiceSession();
+              if (!mounted) return;
+              _autoTimer?.cancel();
+              _finishSegment();
               setState(() => _stage = _VoiceStage.customer);
             },
             icon: const HugeIcon(
@@ -1154,7 +1306,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
             ),
             IconButton(
               tooltip: 'ویرایش قلم',
-              onPressed: () => _editRegistered(provider, index),
+              onPressed: () => unawaited(_editRegistered(provider, index)),
               icon: HugeIcon(
                 icon: HugeIcons.strokeRoundedEdit02,
                 size: 18,
@@ -1179,12 +1331,19 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     );
   }
 
-  void _editRegistered(BusinessSuiteProvider provider, int index) {
+  Future<void> _editRegistered(
+    BusinessSuiteProvider provider,
+    int index,
+  ) async {
+    _autoTimer?.cancel();
+    await _stopVoiceSession();
+    if (!mounted || index >= _registered.length) return;
     _autoTimer?.cancel();
     if (_current.hasAnyData) {
       if (!_current.isComplete) {
         setState(
-          () => _error = 'اول ردیف جاری را کامل یا با سطل آشغال پاک کنید.',
+          () => _error =
+              'اول ردیف جاری را کامل یا با دکمهٔ دوباره از اول شروع کنید.',
         );
         return;
       }
@@ -1192,13 +1351,13 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     } else {
       _current.dispose();
     }
+    _finishSegment();
     setState(() {
       _current = _registered.removeAt(index);
       _priceMissing = false;
       _error = null;
     });
     _scrollToCurrent();
-    _scheduleAuto();
   }
 
   void _swipeDown(PointerDownEvent event) {
@@ -1212,17 +1371,17 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   void _swipeMove(PointerMoveEvent event) {
     if (!_current.isComplete || !_swiping || _swipeStartY == null) return;
     setState(() {
-      _swipeDy = (event.position.dy - _swipeStartY!).clamp(-120.0, 0.0);
+      _swipeDy = (event.position.dy - _swipeStartY!).clamp(-_rowSwipeMax, 0.0);
     });
   }
 
   void _swipeEnd() {
     if (!_current.isComplete) return;
-    final shouldRegister = _swipeDy <= -48;
+    final shouldRegister = _swipeDy <= -_rowSwipeThreshold;
     _swipeStartY = null;
     setState(() => _swiping = false);
     if (shouldRegister) {
-      _registerCurrentRow();
+      unawaited(_registerCurrentRow());
     } else {
       setState(() => _swipeDy = 0);
       _scheduleAuto();
@@ -1609,30 +1768,30 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     );
   }
 
-  Widget _trashButton() {
+  Widget _redoButton() {
     final pal = context.pal;
     return IconButton.outlined(
-      key: const ValueKey('voice-trash'),
+      key: const ValueKey('voice-redo'),
       tooltip: _stage == _VoiceStage.customer
-          ? 'پاک کردن مشتری'
-          : 'پاک کردن ردیف جاری',
-      onPressed: _clearCurrentStage,
+          ? 'دوباره از اول مشتری'
+          : 'دوباره از اول ردیف جاری',
+      onPressed: () => unawaited(_clearCurrentStage()),
       style: IconButton.styleFrom(
         fixedSize: const Size.square(52),
         side: BorderSide(color: pal.border),
         backgroundColor: pal.surface,
       ),
       icon: HugeIcon(
-        icon: HugeIcons.strokeRoundedDelete02,
-        size: 21,
-        color: pal.danger,
+        icon: HugeIcons.strokeRoundedRedo,
+        size: 22,
+        color: pal.isDark ? BizColors.lime : BizColors.limeDeep,
       ),
     );
   }
 
   Widget _bottomBar(BusinessSuiteProvider provider) {
     final pal = context.pal;
-    final ringState = _parsing
+    final ringState = _parsing || _stoppingRecording
         ? VoiceRingState.processing
         : _recording
         ? VoiceRingState.listening
@@ -1640,7 +1799,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
         decoration: BoxDecoration(
           color: pal.background.withValues(alpha: .96),
           border: Border(top: BorderSide(color: pal.border)),
@@ -1651,7 +1810,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _trashButton(),
+                _redoButton(),
                 const SizedBox(width: 9),
                 Expanded(
                   child: TextField(
@@ -1665,9 +1824,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
                     },
                     onSubmitted: (_) {
                       if (_stage == _VoiceStage.customer) {
-                        _confirmCustomer();
+                        unawaited(_confirmCustomer());
                       } else if (_current.isComplete) {
-                        _registerCurrentRow();
+                        unawaited(_registerCurrentRow());
                       }
                     },
                     style: vazir(
@@ -1707,10 +1866,14 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
                 const SizedBox(width: 8),
                 Semantics(
                   button: true,
-                  label: _recording ? 'توقف ضبط' : 'شروع ضبط',
+                  label: _recording && !_stoppingRecording
+                      ? 'توقف ضبط'
+                      : 'شروع ضبط',
                   child: GestureDetector(
                     key: const ValueKey('voice-ring-button'),
-                    onTap: _parsing ? null : _toggleRecording,
+                    onTap: _parsing || _stoppingRecording
+                        ? null
+                        : _toggleRecording,
                     child: VoiceRing(
                       state: ringState,
                       level: _level,
@@ -1729,7 +1892,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
                                 : BizColors.limeDeep,
                           ),
                         ),
-                        child: _recording
+                        child: _recording && !_stoppingRecording
                             ? Container(
                                 width: 18,
                                 height: 18,
@@ -1753,18 +1916,23 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              _parsing
-                  ? 'در حال پردازش…'
-                  : _recording
-                  ? 'در حال شنیدن…  $_timerText'
-                  : _recognizer.supported
-                  ? 'بگو، فاکتورش می‌کنم'
-                  : 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بنویسید.',
-              key: const ValueKey('voice-status'),
-              style: vazir(11.5, pal.textMuted, weight: FontWeight.w700),
-            ),
+            const SizedBox(height: 10),
+            if (_parsing || _stoppingRecording || _recording)
+              Text(
+                _parsing || _stoppingRecording
+                    ? 'در حال پردازش…'
+                    : 'در حال شنیدن…  $_timerText',
+                key: const ValueKey('voice-status'),
+                style: vazir(11.5, pal.textMuted, weight: FontWeight.w700),
+              )
+            else if (!_recognizer.supported)
+              Text(
+                'تشخیص گفتار اینجا در دسترس نیست؛ متن را بنویسید.',
+                key: const ValueKey('voice-status'),
+                style: vazir(11.5, pal.textMuted, weight: FontWeight.w700),
+              )
+            else
+              const SizedBox(key: ValueKey('voice-status'), height: 10),
             if (_registered.isNotEmpty || _current.isComplete) ...[
               const SizedBox(height: 9),
               FilledButton.icon(

@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'voice_recognizer_contract.dart';
+
 /// تشخیص گفتار فارسی مرورگر (Web Speech API) + سطح واقعی صدای
 /// میکروفون از AnalyserNode. اگر سطح صدا در دسترس نباشد،
 /// [levelIsReal] نادرست می‌ماند و رابط کاربری سطح تخمینی را
 /// فقط هنگام ضبط و با برچسب روشن نشان می‌دهد.
-class VoiceRecognizer {
+class VoiceRecognizer implements VoiceRecognizerContract {
   JSObject? _recognition;
   Timer? _restartTimer;
   bool _wantRecognition = false;
@@ -20,8 +22,10 @@ class VoiceRecognizer {
     return globalContext.getProperty('DataDateTinyAsr'.toJS) as JSObject?;
   }
 
+  @override
   bool get tinyAsrSupported => _tinyBridge != null;
 
+  @override
   Future<String> tinyAsrStatus() async {
     final bridge = _tinyBridge;
     if (bridge == null) return 'unsupported';
@@ -33,6 +37,7 @@ class VoiceRecognizer {
     }
   }
 
+  @override
   Future<bool> downloadTinyAsr(
     void Function(double progress) onProgress,
   ) async {
@@ -50,12 +55,15 @@ class VoiceRecognizer {
     }
   }
 
+  @override
   bool get supported =>
       globalContext.hasProperty('SpeechRecognition'.toJS).toDart ||
       globalContext.hasProperty('webkitSpeechRecognition'.toJS).toDart;
 
+  @override
   bool get levelIsReal => _levelIsReal;
 
+  @override
   Future<bool> start({
     required void Function(String transcript, bool isFinal) onResult,
     required void Function(double level) onLevel,
@@ -193,6 +201,7 @@ class VoiceRecognizer {
     return true;
   }
 
+  @override
   Future<void> stop() async {
     if (_usingTinyAsr) {
       _usingTinyAsr = false;

@@ -7,11 +7,33 @@ import 'package:datetime/features/business/ai_service.dart';
 import 'package:datetime/features/business/business_models.dart';
 import 'package:datetime/features/business/business_provider.dart';
 import 'package:datetime/features/business/voice_invoice_panel.dart';
+import 'package:datetime/features/business/voice_recognizer_contract.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+
+class _SupportedRecognizer implements VoiceRecognizerContract {
+  @override
+  bool get supported => true;
+  @override
+  bool get levelIsReal => true;
+  @override
+  bool get tinyAsrSupported => false;
+  @override
+  Future<String> tinyAsrStatus() async => 'unsupported';
+  @override
+  Future<bool> downloadTinyAsr(void Function(double) onProgress) async => false;
+  @override
+  Future<bool> start({
+    required void Function(String, bool) onResult,
+    required void Function(double) onLevel,
+    required void Function(String) onError,
+  }) async => true;
+  @override
+  Future<void> stop() async {}
+}
 
 Future<void> _fonts(WidgetTester tester) async {
   await tester.runAsync(() async {
@@ -72,6 +94,7 @@ Future<void> _pump(
     initialTranscript: initialTranscript,
     autoParseOnInit: autoParse,
     tinyAsrStatusOverride: 'downloaded',
+    recognizerOverride: _SupportedRecognizer(),
     onSave: (draft) async => onSave?.call(draft),
     onEditManual: (_) {},
   );
@@ -134,7 +157,7 @@ void main() {
       find.byKey(const ValueKey('voice-customer-confirm')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('voice-trash')), findsWidgets);
+    expect(find.byKey(const ValueKey('voice-redo')), findsWidgets);
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('ردیف ۱'), findsOneWidget);
@@ -221,7 +244,7 @@ void main() {
     expect(find.text('ردیف ۲'), findsOneWidget);
   });
 
-  testWidgets('سطل آشغال ردیف جاری را پاک می‌کند و ثبت نهایی گیت دارد', (
+  testWidgets('دکمه دوباره ردیف جاری را از اول می‌کند و ثبت نهایی گیت دارد', (
     tester,
   ) async {
     ParsedInvoiceDraft? saved;
@@ -232,7 +255,7 @@ void main() {
       onSave: (draft) => saved = draft,
     );
     expect(find.byKey(const ValueKey('voice-final-save')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('voice-trash')).last);
+    await tester.tap(find.byKey(const ValueKey('voice-redo')).last);
     await tester.pump();
     expect(_fieldWith('دریل شارژی تسکو'), findsNothing);
     expect(find.byKey(const ValueKey('voice-final-save')), findsNothing);
