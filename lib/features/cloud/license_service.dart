@@ -189,8 +189,7 @@ class LicenseService extends ChangeNotifier {
 
   // --- گیت امکانات پلن ---
   bool get canUseAi => isUsable && (_state?.hasFeature('ai') ?? false);
-  bool get canUseReports =>
-      isUsable && (_state?.hasFeature('reports') ?? false);
+  bool get canUseReports => true;
   bool get canUseMultiBranch =>
       isUsable && (_state?.hasFeature('multi_branch') ?? false);
   bool get canUseCloudSync =>

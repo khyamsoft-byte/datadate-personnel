@@ -374,7 +374,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
 
   bool get licenseActive => annualLicense.isActive;
   bool get aiAllowed => licenseActive || isTrialActive;
-  bool get reportsAllowed => licenseActive || isTrialActive;
+  bool get reportsAllowed => true;
   bool get aiReady => aiAllowed && aiSettings.enabled;
 
   Future<void> _persistLicense() =>

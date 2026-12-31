@@ -114,7 +114,9 @@ class _LicensePageState extends State<LicensePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 CloudEntrance(
-                    index: 0, child: CloudOfflineBanner(store: _store)),
+                  index: 0,
+                  child: CloudOfflineBanner(store: _store),
+                ),
                 const SizedBox(height: 16),
                 if (_license.hasLicense) ...[
                   CloudEntrance(index: 1, child: _licenseCard(pal)),
@@ -172,8 +174,11 @@ class _LicensePageState extends State<LicensePage> {
             Text(
               'کلید لایسنسی را که هنگام خرید دریافت کرده‌اید وارد کنید تا امکانات پلن شما فعال شود.',
               textAlign: TextAlign.center,
-              style:
-                  TextStyle(fontSize: 12.5, color: pal.textSecondary, height: 1.8),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: pal.textSecondary,
+                height: 1.8,
+              ),
             ),
             const SizedBox(height: 18),
             Directionality(
@@ -191,8 +196,7 @@ class _LicensePageState extends State<LicensePage> {
             if (!_store.hasConfig) ...[
               const SizedBox(height: 14),
               CloudErrorView(
-                message:
-                    'برای بررسی لایسنس، ابتدا اتصال ابری را تنظیم کنید.',
+                message: 'برای بررسی لایسنس، ابتدا اتصال ابری را تنظیم کنید.',
                 onRetry: () => context.push('/cloud-settings'),
               ),
             ],
@@ -210,7 +214,11 @@ class _LicensePageState extends State<LicensePage> {
             Text(
               'لایسنس روی همین دستگاه ثبت می‌شود و تا ۷ روز بدون اینترنت هم معتبر می‌ماند.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11.5, color: pal.textMuted, height: 1.7),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: pal.textMuted,
+                height: 1.7,
+              ),
             ),
           ],
         ),
@@ -288,8 +296,10 @@ class _LicensePageState extends State<LicensePage> {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -315,8 +325,8 @@ class _LicensePageState extends State<LicensePage> {
                 state.expiresAt == null
                     ? 'بدون انقضا'
                     : days != null && days < 0
-                        ? 'منقضی شده'
-                        : '${FaNum.ofInt(days ?? 0)} روز مانده',
+                    ? 'منقضی شده'
+                    : '${FaNum.ofInt(days ?? 0)} روز مانده',
                 'اعتبار لایسنس',
               ),
               _heroStat(
@@ -347,9 +357,10 @@ class _LicensePageState extends State<LicensePage> {
               child: Row(
                 children: [
                   HugeIcon(
-                      icon: HugeIcons.strokeRoundedAlert01,
-                      size: 20,
-                      color: pal.warning),
+                    icon: HugeIcons.strokeRoundedAlert01,
+                    size: 20,
+                    color: pal.warning,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -357,7 +368,10 @@ class _LicensePageState extends State<LicensePage> {
                           ? 'اعتبار لایسنس تمام شده است؛ برای ادامه استفاده از امکانات پلن، آن را تمدید کنید.'
                           : 'اعتبار لایسنس رو به پایان است (${FaNum.ofInt(days ?? 0)} روز مانده)؛ پیش از انقضا تمدید کنید.',
                       style: const TextStyle(
-                          fontSize: 12.5, color: Colors.white, height: 1.7),
+                        fontSize: 12.5,
+                        color: Colors.white,
+                        height: 1.7,
+                      ),
                     ),
                   ),
                 ],
@@ -369,7 +383,9 @@ class _LicensePageState extends State<LicensePage> {
             Text(
               'مهلت آفلاین تمام شده است؛ برای ادامه، یک‌بار آنلاین اعتبارسنجی کنید.',
               style: TextStyle(
-                  fontSize: 12, color: Colors.white.withValues(alpha: 0.85)),
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
             ),
           ],
         ],
@@ -378,7 +394,11 @@ class _LicensePageState extends State<LicensePage> {
   }
 
   Widget _heroStat(
-      AppPalette pal, List<List<dynamic>> icon, String value, String label) {
+    AppPalette pal,
+    List<List<dynamic>> icon,
+    String value,
+    String label,
+  ) {
     return Expanded(
       child: Column(
         children: [
@@ -387,13 +407,18 @@ class _LicensePageState extends State<LicensePage> {
           Text(
             value,
             style: const TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
-                fontSize: 11, color: Colors.white.withValues(alpha: 0.7)),
+              fontSize: 11,
+              color: Colors.white.withValues(alpha: 0.7),
+            ),
           ),
         ],
       ),
@@ -410,8 +435,8 @@ class _LicensePageState extends State<LicensePage> {
       ),
       (
         HugeIcons.strokeRoundedChartLineData01,
-        'گزارش‌های پیشرفته',
-        'تحلیل عملکرد پرسنل و فروش',
+        'گزارش‌ها',
+        'تحلیل عملکرد پرسنل و فروش، بدون نیاز به لایسنس',
         _license.canUseReports,
       ),
       (
@@ -534,7 +559,10 @@ class _LicensePageState extends State<LicensePage> {
                     Text(
                       'پس از تمدید، «اعتبارسنجی دوباره» را بزنید تا اعتبار جدید اعمال شود.',
                       style: TextStyle(
-                          fontSize: 11.5, color: pal.textMuted, height: 1.7),
+                        fontSize: 11.5,
+                        color: pal.textMuted,
+                        height: 1.7,
+                      ),
                     ),
                   ],
                 ),

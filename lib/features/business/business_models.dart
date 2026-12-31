@@ -11,11 +11,11 @@ enum SubscriptionPlan {
     'حضور و غیاب با QR',
     'شیفت و درخواست مرخصی',
     'حداکثر ۵ پرسنل',
+    'گزارش‌ها و خروجی CSV و Excel',
   ]),
   pro('حرفه‌ای', 490000, [
     'همه امکانات پایه',
     'دستیار هوش مصنوعی',
-    'گزارش‌های پیشرفته و خروجی CSV',
     'حقوق و پورسانت خودکار',
     'پرسنل نامحدود',
   ]),
@@ -32,7 +32,7 @@ enum SubscriptionPlan {
   final List<String> features;
 
   bool get aiAllowed => this != SubscriptionPlan.basic;
-  bool get reportsAllowed => this != SubscriptionPlan.basic;
+  bool get reportsAllowed => true;
 
   static SubscriptionPlan fromKey(String? key) => values.firstWhere(
     (p) => p.name == key,

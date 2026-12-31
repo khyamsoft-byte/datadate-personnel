@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -28,30 +27,6 @@ class BusinessReportsPage extends StatelessWidget {
 
     if (!provider.loaded) {
       return const BizScaffold(title: 'گزارش‌ها', body: BizSkeletonList());
-    }
-
-    if (!provider.reportsAllowed) {
-      return BizScaffold(
-        title: 'گزارش‌ها',
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const BizHero(
-              title: 'گزارش‌های پیشرفته',
-              subtitle: 'با لایسنس سالانه یا دورهٔ آزمایشی فعال است.',
-              trailing: Biz3dIcon('reports', size: 88),
-            ),
-            BizEmptyState(
-              icon3d: 'license',
-              title: 'گزارش‌ها هنوز فعال نشده‌اند',
-              message:
-                  'با دورهٔ آزمایشی یا لایسنس سالانه، گزارش فروش، حقوق و حضور و خروجی CSV و Excel باز می‌شود.',
-              actionLabel: 'مشاهده پلن‌ها',
-              onAction: () => context.push('/subscription'),
-            ),
-          ],
-        ),
-      );
     }
 
     // فروش ۷ روز اخیر بر اساس تاریخ صدور فاکتور.
