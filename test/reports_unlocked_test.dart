@@ -81,7 +81,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('reports are allowed without license, trial, or paid plan', () {
+  test('all features are allowed without license, trial, or paid plan', () {
     final provider = BusinessSuiteProvider();
 
     expect(provider.licenseActive, isFalse);
@@ -89,9 +89,13 @@ void main() {
     expect(provider.reportsAllowed, isTrue);
     expect(SubscriptionPlan.basic.reportsAllowed, isTrue);
     expect(LicenseService.instance.canUseReports, isTrue);
-    // Unrelated paid gates stay closed.
-    expect(provider.aiAllowed, isFalse);
-    expect(SubscriptionPlan.basic.aiAllowed, isFalse);
+    expect(provider.aiAllowed, isTrue);
+    expect(SubscriptionPlan.basic.aiAllowed, isTrue);
+    expect(LicenseService.instance.canUseAi, isTrue);
+    expect(LicenseService.instance.canUseMultiBranch, isTrue);
+    expect(LicenseService.instance.canUseCloudSync, isTrue);
+    expect(LicenseService.instance.hasFeature('anything'), isTrue);
+    expect(LicenseService.instance.maxPersonnel, isNull);
   });
 
   testWidgets('reports page renders content with no license and no trial', (
@@ -103,27 +107,85 @@ void main() {
     addTearDown(tester.view.reset);
 
     final provider = BusinessSuiteProvider()..loaded = true;
+    provider.invoices = [
+      Invoice(
+        id: 'report-1',
+        number: '1',
+        customerName: 'مشتری گزارش',
+        customerId: 'customer-report',
+        items: const [
+          InvoiceItem(id: 'item-1', name: 'خدمت', unitPrice: 10000000),
+        ],
+        payments: [
+          InvoicePayment(id: 'pay-1', amount: 6000000, date: DateTime.now()),
+        ],
+        issuedAt: DateTime.now(),
+      ),
+    ];
     expect(provider.trialStartedAt, isNull);
     expect(provider.licenseActive, isFalse);
 
     final lightKey = GlobalKey();
     await tester.pumpWidget(_app(lightKey, provider, AppPalette.light));
     await tester.pump(const Duration(milliseconds: 300));
+    provider.invoices = [
+      Invoice(
+        id: 'report-1',
+        number: '1',
+        customerName: 'مشتری گزارش',
+        customerId: 'customer-report',
+        items: const [
+          InvoiceItem(id: 'item-1', name: 'خدمت', unitPrice: 10000000),
+        ],
+        payments: [
+          InvoicePayment(id: 'pay-1', amount: 6000000, date: DateTime.now()),
+        ],
+        issuedAt: DateTime.now(),
+      ),
+    ];
+    provider.notifyListeners();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('گزارش‌های کسب‌وکار'), findsOneWidget);
     expect(find.text('نمای کلی کسب‌وکار'), findsOneWidget);
     expect(find.text('گزارش‌ها هنوز فعال نشده‌اند'), findsNothing);
     expect(find.text('مشاهده پلن‌ها'), findsNothing);
+    await _capture(tester, lightKey, 'ui-preview/98-reports-compact-top-light.png');
+    await tester.ensureVisible(find.text('ترکیب دریافت‌ها', skipOffstage: false));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('دریافت‌شده'), findsWidgets);
+    expect(find.text('مانده طلب'), findsWidgets);
+    expect(find.textContaining('۶۰'), findsOneWidget);
+    expect(find.textContaining('۴۰'), findsOneWidget);
     await _capture(
       tester,
       lightKey,
-      'ui-preview/96-reports-unlocked-light.png',
+      'ui-preview/97-reports-compact-donut-light.png',
     );
 
     final darkKey = GlobalKey();
     await tester.pumpWidget(_app(darkKey, provider, AppPalette.dark));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('نمای کلی کسب‌وکار'), findsOneWidget);
-    await _capture(tester, darkKey, 'ui-preview/96-reports-unlocked-dark.png');
+    await tester.ensureVisible(find.text('ترکیب دریافت‌ها', skipOffstage: false));
+    await tester.pump(const Duration(milliseconds: 300));
+    await _capture(
+      tester,
+      darkKey,
+      'ui-preview/97-reports-compact-donut-dark.png',
+    );
+  });
+
+  testWidgets('donut shows Persian empty state with no invoice data', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final provider = BusinessSuiteProvider()..loaded = true;
+    await tester.pumpWidget(_app(GlobalKey(), provider, AppPalette.light));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('داده‌ای برای چارت دایره‌ای نیست'), findsOneWidget);
   });
 }

@@ -93,7 +93,7 @@ class BusinessReportsPage extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.55,
+            childAspectRatio: 2.05,
             children: [
               _stat(context, 'فروش کل', provider.totalSales, money: true),
               _stat(
@@ -123,7 +123,7 @@ class BusinessReportsPage extends StatelessWidget {
                         'با صدور اولین فاکتور، نمودار فروش اینجا ساخته می‌شود.',
                   )
                 : SizedBox(
-                    height: 220,
+                    height: 184,
                     child: BarChart(
                       BarChartData(
                         maxY: maxSales <= 0 ? 1 : maxSales * 1.2,
@@ -131,6 +131,7 @@ class BusinessReportsPage extends StatelessWidget {
                         alignment: BarChartAlignment.spaceAround,
                         gridData: FlGridData(
                           show: true,
+                          horizontalInterval: maxSales <= 0 ? 1 : maxSales / 3,
                           drawVerticalLine: false,
                           getDrawingHorizontalLine: (_) =>
                               FlLine(color: pal.border, strokeWidth: .7),
@@ -146,7 +147,7 @@ class BusinessReportsPage extends StatelessWidget {
                           leftTitles: AxisTitles(
                             sideTitles: SideTitles(
                               showTitles: true,
-                              reservedSize: 52,
+                              reservedSize: 46,
                               getTitlesWidget: (value, _) => Text(
                                 Fmt.compactMoneyShort(value),
                                 style: vazir(9.5, pal.textMuted),
@@ -198,7 +199,7 @@ class BusinessReportsPage extends StatelessWidget {
                               barRods: [
                                 BarChartRodData(
                                   toY: salesByDay[i].toDouble(),
-                                  width: 20,
+                                  width: 18,
                                   borderRadius: const BorderRadius.vertical(
                                     top: Radius.circular(8),
                                   ),
@@ -220,6 +221,8 @@ class BusinessReportsPage extends StatelessWidget {
                     ),
                   ),
           ),
+          const SectionTitle('ترکیب دریافت‌ها'),
+          BizCard(child: _collectionDonut(context, provider)),
           const SectionTitle('خلاصه عملیاتی'),
           BizCard(
             child: Column(
@@ -321,6 +324,122 @@ class BusinessReportsPage extends StatelessWidget {
     );
   }
 
+  Widget _collectionDonut(
+    BuildContext context,
+    BusinessSuiteProvider provider,
+  ) {
+    final pal = context.pal;
+    final collected = math.max<num>(0, provider.totalCollected).toDouble();
+    final receivable = math.max<num>(0, provider.totalReceivable).toDouble();
+    final total = collected + receivable;
+    if (total <= 0) {
+      return const BizEmptyState(
+        icon3d: 'reports',
+        title: 'داده‌ای برای چارت دایره‌ای نیست',
+        message:
+            'با ثبت اولین فاکتور، سهم دریافت‌شده و مانده طلب اینجا نمایش داده می‌شود.',
+      );
+    }
+
+    final items = <({String label, double value, Color color})>[
+      (label: 'دریافت‌شده', value: collected, color: BizColors.limeDeep),
+      (label: 'مانده طلب', value: receivable, color: pal.warning),
+    ];
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 132,
+          height: 132,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PieChart(
+                PieChartData(
+                  startDegreeOffset: -90,
+                  sectionsSpace: 3,
+                  centerSpaceRadius: 38,
+                  pieTouchData: PieTouchData(enabled: true),
+                  sections: [
+                    for (final item in items)
+                      if (item.value > 0)
+                        PieChartSectionData(
+                          value: item.value,
+                          color: item.color,
+                          radius: 25,
+                          showTitle: false,
+                        ),
+                  ],
+                ),
+                duration: const Duration(milliseconds: 650),
+                curve: Curves.easeOutCubic,
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('جمع فاکتورها', style: vazir(10.5, pal.textSecondary)),
+                  Text(
+                    Fmt.compactMoneyShort(total),
+                    style: lalezar(16, pal.textPrimary),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final item in items) ...[
+                Row(
+                  children: [
+                    Container(
+                      width: 11,
+                      height: 11,
+                      decoration: BoxDecoration(
+                        color: item.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        style: vazir(
+                          12.5,
+                          pal.textPrimary,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${FaNum.convert((item.value / total * 100).toStringAsFixed(0))}٪',
+                      style: vazir(
+                        12.5,
+                        pal.textPrimary,
+                        weight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 19, top: 2),
+                  child: Text(
+                    Fmt.money(item.value),
+                    style: vazir(11.5, pal.textSecondary),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _exportRow(
     BuildContext context, {
     required String title,
@@ -373,7 +492,7 @@ class BusinessReportsPage extends StatelessWidget {
   }) {
     final pal = context.pal;
     return BizCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -383,7 +502,7 @@ class BusinessReportsPage extends StatelessWidget {
           CounterText(
             value: value,
             money: money,
-            style: lalezar(19, pal.textPrimary),
+            style: lalezar(17.5, pal.textPrimary),
           ),
         ],
       ),

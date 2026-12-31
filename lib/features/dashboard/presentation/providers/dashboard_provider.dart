@@ -672,7 +672,8 @@ class DashboardProvider extends ChangeNotifier {
           id: 'license:expired:${license.expiresAt!.toIso8601String()}',
           kind: DashboardNotificationKind.license,
           title: 'لایسنس سالانه تمام شده',
-          message: 'برای ادامهٔ استفاده، لایسنس را تمدید کنید.',
+          message:
+              'همهٔ امکانات باز است؛ برای ثبت اعتبار جدید، لایسنس را تمدید کنید.',
           route: '/subscription',
           date: license.expiresAt!,
           urgent: true,

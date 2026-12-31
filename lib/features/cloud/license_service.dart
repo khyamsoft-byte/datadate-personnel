@@ -136,7 +136,7 @@ class LicenseResult {
 
 /// سرویس لایسنس: فعال‌سازی با RPC امن `validate_license`،
 /// اثرانگشت دستگاه (UUID پایدار در حافظه امن + پلتفرم)،
-/// کش وضعیت و مهلت آفلاین ۷ روزه، و گیت‌کردن امکانات پلن.
+/// کش وضعیت و مهلت آفلاین ۷ روزه؛ دسترسی امکانات به لایسنس وابسته نیست.
 class LicenseService extends ChangeNotifier {
   LicenseService._();
 
@@ -187,17 +187,15 @@ class LicenseService extends ChangeNotifier {
     return DateTime.now().difference(last) > const Duration(days: 7);
   }
 
-  // --- گیت امکانات پلن ---
-  bool get canUseAi => isUsable && (_state?.hasFeature('ai') ?? false);
+  // --- دسترسی امکانات: همه باز است و به لایسنس/آزمایشی وابسته نیست ---
+  bool get canUseAi => true;
   bool get canUseReports => true;
-  bool get canUseMultiBranch =>
-      isUsable && (_state?.hasFeature('multi_branch') ?? false);
-  bool get canUseCloudSync =>
-      isUsable && (_state?.hasFeature('cloud_sync') ?? true);
-  bool hasFeature(String key) => isUsable && (_state?.hasFeature(key) ?? false);
+  bool get canUseMultiBranch => true;
+  bool get canUseCloudSync => true;
+  bool hasFeature(String key) => true;
 
-  /// سقف پرسنل پلن (null = نامحدود یا بدون لایسنس).
-  int? get maxPersonnel => _state?.maxPersonnel;
+  /// سقف پرسنل وجود ندارد (null = نامحدود).
+  int? get maxPersonnel => null;
 
   int? get daysRemaining => _state?.daysRemaining;
   bool get expiryWarning => _state?.expiryWarning ?? false;
@@ -354,7 +352,7 @@ class LicenseService extends ChangeNotifier {
           'این لایسنس غیرفعال یا باطل شده است؛ با پشتیبانی تماس بگیرید.',
         'expired' => 'اعتبار این لایسنس تمام شده است؛ برای تمدید اقدام کنید.',
         'device_limit' =>
-          'سقف دستگاه‌های این لایسنس پر شده است (${FaNum.ofInt(state.deviceCount)} از ${FaNum.ofInt(state.maxDevices)}). روی دستگاه دیگری غیرفعال کنید یا پلن را ارتقا دهید.',
+          'سقف دستگاه‌های این لایسنس پر شده است (${FaNum.ofInt(state.deviceCount)} از ${FaNum.ofInt(state.maxDevices)}). روی دستگاه دیگری غیرفعال کنید.',
         _ => 'کلید لایسنس معتبر نیست.',
       };
 

@@ -373,7 +373,7 @@ class BusinessSuiteProvider extends ChangeNotifier {
   }
 
   bool get licenseActive => annualLicense.isActive;
-  bool get aiAllowed => licenseActive || isTrialActive;
+  bool get aiAllowed => true;
   bool get reportsAllowed => true;
   bool get aiReady => aiAllowed && aiSettings.enabled;
 

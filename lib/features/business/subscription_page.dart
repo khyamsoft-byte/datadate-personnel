@@ -199,7 +199,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 if (lic.isExpired)
                   _banner(
                     pal,
-                    'اعتبار لایسنس سالانه تمام شده است؛ برای ادامه همهٔ امکانات، تمدید کنید.',
+                    'اعتبار لایسنس سالانه تمام شده است؛ همهٔ امکانات همچنان باز است و برای ثبت تمدید می‌توانید لایسنس را تمدید کنید.',
                     pal.danger,
                   )
                 else if (lic.renewalDue)
@@ -545,7 +545,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                     Text(
                       lic.isActive
                           ? 'لایسنس فعال است؛ همهٔ امکانات باز است.'
-                          : 'یک لایسنس، دو دستگاه، همهٔ امکانات.',
+                          : 'همهٔ امکانات باز است؛ لایسنس سالانه برای دو دستگاه ثبت می‌شود.',
                       style: vazir(12.5, Colors.white.withValues(alpha: .75)),
                     ),
                   ],

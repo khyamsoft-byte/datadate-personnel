@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -305,28 +304,6 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             subtitle: 'تحلیل فروش و پرسنل، و ساخت فاکتور از متن فارسی',
             trailing: Biz3dIcon('ai', size: 88),
           ),
-          if (!provider.aiAllowed) ...[
-            const SizedBox(height: 12),
-            BizCard(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'پاسخ مدل هوش مصنوعی با لایسنس سالانه یا دورهٔ آزمایشی فعال می‌شود؛ پاسخ محلی و ساخت فاکتور از متن همین حالا کار می‌کند.',
-                      style: vazir(12.5, pal.textSecondary),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  BizButton(
-                    label: 'لایسنس',
-                    icon: HugeIcons.strokeRoundedKey01,
-                    dark: true,
-                    onPressed: () => context.push('/subscription'),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SectionTitle('تنظیمات هوش مصنوعی'),
           const AiSettingsCard(),
           if (!provider.aiSettings.enabled || !provider.hasApiKey) ...[

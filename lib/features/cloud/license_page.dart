@@ -91,7 +91,7 @@ class _LicensePageState extends State<LicensePage> {
       context,
       title: 'حذف لایسنس از این دستگاه؟',
       message:
-          'امکانات پلن روی این دستگاه غیرفعال می‌شود. برای آزادشدن ظرفیت دستگاه در سرور، با پشتیبانی هماهنگ کنید.',
+          'ثبت لایسنس از این دستگاه حذف می‌شود؛ همهٔ امکانات همچنان باز می‌ماند. برای آزادشدن ظرفیت دستگاه در سرور، با پشتیبانی هماهنگ کنید.',
       confirmLabel: 'حذف لایسنس',
     );
     if (!ok || !mounted) return;
@@ -104,7 +104,7 @@ class _LicensePageState extends State<LicensePage> {
     final pal = context.pal;
     return PageScaffold(
       title: 'لایسنس و اشتراک',
-      subtitle: 'فعال‌سازی پلن و امکانات برنامه',
+      subtitle: 'لایسنس سالانه، دو دستگاه؛ همهٔ امکانات باز است',
       icon: HugeIcons.strokeRoundedKey01,
       showBackButton: true,
       showGlobalSearch: false,
@@ -172,7 +172,7 @@ class _LicensePageState extends State<LicensePage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'کلید لایسنسی را که هنگام خرید دریافت کرده‌اید وارد کنید تا امکانات پلن شما فعال شود.',
+              'همهٔ امکانات بدون لایسنس باز است؛ کلید خریداری‌شده را برای ثبت لایسنس سالانه روی این دستگاه وارد کنید.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
@@ -275,7 +275,7 @@ class _LicensePageState extends State<LicensePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'پلن ${state.planNameFa}',
+                      'لایسنس سالانه',
                       style: const TextStyle(
                         fontFamily: 'Lalezar',
                         fontSize: 26,
@@ -338,10 +338,8 @@ class _LicensePageState extends State<LicensePage> {
               _heroStat(
                 pal,
                 HugeIcons.strokeRoundedUserGroup,
-                state.maxPersonnel == null
-                    ? 'نامحدود'
-                    : FaNum.ofInt(state.maxPersonnel!),
-                'سقف پرسنل',
+                'نامحدود',
+                'پرسنل',
               ),
             ],
           ),
@@ -365,7 +363,7 @@ class _LicensePageState extends State<LicensePage> {
                   Expanded(
                     child: Text(
                       state.isExpired
-                          ? 'اعتبار لایسنس تمام شده است؛ برای ادامه استفاده از امکانات پلن، آن را تمدید کنید.'
+                          ? 'اعتبار لایسنس تمام شده است؛ همهٔ امکانات همچنان باز است و برای ثبت اعتبار جدید می‌توانید آن را تمدید کنید.'
                           : 'اعتبار لایسنس رو به پایان است (${FaNum.ofInt(days ?? 0)} روز مانده)؛ پیش از انقضا تمدید کنید.',
                       style: const TextStyle(
                         fontSize: 12.5,
@@ -381,7 +379,7 @@ class _LicensePageState extends State<LicensePage> {
           if (_license.needsRevalidation) ...[
             const SizedBox(height: 12),
             Text(
-              'مهلت آفلاین تمام شده است؛ برای ادامه، یک‌بار آنلاین اعتبارسنجی کنید.',
+              'مهلت آفلاین ثبت لایسنس تمام شده است؛ همهٔ امکانات باز است و برای به‌روزرسانی وضعیت، یک‌بار آنلاین اعتبارسنجی کنید.',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.white.withValues(alpha: 0.85),
@@ -436,7 +434,7 @@ class _LicensePageState extends State<LicensePage> {
       (
         HugeIcons.strokeRoundedChartLineData01,
         'گزارش‌ها',
-        'تحلیل عملکرد پرسنل و فروش، بدون نیاز به لایسنس',
+        'تحلیل عملکرد پرسنل و فروش',
         _license.canUseReports,
       ),
       (
@@ -457,7 +455,7 @@ class _LicensePageState extends State<LicensePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'امکانات پلن شما',
+            'همهٔ امکانات باز است',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -515,7 +513,7 @@ class _LicensePageState extends State<LicensePage> {
             const SizedBox(height: 12),
           ],
           Text(
-            'امکانات قفل‌شده با ارتقای پلن فعال می‌شوند.',
+            'هیچ امکانی به لایسنس یا دورهٔ آزمایشی وابسته نیست.',
             style: TextStyle(fontSize: 11.5, color: pal.textMuted),
           ),
         ],
@@ -548,7 +546,7 @@ class _LicensePageState extends State<LicensePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'تمدید یا ارتقای پلن',
+                      'تمدید لایسنس سالانه',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
