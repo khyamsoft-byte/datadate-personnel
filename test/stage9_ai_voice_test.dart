@@ -129,7 +129,8 @@ void main() {
     expect(find.textContaining('در حال شنیدن'), findsOneWidget);
     expect(find.textContaining('هوش مصنوعی خاموش'), findsNothing);
     expect(find.byKey(const ValueKey('voice-ring-button')), findsOneWidget);
-    expect(find.byKey(const ValueKey('voice-ring-painter')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-ring-sheet')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-ring-painter')), findsNWidgets(2));
     expect(
       find.byKey(const ValueKey('voice-bottom-text-field')),
       findsOneWidget,

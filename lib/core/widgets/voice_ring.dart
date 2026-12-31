@@ -17,6 +17,8 @@ class VoiceRing extends StatefulWidget {
     required this.level,
     this.size = 84,
     this.dark = false,
+    this.sensitivity = 1.15,
+    this.speed = 1,
     this.child,
   });
 
@@ -24,6 +26,8 @@ class VoiceRing extends StatefulWidget {
   final ValueListenable<double> level;
   final double size;
   final bool dark;
+  final double sensitivity;
+  final double speed;
   final Widget? child;
 
   @override
@@ -34,7 +38,7 @@ class _VoiceRingState extends State<VoiceRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _phase = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2400),
+    duration: Duration(milliseconds: (2400 / widget.speed).round()),
   );
 
   bool get _reduceMotion =>
@@ -86,6 +90,7 @@ class _VoiceRingState extends State<VoiceRing>
                     level: widget.level.value.clamp(0.0, 1.0),
                     phase: _phase.value,
                     dark: widget.dark,
+                    sensitivity: widget.sensitivity,
                   ),
                 );
               },
@@ -104,12 +109,14 @@ class _VoiceRingPainter extends CustomPainter {
     required this.level,
     required this.phase,
     required this.dark,
+    required this.sensitivity,
   });
 
   final VoiceRingState state;
   final double level;
   final double phase;
   final bool dark;
+  final double sensitivity;
 
   static const _colors = <Color>[
     Color(0xFFBFE35C),
@@ -125,7 +132,7 @@ class _VoiceRingPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final baseRadius = size.shortestSide * .40;
     final active = state != VoiceRingState.idle;
-    final energy = active ? level : 0.0;
+    final energy = active ? (level * sensitivity).clamp(0.0, 1.0) : 0.0;
     final rotation = phase * math.pi * 2;
 
     // هالهٔ بسیار سبک؛ فقط یک دایرهٔ شفاف، بدون ImageFilter/Blur.
@@ -152,14 +159,43 @@ class _VoiceRingPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeWidth = active ? 2.8 + wave * 3.4 : 2.6;
+      final startAngle =
+          angle + (state == VoiceRingState.processing ? rotation * .35 : 0);
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
-        angle + (state == VoiceRingState.processing ? rotation * .35 : 0),
+        startAngle,
         sweep,
         false,
         paint,
       );
+      // لایهٔ دوم روبان شیشه‌ای با شعاع و فاز کمی متفاوت؛ بدون بلور.
+      final ribbonPaint = Paint()
+        ..color = color.withValues(alpha: (alpha * .42).clamp(0.0, 1.0))
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = active ? 1.6 + wave * 2.2 : 1.5;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius * (1.07 + wave * .05)),
+        startAngle + .035,
+        sweep * .82,
+        false,
+        ribbonPaint,
+      );
     }
+
+    // برق شیشه‌ای ثابت روی بخش بالای حلقه.
+    final glassPaint = Paint()
+      ..color = Colors.white.withValues(alpha: dark ? .34 : .55)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.4;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: baseRadius * 1.02),
+      -math.pi * .82,
+      math.pi * .42,
+      false,
+      glassPaint,
+    );
 
     // لبهٔ شیشه‌ای داخلی ثابت برای خوانایی دکمهٔ میکروفون.
     final innerPaint = Paint()
@@ -176,5 +212,6 @@ class _VoiceRingPainter extends CustomPainter {
       oldDelegate.state != state ||
       oldDelegate.level != level ||
       oldDelegate.phase != phase ||
-      oldDelegate.dark != dark;
+      oldDelegate.dark != dark ||
+      oldDelegate.sensitivity != sensitivity;
 }

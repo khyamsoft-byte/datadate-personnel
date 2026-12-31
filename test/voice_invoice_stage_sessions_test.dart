@@ -4,7 +4,12 @@ import 'package:datetime/features/business/business_models.dart';
 import 'package:datetime/features/business/business_provider.dart';
 import 'package:datetime/features/business/voice_invoice_panel.dart';
 import 'package:datetime/features/business/voice_recognizer_contract.dart';
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -73,11 +78,34 @@ BusinessSuiteProvider _provider() => BusinessSuiteProvider()
     ),
   ];
 
+Future<void> _fonts(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final entry in {
+      'Vazirmatn': [
+        'assets/fonts/Vazirmatn-Regular.ttf',
+        'assets/fonts/Vazirmatn-Medium.ttf',
+        'assets/fonts/Vazirmatn-SemiBold.ttf',
+        'assets/fonts/Vazirmatn-Bold.ttf',
+      ],
+      'Lalezar': ['assets/fonts/Lalezar-Regular.ttf'],
+    }.entries) {
+      final loader = FontLoader(entry.key);
+      for (final path in entry.value) {
+        final bytes = await File(path).readAsBytes();
+        loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+      }
+      await loader.load();
+    }
+  });
+}
+
 Future<void> _pump(
   WidgetTester tester,
   _FakeRecognizer recognizer, {
   String initialTranscript = '',
   bool autoParse = false,
+  bool dark = false,
+  GlobalKey? captureKey,
 }) async {
   tester.view.physicalSize = const Size(780, 1688);
   tester.view.devicePixelRatio = 2;
@@ -87,17 +115,20 @@ Future<void> _pump(
       value: _provider(),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.build(AppPalette.light),
+        theme: AppTheme.build(dark ? AppPalette.dark : AppPalette.light),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
-            body: VoiceInvoicePanel(
-              initialTranscript: initialTranscript,
-              autoParseOnInit: autoParse,
-              tinyAsrStatusOverride: 'downloaded',
-              recognizerOverride: recognizer,
-              onSave: (_) async {},
-              onEditManual: (_) {},
+            body: RepaintBoundary(
+              key: captureKey,
+              child: VoiceInvoicePanel(
+                initialTranscript: initialTranscript,
+                autoParseOnInit: autoParse,
+                tinyAsrStatusOverride: 'downloaded',
+                recognizerOverride: recognizer,
+                onSave: (_) async {},
+                onEditManual: (_) {},
+              ),
             ),
           ),
         ),
@@ -131,6 +162,9 @@ void main() {
 
       await _tapMic(tester);
       expect(recognizer.starts, 1);
+      expect(find.byKey(const ValueKey('voice-ring-sheet')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-ring-overlay')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-ring-close')), findsOneWidget);
       recognizer.emit('آقای سعیدی');
       await tester.pump(const Duration(milliseconds: 250));
       expect(_fieldWith('آقای سعیدی'), findsNWidgets(2));
@@ -143,6 +177,7 @@ void main() {
       expect(find.text('ردیف ۱'), findsOneWidget);
       expect(recognizer.stops, 1);
       expect(recognizer.starts, 1);
+      expect(find.byKey(const ValueKey('voice-ring-sheet')), findsNothing);
       expect(find.text('بگو، فاکتورش می‌کنم'), findsNothing);
 
       // متن دیررس نشست مشتری نباید محصول را پر کند.
@@ -153,6 +188,7 @@ void main() {
       // محصول اول فقط با زدن دوبارهٔ میکروفون ویس می‌گیرد.
       await _tapMic(tester);
       expect(recognizer.starts, 2);
+      expect(find.byKey(const ValueKey('voice-ring-sheet')), findsOneWidget);
       recognizer.emit('دریل شارژی تسکو ۲ عدد پنج میلیون تومان');
       await tester.pump(const Duration(milliseconds: 250));
       expect(_fieldWith('دریل شارژی تسکو'), findsOneWidget);
@@ -164,6 +200,7 @@ void main() {
       expect(find.text('ردیف ۲'), findsOneWidget);
       expect(recognizer.stops, 2);
       expect(recognizer.starts, 2);
+      expect(find.byKey(const ValueKey('voice-ring-sheet')), findsNothing);
 
       // محصول دوم هم تا زدن میکروفون شروع نمی‌شود.
       await tester.pump(const Duration(seconds: 3));
@@ -174,12 +211,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       expect(_fieldWith('چای'), findsOneWidget);
 
-      // استوپ دستی همان محصول؛ متن نهایی فقط روی ردیف دوم می‌نشیند.
-      await _tapMic(tester);
-      await tester.pump(const Duration(milliseconds: 300));
+      // بستن با ضربدر همان محصول را استوپ می‌کند و فیلدش می‌ماند.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const ValueKey('voice-ring-close')));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(recognizer.stops, 3);
       expect(recognizer.starts, 3);
       expect(find.text('ردیف ۲'), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-ring-sheet')), findsNothing);
+      expect(_fieldWith('چای'), findsOneWidget);
     },
   );
 
@@ -265,4 +305,46 @@ void main() {
     expect(find.text('اقلام ثبت‌شده'), findsOneWidget);
     expect(find.text('ردیف ۲'), findsOneWidget);
   });
+
+  for (final dark in [false, true]) {
+    final suffix = dark ? 'dark' : 'light';
+    testWidgets('capture compact voice ring sheet $suffix', (tester) async {
+      await _fonts(tester);
+      final recognizer = _FakeRecognizer();
+      final key = GlobalKey();
+      await _pump(tester, recognizer, dark: dark, captureKey: key);
+      await _tapMic(tester);
+      recognizer.emit('آقای سعیدی');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('voice-ring-sheet')), findsOneWidget);
+      var boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        await File(
+          'ui-preview/108-voice-ring-sheet-customer-$suffix.png',
+        ).writeAsBytes(bytes!.buffer.asUint8List());
+      });
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('ردیف ۱'), findsOneWidget);
+      await _tapMic(tester);
+      recognizer.emit('دریل شارژی تسکو ۲ عدد پنج میلیون تومان');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('voice-ring-sheet')), findsOneWidget);
+      boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        await File(
+          'ui-preview/109-voice-ring-sheet-row-$suffix.png',
+        ).writeAsBytes(bytes!.buffer.asUint8List());
+      });
+      await tester.tap(find.byKey(const ValueKey('voice-ring-close')));
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+  }
 }

@@ -98,6 +98,7 @@ class VoiceInvoicePanel extends StatefulWidget {
     this.tinyAsrStatusOverride,
     this.tinyAsrProgressOverride,
     this.recognizerOverride,
+    this.onChromeVisibilityChanged,
   });
 
   final Future<void> Function(ParsedInvoiceDraft draft) onSave;
@@ -114,6 +115,10 @@ class VoiceInvoicePanel extends StatefulWidget {
 
   /// فقط برای تست نشست‌های ضبط؛ در اپ recognizer واقعی ساخته می‌شود.
   final VoiceRecognizerContract? recognizerOverride;
+
+  /// اسکرول رو به پایین بخش هوش مصنوعی: تب‌ها/اپ‌بار/ناوبری پایین
+  /// پنهان و با اسکرول رو به بالا دوباره ظاهر می‌شوند.
+  final ValueChanged<bool>? onChromeVisibilityChanged;
 
   @override
   State<VoiceInvoicePanel> createState() => _VoiceInvoicePanelState();
@@ -150,6 +155,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   int _elapsedSeconds = 0;
   double _swipeDy = 0;
   bool _swiping = false;
+  bool _rowPointerActive = false;
   double? _swipeStartY;
 
   /// کشیدن ردیف به بالا باید کمی بیشتر از قبل باشد تا ردیف بعدی
@@ -170,6 +176,9 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   Timer? _liveParseTimer;
   Timer? _autoTimer;
   DateTime _lastTimerReset = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _chromeHidden = false;
+  double _lastScrollOffset = 0;
+  double _scrollAccum = 0;
 
   /// متن تجمعی recognizer تا پایان بخش قبلی؛ بخش جاری از آن جدا می‌شود
   /// تا ردیف ثبت‌شده دوباره تجزیه نشود.
@@ -214,6 +223,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     _autoTimer?.cancel();
     _activeVoiceSession = null;
     _activeVoiceStage = null;
+    if (_chromeHidden) widget.onChromeVisibilityChanged?.call(false);
     _scrollController.dispose();
     unawaited(_recognizer.stop());
     _level.dispose();
@@ -227,6 +237,40 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       item.dispose();
     }
     super.dispose();
+  }
+
+  bool _onPanelScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    final metrics = notification.metrics;
+    final offset = metrics.pixels;
+    if (offset < 0 || offset > metrics.maxScrollExtent) {
+      _lastScrollOffset = offset;
+      return false;
+    }
+    if (offset <= 24) {
+      _scrollAccum = 0;
+      _setChromeHidden(false);
+    } else {
+      final delta = offset - _lastScrollOffset;
+      _scrollAccum = (_scrollAccum == 0 || delta.sign == _scrollAccum.sign)
+          ? _scrollAccum + delta
+          : delta;
+      if (_scrollAccum > 56) {
+        _scrollAccum = 0;
+        _setChromeHidden(true);
+      } else if (_scrollAccum < -56) {
+        _scrollAccum = 0;
+        _setChromeHidden(false);
+      }
+    }
+    _lastScrollOffset = offset;
+    return false;
+  }
+
+  void _setChromeHidden(bool hidden) {
+    if (_chromeHidden == hidden) return;
+    _chromeHidden = hidden;
+    widget.onChromeVisibilityChanged?.call(hidden);
   }
 
   void _startTimers({required bool simulatedLevel}) {
@@ -967,56 +1011,241 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       child: Column(
         children: [
           Expanded(
-            child: ListView(
-              controller: _scrollController,
-              // ردیف کامل با کشیدن به بالا ثبت می‌شود؛ در همین وضعیت
-              // اسکرول صفحه موقتاً قفل است تا ژست با اسکرول تداخل نکند.
-              physics: _stage == _VoiceStage.row && _current.isComplete
-                  ? const NeverScrollableScrollPhysics()
-                  : null,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-              children: [
-                if (_tinyCardVisible &&
-                    _tinyStatus != 'unsupported' &&
-                    (_recognizer.tinyAsrSupported ||
-                        widget.tinyAsrStatusOverride != null)) ...[
-                  _tinyAsrCard(),
-                  const SizedBox(height: 14),
-                ],
-                AnimatedSize(
-                  duration: _reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 420),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  clipBehavior: Clip.none,
-                  child: _stage == _VoiceStage.customer
-                      ? _customerStage(provider)
-                      : _rowStage(provider),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: pal.dangerSoft,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: pal.danger.withValues(alpha: .45),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onPanelScroll,
+              child: ListView(
+                key: const ValueKey('voice-panel-scroll'),
+                controller: _scrollController,
+                // اسکرول صفحه آزاد است؛ فقط وقتی انگشت روی کارت ردیف
+                // کامل می‌نشیند، اسکرول قفل و کشیدن ردیف فعال می‌شود.
+                physics: _rowPointerActive
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+                children: [
+                  if (_tinyCardVisible &&
+                      _tinyStatus != 'unsupported' &&
+                      (_recognizer.tinyAsrSupported ||
+                          widget.tinyAsrStatusOverride != null)) ...[
+                    _tinyAsrCard(),
+                    const SizedBox(height: 14),
+                  ],
+                  AnimatedSize(
+                    duration: _reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.none,
+                    child: _stage == _VoiceStage.customer
+                        ? _customerStage(provider)
+                        : _rowStage(provider),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: pal.dangerSoft,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: pal.danger.withValues(alpha: .45),
+                        ),
+                      ),
+                      child: Text(
+                        _error!,
+                        style: vazir(12.5, pal.danger, weight: FontWeight.w700),
                       ),
                     ),
-                    child: Text(
-                      _error!,
-                      style: vazir(12.5, pal.danger, weight: FontWeight.w700),
-                    ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
+          _voiceRingSheet(provider),
           _bottomBar(provider),
         ],
       ),
+    );
+  }
+
+  /// با زدن میکروفون، Voice Ring کوچک‌تر از مرجع (۱۵۶) مثل یک شیت
+  /// جمع‌وجور بالای نوار پایین بالا می‌آید؛ فیلدهای مرحله بالای آن
+  /// دیده می‌شوند و با پایان ویس همان مرحله خودش جمع می‌شود.
+  Widget _voiceRingSheet(BusinessSuiteProvider provider) {
+    final pal = context.pal;
+    final visible = _recording || _stoppingRecording || _parsing;
+    final ringState = _parsing || _stoppingRecording
+        ? VoiceRingState.processing
+        : VoiceRingState.listening;
+    final title = _stage == _VoiceStage.customer
+        ? 'اسم مشتریت چیه؟'
+        : 'ردیف ${FaNum.ofInt(_currentRowNumber)}';
+    final example = _stage == _VoiceStage.customer
+        ? 'مثلاً آقای سعیدی'
+        : 'مثلاً ۲ عدد دریل شارژی تسکو';
+    return AnimatedSize(
+      duration: _reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: !visible
+          ? const SizedBox(width: double.infinity, height: 0)
+          : AnimatedOpacity(
+              opacity: 1,
+              duration: const Duration(milliseconds: 240),
+              child: Container(
+                key: const ValueKey('voice-ring-sheet'),
+                margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                decoration: BoxDecoration(
+                  color: pal.isDark
+                      ? BizColors.black.withValues(alpha: .94)
+                      : Colors.white.withValues(alpha: .94),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: BizColors.lime.withValues(alpha: .45),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .16),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: vazir(
+                              15,
+                              pal.textPrimary,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('voice-ring-close'),
+                          tooltip: 'بستن',
+                          onPressed: _stoppingRecording || _parsing
+                              ? null
+                              : () => unawaited(_stopVoiceSession()),
+                          icon: HugeIcon(
+                            icon: HugeIcons.strokeRoundedCancel01,
+                            size: 20,
+                            color: pal.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          key: const ValueKey('voice-ring-overlay-button'),
+                          onTap: _stoppingRecording || _parsing
+                              ? null
+                              : () => unawaited(_stopVoiceSession()),
+                          child: VoiceRing(
+                            key: const ValueKey('voice-ring-overlay'),
+                            state: ringState,
+                            level: _level,
+                            size: 156,
+                            dark: pal.isDark,
+                            child: Container(
+                              width: 72,
+                              height: 72,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: pal.isDark
+                                    ? BizColors.black
+                                    : BizColors.lime,
+                                border: Border.all(
+                                  color: pal.isDark
+                                      ? BizColors.lime.withValues(alpha: .65)
+                                      : BizColors.limeDeep,
+                                ),
+                              ),
+                              child: _stoppingRecording || _parsing
+                                  ? HugeIcon(
+                                      icon: HugeIcons.strokeRoundedMic01,
+                                      size: 30,
+                                      color: pal.isDark
+                                          ? BizColors.lime
+                                          : BizColors.onLime,
+                                    )
+                                  : Container(
+                                      width: 22,
+                                      height: 22,
+                                      decoration: BoxDecoration(
+                                        color: pal.isDark
+                                            ? BizColors.lime
+                                            : BizColors.onLime,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                example,
+                                style: vazir(
+                                  12,
+                                  pal.textMuted,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _transcript,
+                                builder: (context, value, _) => Text(
+                                  value.text.trim().isEmpty
+                                      ? (_parsing || _stoppingRecording
+                                            ? 'در حال پردازش…'
+                                            : 'در حال شنیدن…')
+                                      : value.text.trim(),
+                                  key: const ValueKey('voice-ring-transcript'),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: vazir(
+                                    14,
+                                    pal.textPrimary,
+                                    weight: FontWeight.w800,
+                                    height: 1.6,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _parsing || _stoppingRecording
+                                    ? 'در حال پردازش…'
+                                    : 'در حال شنیدن…  $_timerText',
+                                style: vazir(
+                                  11.5,
+                                  pal.textMuted,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 
@@ -1364,8 +1593,11 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
     if (!_current.isComplete) return;
     _autoTimer?.cancel();
     FocusManager.instance.primaryFocus?.unfocus();
-    _swipeStartY ??= event.position.dy;
-    setState(() => _swiping = true);
+    _swipeStartY = event.position.dy;
+    setState(() {
+      _swiping = true;
+      _rowPointerActive = true;
+    });
   }
 
   void _swipeMove(PointerMoveEvent event) {
@@ -1376,10 +1608,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
   }
 
   void _swipeEnd() {
-    if (!_current.isComplete) return;
+    if (!_current.isComplete) {
+      if (_rowPointerActive) setState(() => _rowPointerActive = false);
+      return;
+    }
     final shouldRegister = _swipeDy <= -_rowSwipeThreshold;
     _swipeStartY = null;
-    setState(() => _swiping = false);
+    setState(() {
+      _swiping = false;
+      _rowPointerActive = false;
+    });
     if (shouldRegister) {
       unawaited(_registerCurrentRow());
     } else {
@@ -1396,8 +1634,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
       onPointerDown: _swipeDown,
       onPointerMove: _swipeMove,
       onPointerUp: (_) => _swipeEnd(),
-      // cancel اسکرول نباید حرکت انجام‌شده را پاک کند؛ رهاکردن واقعی ثبت می‌کند.
-      onPointerCancel: (_) {},
+      onPointerCancel: (_) => _swipeEnd(),
       child: AnimatedContainer(
         key: _currentRowKey,
         duration: _swiping || _reduceMotion
@@ -1413,23 +1650,16 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Listener(
+            SizedBox(
               key: const ValueKey('voice-row-drag-handle'),
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: _swipeDown,
-              onPointerMove: _swipeMove,
-              onPointerUp: (_) => _swipeEnd(),
-              onPointerCancel: (_) {},
-              child: SizedBox(
-                height: 30,
-                child: Center(
-                  child: Container(
-                    width: 52,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: pal.borderStrong,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
+              height: 30,
+              child: Center(
+                child: Container(
+                  width: 52,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: pal.borderStrong,
+                    borderRadius: BorderRadius.circular(99),
                   ),
                 ),
               ),
@@ -1918,13 +2148,7 @@ class _VoiceInvoicePanelState extends State<VoiceInvoicePanel> {
             ),
             const SizedBox(height: 10),
             if (_parsing || _stoppingRecording || _recording)
-              Text(
-                _parsing || _stoppingRecording
-                    ? 'در حال پردازش…'
-                    : 'در حال شنیدن…  $_timerText',
-                key: const ValueKey('voice-status'),
-                style: vazir(11.5, pal.textMuted, weight: FontWeight.w700),
-              )
+              const SizedBox(key: ValueKey('voice-status'), height: 10)
             else if (!_recognizer.supported)
               Text(
                 'تشخیص گفتار اینجا در دسترس نیست؛ متن را بنویسید.',

@@ -478,7 +478,14 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       return Expanded(
         child: GestureDetector(
           key: ValueKey(ai ? 'invoice-tab-ai' : 'invoice-tab-manual'),
-          onTap: () => setState(() => _aiTab = ai),
+          onTap: () {
+            ShellNavVisibility.hidden.value = false;
+            setState(() {
+              _aiTab = ai;
+              _hideAppBar = false;
+              _scrollAccum = 0;
+            });
+          },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
@@ -791,9 +798,25 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'انتخاب کالا از انبار',
-                    style: lalezar(18, ctx.pal.textPrimary),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'انتخاب کالا از انبار',
+                          style: lalezar(18, ctx.pal.textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('invoice-sheet-close'),
+                        tooltip: 'بستن',
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: HugeIcon(
+                          icon: HugeIcons.strokeRoundedCancel01,
+                          size: 20,
+                          color: ctx.pal.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   DatadateInlineGlassSearch(
@@ -867,14 +890,36 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
         children: [
           if (_aiTab) ...[
             if (existing == null && widget.invoiceId == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: _modeTabs(),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _hideAppBar
+                    ? const SizedBox(
+                        key: ValueKey('invoice-mode-tabs-hidden'),
+                        width: double.infinity,
+                        height: 0,
+                      )
+                    : AnimatedOpacity(
+                        opacity: 1,
+                        duration: const Duration(milliseconds: 240),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: _modeTabs(),
+                        ),
+                      ),
               ),
             Expanded(
               child: VoiceInvoicePanel(
                 onSave: (draft) => _applyParsed(draft, save: true),
                 onEditManual: (draft) => _applyParsed(draft, save: false),
+                onChromeVisibilityChanged: (hidden) {
+                  if (!_aiTab) return;
+                  ShellNavVisibility.hidden.value = hidden;
+                  if (_hideAppBar != hidden && mounted) {
+                    setState(() => _hideAppBar = hidden);
+                  }
+                },
               ),
             ),
           ] else ...[

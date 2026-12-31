@@ -33,9 +33,25 @@ Future<void> showInvoicePreviewSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'فاکتور ${FaNum.convert(fresh.number)}',
-                style: lalezar(19, ctx.pal.textPrimary),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'فاکتور ${FaNum.convert(fresh.number)}',
+                      style: lalezar(19, ctx.pal.textPrimary),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('invoice-sheet-close'),
+                    tooltip: 'بستن',
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCancel01,
+                      size: 20,
+                      color: ctx.pal.textSecondary,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               InvoicePreview(invoice: fresh, profile: provider.profile),
