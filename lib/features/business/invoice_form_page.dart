@@ -799,10 +799,12 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
+                    textDirection: TextDirection.rtl,
                     children: [
                       Expanded(
                         child: Text(
                           'انتخاب کالا از انبار',
+                          textAlign: TextAlign.right,
                           style: lalezar(18, ctx.pal.textPrimary),
                         ),
                       ),

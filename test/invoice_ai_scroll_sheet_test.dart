@@ -176,7 +176,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('invoice-sheet-close')), findsOneWidget);
     expect(find.byTooltip('بستن'), findsOneWidget);
-    await _capture(tester, key, 'ui-preview/107-invoice-sheet-close-dark.png');
+    // عنوان فاکتور سمت راست، ضربدر بستن سمت چپ.
+    expect(
+      tester.getCenter(find.text('فاکتور ۱')).dx,
+      greaterThan(
+        tester.getCenter(find.byKey(const ValueKey('invoice-sheet-close'))).dx,
+      ),
+    );
+    await _capture(
+      tester,
+      key,
+      'ui-preview/110-invoice-sheet-title-right-close-left-dark.png',
+    );
+    await tester.tap(find.byKey(const ValueKey('invoice-sheet-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('invoice-sheet-close')), findsNothing);
+
+    // همان چیدمان در تم روشن.
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: provider,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.build(AppPalette.light),
+          builder: (context, child) => RepaintBoundary(key: key, child: child),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: FilledButton(
+                    onPressed: () => showInvoicePreviewSheet(context, invoice),
+                    child: const Text('باز کردن شیت'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن شیت'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.text('فاکتور ۱')).dx,
+      greaterThan(
+        tester.getCenter(find.byKey(const ValueKey('invoice-sheet-close'))).dx,
+      ),
+    );
+    await _capture(
+      tester,
+      key,
+      'ui-preview/110-invoice-sheet-title-right-close-left-light.png',
+    );
     await tester.tap(find.byKey(const ValueKey('invoice-sheet-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('invoice-sheet-close')), findsNothing);
@@ -212,6 +264,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('app-sheet-close')), findsOneWidget);
     expect(find.byTooltip('بستن'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('عنوان شیت')).dx,
+      greaterThan(
+        tester.getCenter(find.byKey(const ValueKey('app-sheet-close'))).dx,
+      ),
+    );
     await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
     await tester.pumpAndSettle();
     expect(find.text('محتوای شیت'), findsNothing);

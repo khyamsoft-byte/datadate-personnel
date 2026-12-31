@@ -399,10 +399,12 @@ Future<T?> showAppSheet<T>(
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                   child: Row(
+                    textDirection: TextDirection.rtl,
                     children: [
                       Expanded(
                         child: Text(
                           title,
+                          textAlign: TextAlign.right,
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,

@@ -34,10 +34,14 @@ Future<void> showInvoicePreviewSheet(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                // عنوان فاکتور سمت راست و ضربدر بستن سمت چپ، مستقل از
+                // جهت مسیر شیت.
+                textDirection: TextDirection.rtl,
                 children: [
                   Expanded(
                     child: Text(
                       'فاکتور ${FaNum.convert(fresh.number)}',
+                      textAlign: TextAlign.right,
                       style: lalezar(19, ctx.pal.textPrimary),
                     ),
                   ),
