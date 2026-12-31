@@ -236,9 +236,8 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
                   'تعداد فاکتور',
                   FaNum.ofInt(provider.invoices.length),
                 ),
-                _line(
+                _overdueLine(
                   context,
-                  'فاکتورهای سررسیدگذشته',
                   FaNum.ofInt(
                     provider.invoices.where((i) => i.isOverdue).length,
                   ),
@@ -696,6 +695,44 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
             value: value,
             money: money,
             style: lalezar(17.5, pal.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _overdueLine(BuildContext context, String value) {
+    final pal = context.pal;
+    final red = const Color(0xFFD96C5F);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: red.withValues(alpha: pal.isDark ? 0.18 : 0.13),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: red.withValues(alpha: pal.isDark ? 0.48 : 0.38),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedCalendarBlock01,
+                color: pal.isDark
+                    ? const Color(0xFFFFB4A8)
+                    : const Color(0xFFB84A3F),
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Text('فاکتورهای سررسیدگذشته', style: vazir(13, pal.textPrimary)),
+            ],
+          ),
+          Text(
+            value,
+            style: vazir(13.5, pal.textPrimary, weight: FontWeight.w900),
           ),
         ],
       ),

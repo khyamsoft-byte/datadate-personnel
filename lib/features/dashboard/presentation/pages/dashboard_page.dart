@@ -2279,27 +2279,29 @@ class _OverdueCard extends StatelessWidget {
       onTap: () => context.push('/invoices'),
       child: _WhiteCard(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        // ته‌رنگ لیمویی ملایم روی کل باکس سررسیدهای گذشته، در هر دو تم.
-        tint: _lime.withValues(alpha: context.pal.isDark ? 0.16 : 0.22),
-        borderColor: _lime.withValues(alpha: context.pal.isDark ? 0.55 : 0.7),
+        // شیشهٔ قرمز ملایم و خوانا در هر دو تم؛ هشدار هست اما تند نیست.
+        tint: const Color(
+          0xFFD96C5F,
+        ).withValues(alpha: context.pal.isDark ? 0.18 : 0.13),
+        borderColor: const Color(
+          0xFFD96C5F,
+        ).withValues(alpha: context.pal.isDark ? 0.48 : 0.38),
         child: Row(
           children: [
             Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: hasOverdue
-                    ? const Color(0xFFF9E7E3)
-                    : const Color(0xFFE2F2E6),
+                color: const Color(
+                  0xFFD96C5F,
+                ).withValues(alpha: context.pal.isDark ? 0.24 : 0.16),
                 shape: BoxShape.circle,
               ),
               child: HugeIcon(
-                icon: hasOverdue
-                    ? HugeIcons.strokeRoundedAlertCircle
-                    : HugeIcons.strokeRoundedCheckmarkCircle01,
-                color: hasOverdue
-                    ? const Color(0xFFC0392B)
-                    : const Color(0xFF2E7D5B),
+                icon: HugeIcons.strokeRoundedCalendarBlock01,
+                color: context.pal.isDark
+                    ? const Color(0xFFFFB4A8)
+                    : const Color(0xFFB84A3F),
                 size: 22,
               ),
             ),

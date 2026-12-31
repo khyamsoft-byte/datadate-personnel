@@ -193,6 +193,14 @@ void main() {
       expect(find.text('نقره ۹۹۹'), findsOneWidget);
       expect(find.text('یورو'), findsOneWidget);
       await capture('120-dashboard-market-cube-$tag');
+      await tester.scrollUntilVisible(
+        find.text('فاکتورهای سررسیدگذشته'),
+        350,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('فاکتورهای سررسیدگذشته'), findsOneWidget);
+      await capture('122-overdue-invoices-red-glass-$tag');
 
       await tester.pumpWidget(app(pal, const SettingsPage()));
       await tester.pump(const Duration(milliseconds: 500));
