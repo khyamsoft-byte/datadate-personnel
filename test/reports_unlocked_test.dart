@@ -34,6 +34,7 @@ Future<void> _fonts() async {
     await loader.load();
   }
   await rootBundle.load('assets/icons3d/reports.webp');
+  await rootBundle.load('assets/icons3d/reports-hero.webp');
 }
 
 Widget _app(GlobalKey key, BusinessSuiteProvider provider, AppPalette palette) {
@@ -102,7 +103,7 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(_fonts);
-    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
@@ -150,8 +151,19 @@ void main() {
     expect(find.text('نمای کلی کسب‌وکار'), findsOneWidget);
     expect(find.text('گزارش‌ها هنوز فعال نشده‌اند'), findsNothing);
     expect(find.text('مشاهده پلن‌ها'), findsNothing);
-    await _capture(tester, lightKey, 'ui-preview/98-reports-compact-top-light.png');
-    await tester.ensureVisible(find.text('ترکیب دریافت‌ها', skipOffstage: false));
+    await _capture(
+      tester,
+      lightKey,
+      'ui-preview/98-reports-compact-top-light.png',
+    );
+    await _capture(
+      tester,
+      lightKey,
+      'ui-preview/101-reports-hero-top-light.png',
+    );
+    await tester.ensureVisible(
+      find.text('ترکیب دریافت‌ها', skipOffstage: false),
+    );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('دریافت‌شده'), findsWidgets);
     expect(find.text('مانده طلب'), findsWidgets);
@@ -167,7 +179,10 @@ void main() {
     await tester.pumpWidget(_app(darkKey, provider, AppPalette.dark));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('نمای کلی کسب‌وکار'), findsOneWidget);
-    await tester.ensureVisible(find.text('ترکیب دریافت‌ها', skipOffstage: false));
+    await _capture(tester, darkKey, 'ui-preview/101-reports-hero-top-dark.png');
+    await tester.ensureVisible(
+      find.text('ترکیب دریافت‌ها', skipOffstage: false),
+    );
     await tester.pump(const Duration(milliseconds: 300));
     await _capture(
       tester,
@@ -179,7 +194,7 @@ void main() {
   testWidgets('donut shows Persian empty state with no invoice data', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final provider = BusinessSuiteProvider()..loaded = true;

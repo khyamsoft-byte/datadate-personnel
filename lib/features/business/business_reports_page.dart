@@ -89,39 +89,33 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
     return BizScaffold(
       title: 'گزارش‌های کسب‌وکار',
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 124),
         children: [
           const BizHero(
             title: 'نمای کلی کسب‌وکار',
             subtitle: 'فروش، حقوق و حضور در یک نگاه',
-            trailing: Biz3dIcon('reports', size: 88),
+            trailing: Biz3dIcon('reports-hero', size: 96),
           ),
           const SizedBox(height: 14),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.05,
-            children: [
-              _stat(context, 'فروش کل', provider.totalSales, money: true),
-              _stat(
-                context,
-                'دریافت‌شده',
-                provider.totalCollected,
-                money: true,
-              ),
-              _stat(
-                context,
-                'مانده طلب',
-                provider.totalReceivable,
-                money: true,
-              ),
-              _stat(context, 'جمع حقوق خالص', totalPayroll, money: true),
-              _stat(context, 'تأخیر ۳۰ روز (دقیقه)', totalLate),
-              _stat(context, 'اضافه‌کاری ۳۰ روز (دقیقه)', totalOvertime),
-            ],
+          // ردیف‌های ثابت به‌جای GridView تودرتو: GridView با shrinkWrap
+          // داخل ListView روی بعضی گوشی‌ها ارتفاع رزروشدهٔ اضافه می‌ساخت و
+          // بین کارت‌ها و نمودار فضای خالی بزرگ می‌ماند.
+          _statRow(
+            context,
+            _stat(context, 'فروش کل', provider.totalSales, money: true),
+            _stat(context, 'دریافت‌شده', provider.totalCollected, money: true),
+          ),
+          const SizedBox(height: 10),
+          _statRow(
+            context,
+            _stat(context, 'مانده طلب', provider.totalReceivable, money: true),
+            _stat(context, 'جمع حقوق خالص', totalPayroll, money: true),
+          ),
+          const SizedBox(height: 10),
+          _statRow(
+            context,
+            _stat(context, 'تأخیر ۳۰ روز (دقیقه)', totalLate),
+            _stat(context, 'اضافه‌کاری ۳۰ روز (دقیقه)', totalOvertime),
           ),
           const SectionTitle('فروش ۷ روز اخیر'),
           BizCard(
@@ -468,11 +462,27 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
     final receivable = math.max<num>(0, provider.totalReceivable).toDouble();
     final total = collected + receivable;
     if (total <= 0) {
-      return const BizEmptyState(
-        icon3d: 'reports',
-        title: 'داده‌ای برای چارت دایره‌ای نیست',
-        message:
-            'با ثبت اولین فاکتور، سهم دریافت‌شده و مانده طلب اینجا نمایش داده می‌شود.',
+      return Row(
+        children: [
+          const Biz3dIcon('reports', size: 58),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'داده‌ای برای چارت دایره‌ای نیست',
+                  style: vazir(13, pal.textPrimary, weight: FontWeight.w800),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'با ثبت اولین فاکتور، سهم دریافت‌شده و مانده طلب اینجا نمایش داده می‌شود.',
+                  style: vazir(11.5, pal.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
     }
 
@@ -499,7 +509,7 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
               'چارت دایره‌ای ترکیب دریافت‌ها: ${items.map((item) => '${item.label} ${FaNum.convert((item.value / total * 100).toStringAsFixed(0))} درصد').join('، ')}',
           child: SizedBox(
             width: double.infinity,
-            height: 238,
+            height: 218,
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
               duration: const Duration(milliseconds: 650),
@@ -649,6 +659,19 @@ class _BusinessReportsPageState extends State<BusinessReportsPage> {
             const SizedBox(height: 6),
             Text(note, style: vazir(11, pal.textMuted)),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _statRow(BuildContext context, Widget first, Widget second) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: first),
+          const SizedBox(width: 10),
+          Expanded(child: second),
         ],
       ),
     );
