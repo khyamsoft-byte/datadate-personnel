@@ -1,219 +1,72 @@
-
-name: DataDate Personnel - Build All Android APKs
+name: DataDate Personnel - Android Build
 
 on:
   push:
-    branches:
-      - main
-      - master
-  pull_request:
+    branches: [main, master]
   workflow_dispatch:
-    inputs:
-      build_debug:
-        description: Build Debug APK
-        type: boolean
-        default: true
-      build_profile:
-        description: Build Profile APK
-        type: boolean
-        default: true
-      build_release:
-        description: Build Release APKs
-        type: boolean
-        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build Android APKs
+  android-build:
+    name: Flutter Android CI
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-
+    timeout-minutes: 60
     steps:
-      # 1. Checkout
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Java
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
 
-      # 3. Flutter
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      # 4. Environment
-      - name: Check environment
+      - name: Show environment
         run: |
           flutter --version
-          dart --version
           java -version
-          flutter doctor -v
 
-      # 5. Android permissions
-      - name: Prepare Android Gradle
-        run: |
-          chmod +x android/gradlew
-          mkdir -p build/reports/ci
+      # Binary assets (fonts/icons) live in the repo as base64 text.
+      # Without this step the APK build fails on missing assets.
+      - name: Decode binary assets
+        run: bash tool/decode_assets.sh
 
-      # 6. Dependencies
-      - name: Install dependencies
-        run: |
-          flutter pub get
+      - name: Get Flutter dependencies
+        run: flutter pub get
 
-      # 7. Automatic fixes
-      - name: Apply safe Dart fixes
-        continue-on-error: true
-        run: |
-          dart fix --dry-run || true
-          dart fix --apply || true
+      - name: Build Release APK
+        run: flutter build apk --release --no-pub
 
-      # 8. Format
-      - name: Format Dart files
-        continue-on-error: true
-        shell: bash
-        run: |
-          for dir in lib test license-admin/lib license-admin/test; do
-            if [ -d "$dir" ]; then
-              dart format "$dir" || true
-            fi
-          done
-
-      # 9. Analyze
-      - name: Flutter Analyze
-        continue-on-error: true
-        shell: bash
-        run: |
-          set +e
-          flutter analyze --no-pub \
-            2>&1 | tee build/reports/ci/analyze.txt
-          exit 0
-
-      # 10. Debug APK
-      - name: Build Debug APK
-        id: debug
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_debug }}
-        continue-on-error: true
-        run: |
-          flutter build apk \
-            --debug \
-            --no-pub \
-            --verbose
-
-      # 11. Profile APK
-      - name: Build Profile APK
-        id: profile
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_profile }}
-        continue-on-error: true
-        run: |
-          flutter build apk \
-            --profile \
-            --no-pub \
-            --verbose
-
-      # 12. Release Universal APK
-      - name: Build Release Universal APK
-        id: release_universal
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_release }}
-        continue-on-error: true
-        run: |
-          flutter build apk \
-            --release \
-            --no-pub \
-            --verbose
-
-      # 13. Release APK per ABI
-      - name: Build Release Split APKs
-        id: release_split
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_release }}
-        continue-on-error: true
-        run: |
-          flutter build apk \
-            --release \
-            --split-per-abi \
-            --no-pub \
-            --verbose
-
-      # 14. Upload Debug
-      - name: Upload Debug APK
-        if: always()
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DataDate-Debug-APK
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: ignore
+          name: datadate-personnel-release-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
           retention-days: 14
 
-      # 15. Upload Profile
-      - name: Upload Profile APK
+      - name: Build Release App Bundle
+        continue-on-error: true
+        run: flutter build appbundle --release --no-pub
+
+      - name: Upload AAB
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DataDate-Profile-APK
-          path: build/app/outputs/flutter-apk/app-profile.apk
-          if-no-files-found: ignore
+          name: datadate-personnel-release-aab
+          path: build/app/outputs/bundle/release/*.aab
+          if-no-files-found: warn
           retention-days: 14
-
-      # 16. Upload Universal Release
-      - name: Upload Universal Release APK
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: DataDate-Release-Universal
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: ignore
-          retention-days: 30
-
-      # 17. Upload ABI APKs
-      - name: Upload Release ABI APKs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: DataDate-Release-All-Architectures
-          path: |
-            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            build/app/outputs/flutter-apk/app-x86_64-release.apk
-          if-no-files-found: ignore
-          retention-days: 30
-
-      # 18. Collect reports
-      - name: Upload CI reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: DataDate-Build-Reports
-          path: build/reports/ci/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      # 19. Summary
-      - name: Build summary
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo "# DataDate Personnel - Android Build"
-            echo ""
-            echo "| Build | Result |"
-            echo "|---|---|"
-            echo "| Debug | ${{ steps.debug.outcome }} |"
-            echo "| Profile | ${{ steps.profile.outcome }} |"
-            echo "| Release Universal | ${{ steps.release_universal.outcome }} |"
-            echo "| Release Split ABI | ${{ steps.release_split.outcome }} |"
-            echo ""
-            echo "APK artifacts are available in the Actions artifacts section."
-          } >> "$GITHUB_STEP_SUMMARY"
