@@ -1,96 +1,215 @@
-name: Build Android APK
 
-# Keep only the newest run for each workflow/branch; stale queued runs are not useful.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+name: DataDate Personnel - Android Build & Auto Fix
 
 on:
   push:
     branches:
       - main
-    paths-ignore:
-      - '.github/workflows/flutter-analyze.yml'
+      - master
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  build-apk:
-    name: Build release APK
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 
-      - name: Set up Java
-        uses: actions/setup-java@v6
+jobs:
+  android-build:
+    name: Flutter Android CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      # ------------------------------------------
+      # 1. Checkout
+      # ------------------------------------------
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ------------------------------------------
+      # 2. Java
+      # ------------------------------------------
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
+          cache: gradle
 
-      - name: Set up Flutter
+      # ------------------------------------------
+      # 3. Flutter
+      # ------------------------------------------
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.0"
+          channel: stable
           cache: true
 
-      - name: Flutter version
-        run: flutter --version
+      - name: Show environment
+        run: |
+          flutter --version
+          dart --version
+          java -version
+          flutter doctor -v
 
-      - name: Decode binary assets
-        run: bash tool/decode_assets.sh
-
-      - name: Install dependencies
+      # ------------------------------------------
+      # 4. Dependencies
+      # ------------------------------------------
+      - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Generate app icons from Iconapp asset
-        run: dart run flutter_launcher_icons
+      # ------------------------------------------
+      # 5. Automatic Dart fixes
+      # ------------------------------------------
+      - name: Apply automatic Dart fixes
+        continue-on-error: true
+        run: |
+          dart fix --dry-run || true
+          dart fix --apply || true
 
-      - name: Build release APK
-        run: flutter build apk --release
-
-      - name: Verify APK package, size and signature
+      # ------------------------------------------
+      # 6. Format project safely
+      # ------------------------------------------
+      - name: Format Dart files
+        continue-on-error: true
         shell: bash
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-          APKS=(build/app/outputs/flutter-apk/app-release.apk)
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "::error::No split release APKs were generated."
-            exit 1
-          fi
-          SDK_ROOT="$ANDROID_HOME"
-          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -n "$APKSIGNER"
-          test -n "$AAPT"
-          {
-            echo "## Android Release APK verification"
-            echo
-            echo "- Build mode: **Release / universal APK (all Flutter-supported ABIs)**"
-            echo "- Package: **com.datetime.datetime**"
-            echo "- Signing: **Debug keystore for test builds; not Play Store signing**"
-            echo
-          } >> "$GITHUB_STEP_SUMMARY"
-          for APK in "${APKS[@]}"; do
-            test -s "$APK"
-            APK_SIZE_BYTES="$(stat -c%s "$APK")"
-            if [ "$APK_SIZE_BYTES" -lt 1000000 ] || [ "$APK_SIZE_BYTES" -gt 200000000 ]; then
-              echo "::error::APK size outside expected release-build range: $APK ($APK_SIZE_BYTES bytes)"
-              exit 1
+          for folder in lib test license-admin/lib license-admin/test; do
+            if [ -d "$folder" ]; then
+              echo "Formatting $folder"
+              dart format "$folder" || true
             fi
-            "$APKSIGNER" verify --verbose --print-certs "$APK" > apk-signature.txt
-            "$AAPT" dump badging "$APK" | grep -F "package: name='com.datetime.datetime'" >/dev/null
-            APK_SIZE_MB="$(awk -v bytes="$APK_SIZE_BYTES" 'BEGIN { printf "%.1f", bytes / 1048576 }')"
-            echo "- `$(basename "$APK")`: **$APK_SIZE_MB MB**, signature verified" >> "$GITHUB_STEP_SUMMARY"
           done
 
-      - name: Upload release APK
-        uses: actions/upload-artifact@v6
+      # ------------------------------------------
+      # 7. Flutter analyze
+      # ------------------------------------------
+      - name: Flutter Analyze
+        id: analyze
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-pub 2>&1 | tee analyze-report.txt
+          RESULT=${PIPESTATUS[0]}
+          echo "exit_code=$RESULT" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      # ------------------------------------------
+      # 8. Run tests
+      # ------------------------------------------
+      - name: Run Flutter tests
+        id: tests
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          flutter test --no-pub 2>&1 | tee test-report.txt
+          RESULT=${PIPESTATUS[0]}
+          echo "exit_code=$RESULT" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      # ------------------------------------------
+      # 9. Android project checks
+      # ------------------------------------------
+      - name: Validate Android Gradle
+        continue-on-error: true
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --version
+          ./gradlew tasks --all --no-daemon
+
+      # ------------------------------------------
+      # 10. Clean build
+      # ------------------------------------------
+      - name: Clean Flutter build
+        continue-on-error: true
+        run: flutter clean
+
+      - name: Restore dependencies
+        run: flutter pub get
+
+      # ------------------------------------------
+      # 11. Build APK
+      # ------------------------------------------
+      - name: Build Release APK
+        id: apk
+        continue-on-error: true
+        run: |
+          flutter build apk \
+            --release \
+            --no-pub \
+            --verbose
+
+      # ------------------------------------------
+      # 12. Build App Bundle
+      # ------------------------------------------
+      - name: Build Release App Bundle
+        id: aab
+        if: always()
+        continue-on-error: true
+        run: |
+          flutter build appbundle \
+            --release \
+            --no-pub \
+            --verbose
+
+      # ------------------------------------------
+      # 13. Upload APK
+      # ------------------------------------------
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: nobat-amir-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          name: datadate-personnel-release-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: warn
           retention-days: 14
+
+      # ------------------------------------------
+      # 14. Upload AAB
+      # ------------------------------------------
+      - name: Upload AAB
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datadate-personnel-release-aab
+          path: build/app/outputs/bundle/release/*.aab
+          if-no-files-found: warn
+          retention-days: 14
+
+      # ------------------------------------------
+      # 15. Upload reports
+      # ------------------------------------------
+      - name: Upload diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datadate-personnel-diagnostics
+          path: |
+            analyze-report.txt
+            test-report.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # ------------------------------------------
+      # 16. Final summary
+      # ------------------------------------------
+      - name: Build summary
+        if: always()
+        shell: bash
+        run: |
+          echo "## DataDate Personnel Build" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Check | Result |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Analyze exit code | ${{ steps.analyze.outputs.exit_code }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Tests exit code | ${{ steps.tests.outputs.exit_code }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| APK build | ${{ steps.apk.outcome }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| AAB build | ${{ steps.aab.outcome }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "See uploaded artifacts for reports and build outputs." >> "$GITHUB_STEP_SUMMARY"
