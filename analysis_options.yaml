@@ -9,6 +9,10 @@
 # packages, and plugins designed to encourage good coding practices.
 analyzer:
   exclude:
+    # license-admin is a separate Flutter package (own pubspec/analysis_options);
+    # analyzing it as part of this package makes package:license_admin imports
+    # unresolved and its symbols (License, LicStatus, ...) appear undefined.
+    - license-admin/**
     - build/**
     - android/**
     - ios/**

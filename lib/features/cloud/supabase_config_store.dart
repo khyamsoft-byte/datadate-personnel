@@ -133,8 +133,9 @@ class SupabaseConfigStore extends ChangeNotifier {
   static String? validateAnonKey(String value) {
     final v = value.trim();
     if (v.isEmpty) return 'کلید عمومی (anon / publishable) را وارد کنید.';
-    if (v.length < 20)
+    if (v.length < 20) {
       return 'کلید واردشده خیلی کوتاه است؛ کلید کامل را کپی کنید.';
+    }
     if (v.contains('service_role') || v.startsWith('sb_secret_')) {
       return 'این کلید محرمانه سرور است! فقط کلید عمومی anon/publishable را وارد کنید.';
     }

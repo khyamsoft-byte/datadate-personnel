@@ -11,12 +11,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:datetime/app/theme/app_palette.dart';
 import 'package:datetime/app/theme/app_theme.dart';
 import 'package:datetime/data/local/app_database.dart';
+import 'package:datetime/data/repositories/settings_repository.dart';
 import 'package:datetime/data/models/employee.dart';
 import 'package:datetime/features/business/business_provider.dart';
 import 'package:datetime/features/business/leave_page.dart';
 import 'package:datetime/features/business/widgets.dart';
 import 'package:datetime/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:datetime/features/dashboard/presentation/providers/dashboard_provider.dart';
+import 'package:datetime/features/settings/presentation/providers/settings_provider.dart';
 
 void main() {
   testWidgets('capture black glass leave and dashboard', (tester) async {
@@ -47,6 +49,7 @@ void main() {
     );
     final business = BusinessSuiteProvider()..loaded = true;
     final dashboard = DashboardProvider(business, db);
+    final settings = SettingsProvider(LocalSettingsRepository(db), db);
     addTearDown(dashboard.dispose);
 
     final key = GlobalKey();
@@ -55,6 +58,7 @@ void main() {
         ChangeNotifierProvider<AppDatabase>.value(value: db),
         ChangeNotifierProvider<BusinessSuiteProvider>.value(value: business),
         ChangeNotifierProvider<DashboardProvider>.value(value: dashboard),
+        ChangeNotifierProvider<SettingsProvider>.value(value: settings),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -66,14 +70,17 @@ void main() {
       ),
     );
 
-    Future<void> capture(String name) async {
+    Future<void> capture(String name, {bool clearCircle = true}) async {
       await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 600)),
       );
       await tester.pump(const Duration(milliseconds: 700));
       expect(find.byType(BlackGlassContainer), findsWidgets);
-      expect(find.byType(ClearGlassCircle), findsWidgets);
+      // ClearGlassCircle فقط در هیروی مرخصی است، نه داشبورد.
+      if (clearCircle) {
+        expect(find.byType(ClearGlassCircle), findsWidgets);
+      }
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
@@ -100,6 +107,6 @@ void main() {
     await capture('41-leave-black-glass-mobile');
 
     await tester.pumpWidget(app(const DashboardPage()));
-    await capture('42-dashboard-black-glass-mobile');
+    await capture('42-dashboard-black-glass-mobile', clearCircle: false);
   });
 }

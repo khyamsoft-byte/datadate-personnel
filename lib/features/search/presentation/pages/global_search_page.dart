@@ -120,9 +120,9 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           _results = const [];
           _loading = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('جست‌وجو انجام نشد: $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('جست‌وجو انجام نشد: $error')));
       }
     });
   }
@@ -167,8 +167,9 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     }
   }
 
-  List<GlobalSearchResult> get _visibleResults =>
-      _filter == null ? _results : _results.where((item) => item.type == _filter).toList();
+  List<GlobalSearchResult> get _visibleResults => _filter == null
+      ? _results
+      : _results.where((item) => item.type == _filter).toList();
 
   Map<GlobalSearchType, List<GlobalSearchResult>> get _resultGroups {
     final groups = <GlobalSearchType, List<GlobalSearchResult>>{};
@@ -193,6 +194,19 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DatadateGlassSearchBar(
+            trailing: hasQuery
+                ? IconButton(
+                    tooltip: 'پاک‌کردن عبارت',
+                    onPressed: () {
+                      _controller.clear();
+                      _onQueryChanged('');
+                    },
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedCancel01,
+                      size: 19,
+                    ),
+                  )
+                : null,
             child: TextField(
               controller: _controller,
               focusNode: _focusNode,
@@ -212,19 +226,6 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                 isDense: true,
               ),
             ),
-            trailing: hasQuery
-                ? IconButton(
-                    tooltip: 'پاک‌کردن عبارت',
-                    onPressed: () {
-                      _controller.clear();
-                      _onQueryChanged('');
-                    },
-                    icon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedCancel01,
-                      size: 19,
-                    ),
-                  )
-                : null,
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -257,50 +258,65 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator.adaptive())
                 : !hasQuery
-                    ? _buildSuggestions(pal)
-                    : _visibleResults.isEmpty
-                        ? _buildEmptyState(pal)
-                        : ListView(
-                            padding: const EdgeInsets.only(bottom: 28),
+                ? _buildSuggestions(pal)
+                : _visibleResults.isEmpty
+                ? _buildEmptyState(pal)
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 28),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(
+                          '${_visibleResults.length} نتیجه پیدا شد',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: pal.textMuted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      for (final entry in _resultGroups.entries) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8, bottom: 8),
+                          child: Row(
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Text(
-                                  '${_visibleResults.length} نتیجه پیدا شد',
-                                  style: TextStyle(fontSize: 12, color: pal.textMuted, fontWeight: FontWeight.w600),
+                              HugeIcon(
+                                icon: _iconFor(entry.key),
+                                size: 17,
+                                color: pal.primaryBright,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                entry.key.pluralLabel,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: pal.textPrimary,
                                 ),
                               ),
-                              for (final entry in _resultGroups.entries) ...[
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8, bottom: 8),
-                                  child: Row(
-                                    children: [
-                                      HugeIcon(icon: _iconFor(entry.key), size: 17, color: pal.primaryBright),
-                                      const SizedBox(width: 7),
-                                      Text(
-                                        entry.key.pluralLabel,
-                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: pal.textPrimary),
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Text(
-                                        '${entry.value.length}',
-                                        style: TextStyle(fontSize: 11, color: pal.textMuted),
-                                      ),
-                                    ],
-                                  ),
+                              const SizedBox(width: 7),
+                              Text(
+                                '${entry.value.length}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: pal.textMuted,
                                 ),
-                                for (final result in entry.value)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: _ResultTile(
-                                      result: result,
-                                      icon: _iconFor(result.type),
-                                      onTap: () => _openResult(result),
-                                    ),
-                                  ),
-                              ],
+                              ),
                             ],
                           ),
+                        ),
+                        for (final result in entry.value)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _ResultTile(
+                              result: result,
+                              icon: _iconFor(result.type),
+                              onTap: () => _openResult(result),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
           ),
         ],
       ),
@@ -314,14 +330,28 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         if (_recent.isNotEmpty) ...[
           Row(
             children: [
-              HugeIcon(icon: HugeIcons.strokeRoundedClock01, size: 18, color: pal.textMuted),
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedClock01,
+                size: 18,
+                color: pal.textMuted,
+              ),
               const SizedBox(width: 7),
               Expanded(
-                child: Text('جست‌وجوهای اخیر', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: pal.textPrimary)),
+                child: Text(
+                  'جست‌وجوهای اخیر',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: pal.textPrimary,
+                  ),
+                ),
               ),
               TextButton.icon(
                 onPressed: _clearHistory,
-                icon: const HugeIcon(icon: HugeIcons.strokeRoundedDelete02, size: 16),
+                icon: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedDelete02,
+                  size: 16,
+                ),
                 label: const Text('پاک‌کردن تاریخچه'),
               ),
             ],
@@ -332,7 +362,10 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             children: [
               for (final item in _recent)
                 ActionChip(
-                  avatar: const HugeIcon(icon: HugeIcons.strokeRoundedClock01, size: 15),
+                  avatar: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedClock01,
+                    size: 15,
+                  ),
                   label: Text(item),
                   onPressed: () => _useQuery(item),
                 ),
@@ -340,7 +373,14 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           ),
           const SizedBox(height: 24),
         ],
-        Text('پیشنهادهای جست‌وجو', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: pal.textPrimary)),
+        Text(
+          'پیشنهادهای جست‌وجو',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: pal.textPrimary,
+          ),
+        ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -348,7 +388,10 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           children: [
             for (final item in const ['سارا', 'ژلیش', 'OT-', '0912', 'اجاره'])
               ActionChip(
-                avatar: const HugeIcon(icon: HugeIcons.strokeRoundedChartLineData01, size: 15),
+                avatar: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedChartLineData01,
+                  size: 15,
+                ),
                 label: Text(item),
                 onPressed: () => _useQuery(item),
               ),
@@ -358,7 +401,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         Center(
           child: Column(
             children: [
-              HugeIcon(icon: HugeIcons.strokeRoundedSearch01, size: 54, color: pal.textMuted.withValues(alpha: 0.65)),
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedSearch01,
+                size: 54,
+                color: pal.textMuted.withValues(alpha: 0.65),
+              ),
               const SizedBox(height: 8),
               Text(
                 'برای شروع، نام یا شماره‌ای وارد کنید',
@@ -378,9 +425,20 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            HugeIcon(icon: HugeIcons.strokeRoundedSearch01, size: 58, color: pal.textMuted),
+            HugeIcon(
+              icon: HugeIcons.strokeRoundedSearch01,
+              size: 58,
+              color: pal.textMuted,
+            ),
             const SizedBox(height: 12),
-            Text('نتیجه‌ای پیدا نشد', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.textPrimary)),
+            Text(
+              'نتیجه‌ای پیدا نشد',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: pal.textPrimary,
+              ),
+            ),
             const SizedBox(height: 6),
             Text(
               'عبارت را کوتاه‌تر کنید یا فیلتر نوع اطلاعات را تغییر دهید.',
@@ -399,19 +457,23 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   }
 
   List<List<dynamic>> _iconFor(GlobalSearchType type) => switch (type) {
-        GlobalSearchType.customer => HugeIcons.strokeRoundedUserGroup,
-        GlobalSearchType.employee => HugeIcons.strokeRoundedIdentification,
-        GlobalSearchType.service => HugeIcons.strokeRoundedScissor,
-        GlobalSearchType.category => HugeIcons.strokeRoundedLayer,
-        GlobalSearchType.appointment => HugeIcons.strokeRoundedCalendarCheckIn01,
-        GlobalSearchType.transaction => HugeIcons.strokeRoundedWallet01,
-        GlobalSearchType.document => HugeIcons.strokeRoundedFile01,
-        GlobalSearchType.activity => HugeIcons.strokeRoundedClock01,
-      };
+    GlobalSearchType.customer => HugeIcons.strokeRoundedUserGroup,
+    GlobalSearchType.employee => HugeIcons.strokeRoundedIdentification,
+    GlobalSearchType.service => HugeIcons.strokeRoundedScissor,
+    GlobalSearchType.category => HugeIcons.strokeRoundedLayer,
+    GlobalSearchType.appointment => HugeIcons.strokeRoundedCalendarCheckIn01,
+    GlobalSearchType.transaction => HugeIcons.strokeRoundedWallet01,
+    GlobalSearchType.document => HugeIcons.strokeRoundedFile01,
+    GlobalSearchType.activity => HugeIcons.strokeRoundedClock01,
+  };
 }
 
 class _ResultTile extends StatelessWidget {
-  const _ResultTile({required this.result, required this.icon, required this.onTap});
+  const _ResultTile({
+    required this.result,
+    required this.icon,
+    required this.onTap,
+  });
 
   final GlobalSearchResult result;
   final List<List<dynamic>> icon;
@@ -441,30 +503,52 @@ class _ResultTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(result.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: pal.textPrimary)),
+                  Text(
+                    result.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: pal.textPrimary,
+                    ),
+                  ),
                   if (result.subtitle.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(result.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, color: pal.textSecondary)),
+                    Text(
+                      result.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: pal.textSecondary,
+                      ),
+                    ),
                   ],
                   if (result.details.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(result.details, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10, color: pal.textMuted)),
+                    Text(
+                      result.details,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, color: pal.textMuted),
+                    ),
                   ],
                 ],
               ),
             ),
             const SizedBox(width: 6),
-            HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, color: pal.textMuted, size: 20),
+            HugeIcon(
+              icon: HugeIcons.strokeRoundedArrowLeft01,
+              color: pal.textMuted,
+              size: 20,
+            ),
           ],
         ),
       ),
     );
   }
 }
-
 
 class GlobalSearchResultDetailsPage extends StatelessWidget {
   const GlobalSearchResultDetailsPage({super.key, required this.result});
@@ -481,7 +565,9 @@ class GlobalSearchResultDetailsPage extends StatelessWidget {
         subtitle: 'مجوز مشاهده این نتیجه تغییر کرده است',
         icon: HugeIcons.strokeRoundedLock,
         showGlobalSearch: false,
-        child: const Center(child: Text('این نتیجه دیگر برای حساب فعال قابل مشاهده نیست.')),
+        child: const Center(
+          child: Text('این نتیجه دیگر برای حساب فعال قابل مشاهده نیست.'),
+        ),
       );
     }
     return PageScaffold(
@@ -494,21 +580,44 @@ class GlobalSearchResultDetailsPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(result.title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.textPrimary)),
+            Text(
+              result.title,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: pal.textPrimary,
+              ),
+            ),
             if (result.subtitle.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(result.subtitle, style: TextStyle(fontSize: 12, color: pal.textSecondary)),
+              Text(
+                result.subtitle,
+                style: TextStyle(fontSize: 12, color: pal.textSecondary),
+              ),
             ],
             if (result.details.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text(result.details, style: TextStyle(fontSize: 12, height: 1.8, color: pal.textPrimary)),
+              Text(
+                result.details,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.8,
+                  color: pal.textPrimary,
+                ),
+              ),
             ],
             const SizedBox(height: 16),
-            Text('شناسه: ${result.id}', textDirection: TextDirection.ltr,
-              style: TextStyle(fontSize: 10, color: pal.textMuted)),
+            Text(
+              'شناسه: ${result.id}',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 10, color: pal.textMuted),
+            ),
             if (result.date != null) ...[
               const SizedBox(height: 6),
-              Text('تاریخ: ${result.date}', style: TextStyle(fontSize: 10, color: pal.textMuted)),
+              Text(
+                'تاریخ: ${result.date}',
+                style: TextStyle(fontSize: 10, color: pal.textMuted),
+              ),
             ],
             const SizedBox(height: 18),
             OutlinedButton.icon(

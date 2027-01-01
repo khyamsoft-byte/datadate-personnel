@@ -92,12 +92,13 @@ class _InventoryPageState extends State<InventoryPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.autoAdd != null)
+    if (widget.autoAdd != null) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => widget.autoAdd == 'movement'
             ? _pickProductForMovement(context.read<BusinessSuiteProvider>())
             : _productForm(),
       );
+    }
   }
 
   @override

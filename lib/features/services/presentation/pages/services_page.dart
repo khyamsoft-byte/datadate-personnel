@@ -405,8 +405,9 @@ class ServicesPage extends StatelessWidget {
                           }
                         }
                       } catch (error) {
-                        if (context.mounted)
+                        if (context.mounted) {
                           AppToast.show(context, '$error', success: false);
+                        }
                       }
                     },
               child: const Text('حذف'),
@@ -538,7 +539,7 @@ class ServiceCard extends StatelessWidget {
                         ),
                         _MetaItem(
                           icon: HugeIcons.strokeRoundedCalendarCheckIn01,
-                          label: FaNum.ofInt(bookingCount) + ' نوبت',
+                          label: '${FaNum.ofInt(bookingCount)} نوبت',
                           color: pal.textSecondary,
                         ),
                         _MetaItem(

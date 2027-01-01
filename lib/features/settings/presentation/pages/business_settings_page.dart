@@ -40,15 +40,38 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
   bool _saving = false;
   Object? _lastPrefilledSettings;
 
-  static const _provinces = ['انتخاب نشده', 'تهران', 'البرز', 'اصفهان', 'فارس', 'خراسان رضوی', 'آذربایجان شرقی', 'گیلان', 'یزد'];
-  static const _cities = ['انتخاب نشده', 'تهران', 'کرج', 'اصفهان', 'شیراز', 'مشهد', 'تبریز', 'رشت', 'یزد'];
+  static const _provinces = [
+    'انتخاب نشده',
+    'تهران',
+    'البرز',
+    'اصفهان',
+    'فارس',
+    'خراسان رضوی',
+    'آذربایجان شرقی',
+    'گیلان',
+    'یزد',
+  ];
+  static const _cities = [
+    'انتخاب نشده',
+    'تهران',
+    'کرج',
+    'اصفهان',
+    'شیراز',
+    'مشهد',
+    'تبریز',
+    'رشت',
+    'یزد',
+  ];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final provider = context.watch<BusinessSettingsProvider>();
-    if (provider.loading || provider.settings == null ||
-        identical(_lastPrefilledSettings, provider.settings)) return;
+    if (provider.loading ||
+        provider.settings == null ||
+        identical(_lastPrefilledSettings, provider.settings)) {
+      return;
+    }
     _lastPrefilledSettings = provider.settings;
     final settings = provider.settings!;
     _name.text = settings.name;
@@ -71,8 +94,19 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
   @override
   void dispose() {
     for (final controller in [
-      _name, _slogan, _description, _phone, _mobile, _email,
-      _address, _postal, _instagram, _telegram, _whatsapp, _website, _slug,
+      _name,
+      _slogan,
+      _description,
+      _phone,
+      _mobile,
+      _email,
+      _address,
+      _postal,
+      _instagram,
+      _telegram,
+      _whatsapp,
+      _website,
+      _slug,
     ]) {
       controller.dispose();
     }
@@ -84,7 +118,10 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
     final provider = context.read<BusinessSettingsProvider>();
     final current = provider.settings;
     if (current == null) {
-      AppToast.show(context, provider.loadError ?? 'تنظیمات واقعی مجموعه بارگذاری نشده است.');
+      AppToast.show(
+        context,
+        provider.loadError ?? 'تنظیمات واقعی مجموعه بارگذاری نشده است.',
+      );
       return;
     }
     setState(() => _saving = true);
@@ -106,12 +143,18 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
           whatsapp: _whatsapp.text.trim(),
           website: _website.text.trim(),
           publicSlug: _slug.text.trim(),
-          logoText: _name.text.trim().isEmpty ? '' : _name.text.trim().substring(0, 2),
+          logoText: _name.text.trim().isEmpty
+              ? ''
+              : _name.text.trim().substring(0, 2),
         ),
       );
-      if (mounted) AppToast.show(context, 'اطلاعات مجموعه در Supabase ذخیره شد');
+      if (mounted) {
+        AppToast.show(context, 'اطلاعات مجموعه در Supabase ذخیره شد');
+      }
     } catch (error) {
-      if (mounted) AppToast.show(context, 'ذخیره اطلاعات مجموعه ناموفق بود: $error');
+      if (mounted) {
+        AppToast.show(context, 'ذخیره اطلاعات مجموعه ناموفق بود: $error');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -166,8 +209,17 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
-                          _name.text.isEmpty ? 'DT' : _name.text.substring(0, _name.text.length > 1 ? 2 : 1),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                          _name.text.isEmpty
+                              ? 'DT'
+                              : _name.text.substring(
+                                  0,
+                                  _name.text.length > 1 ? 2 : 1,
+                                ),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -177,16 +229,32 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                           children: [
                             Text(
                               'لوگوی مجموعه',
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.textPrimary),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: pal.textPrimary,
+                              ),
                             ),
                             Text(
                               'در این فاز حروف اول نام به‌عنوان لوگو نمایش داده می‌شود (آماده Supabase Storage).',
-                              style: TextStyle(fontSize: 10, color: pal.textMuted, height: 1.6),
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: pal.textMuted,
+                                height: 1.6,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      SoftButton(label: 'تغییر', icon: HugeIcons.strokeRoundedUpload01, dense: true, onTap: () => AppToast.show(context, 'بارگذاری تصویر در فاز بعدی')),
+                      SoftButton(
+                        label: 'تغییر',
+                        icon: HugeIcons.strokeRoundedUpload01,
+                        dense: true,
+                        onTap: () => AppToast.show(
+                          context,
+                          'بارگذاری تصویر در فاز بعدی',
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -194,13 +262,22 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                     controller: _name,
                     label: 'نام مجموعه',
                     icon: HugeIcons.strokeRoundedStore01,
-                    validator: (v) => Validators.required(v, label: 'نام مجموعه'),
+                    validator: (v) =>
+                        Validators.required(v, label: 'نام مجموعه'),
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(controller: _slogan, label: 'شعار', icon: HugeIcons.strokeRoundedHome01),
+                  AppTextField(
+                    controller: _slogan,
+                    label: 'شعار',
+                    icon: HugeIcons.strokeRoundedHome01,
+                  ),
                   const SizedBox(height: 12),
-                  AppTextField(controller: _description, label: 'توضیحات', maxLines: 3),
+                  AppTextField(
+                    controller: _description,
+                    label: 'توضیحات',
+                    maxLines: 3,
+                  ),
                 ],
               ),
             ),
@@ -219,7 +296,8 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                           label: 'تلفن ثابت',
                           icon: HugeIcons.strokeRoundedCall02,
                           numericFa: true,
-                          validator: (v) => Validators.required(v, label: 'تلفن'),
+                          validator: (v) =>
+                              Validators.required(v, label: 'تلفن'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -235,23 +313,32 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(controller: _email, label: 'ایمیل', icon: HugeIcons.strokeRoundedMail01),
+                  AppTextField(
+                    controller: _email,
+                    label: 'ایمیل',
+                    icon: HugeIcons.strokeRoundedMail01,
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
                         child: AppDropdown<String>(
                           label: 'استان',
-                          items: _provinces.contains(_province) ? _provinces : [..._provinces, _province],
+                          items: _provinces.contains(_province)
+                              ? _provinces
+                              : [..._provinces, _province],
                           value: _province,
-                          onChanged: (v) => setState(() => _province = v ?? _province),
+                          onChanged: (v) =>
+                              setState(() => _province = v ?? _province),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: AppDropdown<String>(
                           label: 'شهر',
-                          items: _cities.contains(_city) ? _cities : [..._cities, _city],
+                          items: _cities.contains(_city)
+                              ? _cities
+                              : [..._cities, _city],
                           value: _city,
                           onChanged: (v) => setState(() => _city = v ?? _city),
                         ),
@@ -259,7 +346,12 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(controller: _address, label: 'نشانی', icon: HugeIcons.strokeRoundedLocation01, maxLines: 2),
+                  AppTextField(
+                    controller: _address,
+                    label: 'نشانی',
+                    icon: HugeIcons.strokeRoundedLocation01,
+                    maxLines: 2,
+                  ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: _postal,
@@ -277,13 +369,29 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                 children: [
                   const SectionHeader(title: 'شبکه‌های اجتماعی و لینک عمومی'),
                   const SizedBox(height: 14),
-                  AppTextField(controller: _instagram, label: 'اینستاگرام', icon: HugeIcons.strokeRoundedHome01),
+                  AppTextField(
+                    controller: _instagram,
+                    label: 'اینستاگرام',
+                    icon: HugeIcons.strokeRoundedHome01,
+                  ),
                   const SizedBox(height: 12),
-                  AppTextField(controller: _telegram, label: 'تلگرام', icon: HugeIcons.strokeRoundedHome01),
+                  AppTextField(
+                    controller: _telegram,
+                    label: 'تلگرام',
+                    icon: HugeIcons.strokeRoundedHome01,
+                  ),
                   const SizedBox(height: 12),
-                  AppTextField(controller: _whatsapp, label: 'واتس‌اپ', icon: HugeIcons.strokeRoundedHome01),
+                  AppTextField(
+                    controller: _whatsapp,
+                    label: 'واتس‌اپ',
+                    icon: HugeIcons.strokeRoundedHome01,
+                  ),
                   const SizedBox(height: 12),
-                  AppTextField(controller: _website, label: 'وب‌سایت', icon: HugeIcons.strokeRoundedHome01),
+                  AppTextField(
+                    controller: _website,
+                    label: 'وب‌سایت',
+                    icon: HugeIcons.strokeRoundedHome01,
+                  ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: _slug,
@@ -295,7 +403,12 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
               ),
             ),
             const SizedBox(height: 14),
-            SolidButton(label: 'ذخیره تغییرات', icon: HugeIcons.strokeRoundedFloppyDisk, loading: _saving, onPressed: _saving || provider.settings == null ? null : _save),
+            SolidButton(
+              label: 'ذخیره تغییرات',
+              icon: HugeIcons.strokeRoundedFloppyDisk,
+              loading: _saving,
+              onPressed: _saving || provider.settings == null ? null : _save,
+            ),
           ],
         ),
       ),

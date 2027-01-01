@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -1220,10 +1219,11 @@ class BusinessSuiteProvider extends ChangeNotifier {
         : const <String, dynamic>{};
     plan = SubscriptionPlan.fromKey(sub['plan'] as String?);
     trialStartedAt = DateTime.tryParse(sub['trialStartedAt'] as String? ?? '');
-    if (sub['annualLicense'] is Map)
+    if (sub['annualLicense'] is Map) {
       annualLicense = AnnualLicense.fromJson(
         Map<String, dynamic>.from(sub['annualLicense'] as Map),
       );
+    }
     if (data['businessProfile'] is Map) {
       profile = BusinessProfile.fromJson(
         Map<String, dynamic>.from(data['businessProfile'] as Map),

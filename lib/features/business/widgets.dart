@@ -869,8 +869,9 @@ class EmptyStateSvg extends StatelessWidget {
 ImageProvider? bizImageProvider(String? source) {
   if (source == null || source.trim().isEmpty) return null;
   final s = source.trim();
-  if (s.startsWith('http://') || s.startsWith('https://'))
+  if (s.startsWith('http://') || s.startsWith('https://')) {
     return NetworkImage(s);
+  }
   final bytes = bizImageBytes(s);
   return bytes == null ? null : MemoryImage(bytes);
 }

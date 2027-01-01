@@ -211,6 +211,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('سلام'), findsWidgets);
+    // بخش پرسنل حاضر زیر شاخص‌ها و قیمت‌های بازار است؛ با اسکرول ساخته می‌شود.
+    await tester.scrollUntilVisible(
+      find.text('پرسنل حاضر امروز'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('پرسنل حاضر امروز'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('dashboard-presence-empty')),

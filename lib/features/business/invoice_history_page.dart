@@ -73,8 +73,9 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> {
     final visible =
         provider.invoices.where((inv) {
           if (_status != null && inv.effectiveStatus != _status) return false;
-          if (_customerId != null && inv.customerId != _customerId)
+          if (_customerId != null && inv.customerId != _customerId) {
             return false;
+          }
           if (_staffId != null && inv.staffId != _staffId) return false;
           if (_from != null && inv.issuedAt.isBefore(_from!)) return false;
           if (_to != null && !inv.issuedAt.isBefore(_to!)) return false;

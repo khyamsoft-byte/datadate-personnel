@@ -17,7 +17,6 @@ import 'package:datetime/features/business/business_provider.dart';
 import 'package:datetime/core/widgets/glass_search_bar.dart';
 import 'package:datetime/features/business/checks_page.dart';
 import 'package:datetime/features/business/projects_page.dart';
-import 'package:datetime/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:datetime/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:datetime/features/settings/presentation/providers/settings_provider.dart';
 
@@ -26,7 +25,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.runAsync(() async {
       for (final entry in {
-        'Vazirmatn': ['assets/fonts/Vazirmatn-Regular.ttf', 'assets/fonts/Vazirmatn-Bold.ttf'],
+        'Vazirmatn': [
+          'assets/fonts/Vazirmatn-Regular.ttf',
+          'assets/fonts/Vazirmatn-Bold.ttf',
+        ],
         'Lalezar': ['assets/fonts/Lalezar-Regular.ttf'],
       }.entries) {
         final loader = FontLoader(entry.key);
@@ -49,36 +51,46 @@ void main() {
     final key = GlobalKey();
 
     Widget app(AppPalette pal, Widget home) => MultiProvider(
-          providers: [
-            ChangeNotifierProvider<AppDatabase>.value(value: db),
-            ChangeNotifierProvider<BusinessSuiteProvider>.value(value: business),
-            ChangeNotifierProvider<DashboardProvider>.value(value: dashboard),
-            ChangeNotifierProvider<SettingsProvider>.value(value: settings),
-          ],
-          child: MaterialApp.router(
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.build(pal),
-            routerConfig: GoRouter(routes: [
-              GoRoute(
-                path: '/',
-                builder: (context, state) => Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: RepaintBoundary(key: key, child: ColoredBox(color: pal.background, child: home)),
+      providers: [
+        ChangeNotifierProvider<AppDatabase>.value(value: db),
+        ChangeNotifierProvider<BusinessSuiteProvider>.value(value: business),
+        ChangeNotifierProvider<DashboardProvider>.value(value: dashboard),
+        ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+      ],
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.build(pal),
+        routerConfig: GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) => Directionality(
+                textDirection: TextDirection.rtl,
+                child: RepaintBoundary(
+                  key: key,
+                  child: ColoredBox(color: pal.background, child: home),
                 ),
               ),
-            ]),
-          ),
-        );
+            ),
+          ],
+        ),
+      ),
+    );
 
     Future<void> capture(String name) async {
       await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
       await tester.pump(const Duration(milliseconds: 700));
-      final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 2);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await File('ui-preview/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
+        await File(
+          'ui-preview/$name.png',
+        ).writeAsBytes(bytes!.buffer.asUint8List());
       });
     }
 

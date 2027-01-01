@@ -354,13 +354,13 @@ class _BackupPageState extends State<BackupPage> {
                                       keep: provider.backupRetentionCount,
                                     );
                                     await _refreshList();
-                                    if (pruned > 0 && mounted) {
+                                    if (pruned > 0 && context.mounted) {
                                       showBizSnack(
                                         context,
                                         '${FaNum.ofInt(pruned)} نسخهٔ قدیمی طبق سیاست نگهداری حذف شد.',
                                       );
                                     }
-                                    if (mounted) {
+                                    if (context.mounted) {
                                       showBizSnack(
                                         context,
                                         'پشتیبان در درایو ذخیره شد.',
@@ -520,7 +520,7 @@ class _BackupPageState extends State<BackupPage> {
                               : () => _run(() async {
                                   await _service.deleteBackup(file.id);
                                   await _refreshList();
-                                  if (mounted) {
+                                  if (context.mounted) {
                                     showBizSnack(context, 'پشتیبان حذف شد.');
                                   }
                                 }),

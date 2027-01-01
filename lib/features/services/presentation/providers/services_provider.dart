@@ -153,8 +153,9 @@ class ServicesProvider extends DbBoundProvider {
     return _items.where((s) {
       if (_activeOnly && !s.isActive) return false;
       if (_inactiveOnly && s.isActive) return false;
-      if (_categoryFilter != null && s.category != _categoryFilter)
+      if (_categoryFilter != null && s.category != _categoryFilter) {
         return false;
+      }
       if (_minimumPrice != null && s.price < _minimumPrice!) return false;
       if (_maximumPrice != null && s.price > _maximumPrice!) return false;
       if (q.isEmpty) return true;

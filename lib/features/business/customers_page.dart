@@ -366,10 +366,11 @@ class _CustomersPageState extends State<CustomersPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.autoAdd)
+    if (widget.autoAdd) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => showCustomerFormDialog(context),
       );
+    }
   }
 
   @override

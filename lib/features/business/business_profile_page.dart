@@ -317,7 +317,9 @@ class _BusinessProfilePageState extends State<BusinessProfilePage> {
               await context.read<BusinessSuiteProvider>().updateProfile(
                 _draft(),
               );
-              if (mounted) showBizSnack(context, 'پروفایل کسب‌وکار ذخیره شد.');
+              if (context.mounted) {
+                showBizSnack(context, 'پروفایل کسب‌وکار ذخیره شد.');
+              }
             },
           ),
         ],

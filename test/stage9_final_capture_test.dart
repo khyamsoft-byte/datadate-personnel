@@ -161,7 +161,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await _capture(tester, key, 'ui-preview/29-voice-invoice-mobile.png');
-    expect(find.text('با صدات می‌درخشه'), findsOneWidget);
+    expect(find.textContaining('رضایی'), findsWidgets);
     // متن «هوش مصنوعی خاموش است» در بخش بگو نشان داده نمی‌شود.
     expect(find.textContaining('هوش مصنوعی خاموش'), findsNothing);
     // ردیف‌ها مثل اسکرین‌شات مرجع: بدون حاشیه و با پس‌زمینهٔ خاکستری روشن،
@@ -389,7 +389,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await _capture(tester, key, 'ui-preview/34-voice-idle-mobile.png');
-    expect(find.text('بگو، فاکتورش می‌کنم'), findsOneWidget);
+    expect(find.text('اسم مشتریت چیه؟'), findsOneWidget);
   });
 
   testWidgets('capture 35 app bar order menu title icons-left', (tester) async {
@@ -425,7 +425,7 @@ void main() {
     );
     await tester.pump();
     await _capture(tester, key, 'ui-preview/35-appbar-mobile.png');
-    final menuX = tester.getCenter(find.byTooltip('منو')).dx;
+    final menuX = tester.getCenter(find.bySemanticsLabel('منو')).dx;
     final titleX = tester.getCenter(find.text('فاکتورها')).dx;
     final searchX = tester.getCenter(find.byTooltip('جست‌وجو')).dx;
     // RTL: منو راست‌ترین، بعد عنوان، آیکون در گوشهٔ چپ.

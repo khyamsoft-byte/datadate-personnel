@@ -260,8 +260,9 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                         direction: DismissDirection.horizontal,
                         confirmDismiss: (direction) async {
                           // در رابط راست‌به‌چپ، startToEnd یعنی کشیدن کارت به سمت چپ: تأیید.
-                          if (direction == DismissDirection.startToEnd)
+                          if (direction == DismissDirection.startToEnd) {
                             return true;
+                          }
                           final action = await showAppSheet<String>(
                             context,
                             title: 'اقدامات نوبت',
@@ -326,12 +327,13 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 }
                               }
                             } catch (error) {
-                              if (context.mounted)
+                              if (context.mounted) {
                                 AppToast.show(
                                   context,
                                   '$error',
                                   success: false,
                                 );
+                              }
                             }
                           } else if (action == 'move' && context.mounted) {
                             context.push(
@@ -369,8 +371,9 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                               }
                             }
                           } catch (error) {
-                            if (context.mounted)
+                            if (context.mounted) {
                               AppToast.show(context, '$error', success: false);
+                            }
                           }
                         },
                         background: Container(

@@ -150,14 +150,16 @@ void main() {
       await tester.pumpWidget(
         app(
           pal,
-          const AppShell(location: '/dashboard', child: DashboardPage()),
+          AppShell(
+            // کلید جدا برای هر تم تا اسکرول دور قبلی به این دور نرسد.
+            key: ValueKey('dashboard-$tag'),
+            location: '/dashboard',
+            child: const DashboardPage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 700));
-      expect(
-        find.byKey(const ValueKey('dashboard-greeting-card')),
-        findsOne,
-      );
+      expect(find.byKey(const ValueKey('dashboard-greeting-card')), findsOne);
       expect(find.byKey(const ValueKey('dashboard-lens-clock')), findsOne);
       expect(find.textContaining('سلام'), findsWidgets);
       expect(find.text('مجموعهٔ نمونه'), findsOne);
@@ -167,15 +169,18 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('dashboard-lime-tab'))).height,
         50,
       );
-      // کانتینر پرسنل درست زیر هیروست و بدون اسکرول در قاب اول دیده می‌شود.
-      expect(
+      await capture('66-dashboard-week-checks-$tag');
+      // کانتینر پرسنل زیر شاخص‌ها و قیمت‌های بازار است؛ با اسکرول ساخته می‌شود.
+      await tester.scrollUntilVisible(
         find.byKey(const ValueKey('dashboard-presence-card')),
-        findsOne,
+        300,
+        scrollable: find.byType(Scrollable).first,
       );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('dashboard-presence-card')), findsOne);
       expect(find.text('پرسنل حاضر امروز'), findsOne);
       expect(find.textContaining('امیر'), findsWidgets);
       expect(find.textContaining('مرخصی'), findsWidgets);
-      await capture('66-dashboard-week-checks-$tag');
       if (tag == 'light') {
         await capture('76-dashboard-presence-profiles');
       }

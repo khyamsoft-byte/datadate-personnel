@@ -590,9 +590,9 @@ class _TimeWheelSheetState extends State<_TimeWheelSheet> {
                 onPressed: () {
                   final value =
                       '${_hour.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
-                  if (widget.options.contains(value))
+                  if (widget.options.contains(value)) {
                     Navigator.pop(context, value);
-                  else {
+                  } else {
                     final nearest = widget.options.reduce((a, b) {
                       int distance(String x) =>
                           (int.parse(x.substring(0, 2)) * 60 +

@@ -21,20 +21,32 @@ class SupabaseServiceRepository implements ServiceRepository {
   static const _employees = 'employees';
   static const _appointments = 'appointments';
 
-  String _configId(String employeeId, String serviceId) => '$employeeId::$serviceId';
+  String _configId(String employeeId, String serviceId) =>
+      '$employeeId::$serviceId';
   String _categoryId(String name) => '$_categoryPrefix$name';
 
   @override
-  Future<List<Service>> fetchServices({bool onlyActive = false, String query = ''}) async {
+  Future<List<Service>> fetchServices({
+    bool onlyActive = false,
+    String query = '',
+  }) async {
     final normalizedQuery = query.trim().toLowerCase();
-    final rows = await _records.fetchRecords(businessId: businessId, entityType: _services);
+    final rows = await _records.fetchRecords(
+      businessId: businessId,
+      entityType: _services,
+    );
     return rows
-        .where((row) => !(row['id'] as String? ?? '').startsWith(_categoryPrefix))
+        .where(
+          (row) => !(row['id'] as String? ?? '').startsWith(_categoryPrefix),
+        )
         .map(Service.fromJson)
-        .where((service) => (!onlyActive || service.isActive) &&
-            (normalizedQuery.isEmpty ||
-                service.title.toLowerCase().contains(normalizedQuery) ||
-                service.category.toLowerCase().contains(normalizedQuery)))
+        .where(
+          (service) =>
+              (!onlyActive || service.isActive) &&
+              (normalizedQuery.isEmpty ||
+                  service.title.toLowerCase().contains(normalizedQuery) ||
+                  service.category.toLowerCase().contains(normalizedQuery)),
+        )
         .toList()
       ..sort((a, b) => a.order.compareTo(b.order));
   }
@@ -52,7 +64,9 @@ class SupabaseServiceRepository implements ServiceRepository {
   @override
   Future<void> create(Service service) async {
     final existing = await findById(service.id);
-    if (existing != null) throw StateError('شناسه خدمت در Supabase تکراری است.');
+    if (existing != null) {
+      throw StateError('شناسه خدمت در Supabase تکراری است.');
+    }
     await _records.upsertRecord(
       businessId: businessId,
       entityType: _services,
@@ -88,7 +102,9 @@ class SupabaseServiceRepository implements ServiceRepository {
       entityType: _appointments,
     );
     final hasHistory = appointments.any((row) {
-      final ids = (row['service_ids'] as List? ?? const []).map((value) => value.toString());
+      final ids = (row['service_ids'] as List? ?? const []).map(
+        (value) => value.toString(),
+      );
       return ids.contains(id);
     });
 
@@ -126,7 +142,9 @@ class SupabaseServiceRepository implements ServiceRepository {
       entityType: _services,
     );
     return rows
-        .where((row) => (row['id'] as String? ?? '').startsWith(_categoryPrefix))
+        .where(
+          (row) => (row['id'] as String? ?? '').startsWith(_categoryPrefix),
+        )
         .where((row) => row['is_active'] != false)
         .map((row) => (row['name'] as String? ?? '').trim())
         .where((name) => name.isNotEmpty)
@@ -143,7 +161,9 @@ class SupabaseServiceRepository implements ServiceRepository {
     final normalized = name.trim();
     if (normalized.isEmpty) throw ArgumentError('نام دسته‌بندی الزامی است.');
     final categories = await fetchServiceCategories();
-    if (categories.any((item) => item.toLowerCase() == normalized.toLowerCase())) {
+    if (categories.any(
+      (item) => item.toLowerCase() == normalized.toLowerCase(),
+    )) {
       if (categories.contains(normalized)) return;
       throw StateError('دسته‌بندی دیگری با همین نام وجود دارد.');
     }
@@ -151,7 +171,11 @@ class SupabaseServiceRepository implements ServiceRepository {
       businessId: businessId,
       entityType: _services,
       recordId: _categoryId(normalized),
-      payload: {'name': normalized, 'is_active': true, 'record_kind': 'service_category'},
+      payload: {
+        'name': normalized,
+        'is_active': true,
+        'record_kind': 'service_category',
+      },
     );
   }
 
@@ -160,7 +184,9 @@ class SupabaseServiceRepository implements ServiceRepository {
     if (normalized.isEmpty) throw ArgumentError('نام دسته‌بندی الزامی است.');
     final categories = await fetchServiceCategories();
     if (!categories.contains(oldName)) throw StateError('دسته‌بندی پیدا نشد.');
-    if (categories.any((item) => item.toLowerCase() == normalized.toLowerCase())) {
+    if (categories.any(
+      (item) => item.toLowerCase() == normalized.toLowerCase(),
+    )) {
       throw StateError('دسته‌بندی دیگری با همین نام وجود دارد.');
     }
     final services = await fetchServices();
@@ -172,19 +198,33 @@ class SupabaseServiceRepository implements ServiceRepository {
       businessId: businessId,
       entityType: _services,
       recordId: _categoryId(oldName),
-      payload: {'name': oldName, 'is_active': false, 'record_kind': 'service_category'},
+      payload: {
+        'name': oldName,
+        'is_active': false,
+        'record_kind': 'service_category',
+      },
     );
   }
 
-  Future<void> deleteServiceCategory(String name, {String? moveServicesTo}) async {
+  Future<void> deleteServiceCategory(
+    String name, {
+    String? moveServicesTo,
+  }) async {
     final categories = await fetchServiceCategories();
     if (!categories.contains(name)) return;
     final services = await fetchServices();
-    final dependents = services.where((service) => service.category == name).toList();
+    final dependents = services
+        .where((service) => service.category == name)
+        .toList();
     if (dependents.isNotEmpty) {
       final target = moveServicesTo?.trim();
-      if (target == null || target.isEmpty || target == name || !categories.contains(target)) {
-        throw StateError('این دسته‌بندی دارای خدمت وابسته است؛ ابتدا دسته‌بندی مقصد را مشخص کنید.');
+      if (target == null ||
+          target.isEmpty ||
+          target == name ||
+          !categories.contains(target)) {
+        throw StateError(
+          'این دسته‌بندی دارای خدمت وابسته است؛ ابتدا دسته‌بندی مقصد را مشخص کنید.',
+        );
       }
       for (final service in dependents) {
         await update(service.copyWith(category: target));
@@ -194,7 +234,11 @@ class SupabaseServiceRepository implements ServiceRepository {
       businessId: businessId,
       entityType: _services,
       recordId: _categoryId(name),
-      payload: {'name': name, 'is_active': false, 'record_kind': 'service_category'},
+      payload: {
+        'name': name,
+        'is_active': false,
+        'record_kind': 'service_category',
+      },
     );
   }
 
@@ -212,6 +256,7 @@ class SupabaseServiceRepository implements ServiceRepository {
   Future<void> deleteCategory(String name, {String? moveServicesTo}) =>
       deleteServiceCategory(name, moveServicesTo: moveServicesTo);
 
+  @override
   Future<List<EmployeeServiceConfig>> fetchEmployeeServiceConfigs() async {
     final rows = await _records.fetchRecords(
       businessId: businessId,
@@ -251,7 +296,10 @@ class SupabaseServiceRepository implements ServiceRepository {
     }
     for (final employeeId in assigned) {
       if (!existing.any((item) => item.employeeId == employeeId)) {
-        final config = EmployeeServiceConfig(employeeId: employeeId, serviceId: service.id);
+        final config = EmployeeServiceConfig(
+          employeeId: employeeId,
+          serviceId: service.id,
+        );
         await _records.upsertRecord(
           businessId: businessId,
           entityType: _employeeServices,
@@ -268,7 +316,9 @@ class SupabaseServiceRepository implements ServiceRepository {
     for (final row in employeeRows) {
       final employeeId = row['id'] as String?;
       if (employeeId == null) continue;
-      final ids = (row['service_ids'] as List? ?? const []).map((value) => value.toString()).toSet();
+      final ids = (row['service_ids'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toSet();
       if (assigned.contains(employeeId)) {
         ids.add(service.id);
       } else {

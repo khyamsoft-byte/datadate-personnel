@@ -47,14 +47,17 @@ class AppearanceSettingsPage extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(AppRadius.lg),
-                      onTapDown: (d) => settings.setPalette(palette.id,
-                          splashOrigin: d.globalPosition),
+                      onTapDown: (d) => settings.setPalette(
+                        palette.id,
+                        splashOrigin: d.globalPosition,
+                      ),
                       onTap: () async {
-                        if (context.mounted)
+                        if (context.mounted) {
                           AppToast.show(
                             context,
                             'تم «${palette.label}» ذخیره شد',
                           );
+                        }
                       },
                       child: AnimatedContainer(
                         duration: AppDurations.normal,

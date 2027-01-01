@@ -335,13 +335,9 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       roundingUnit: _roundingUnit,
       totalDiscountPercent: _discountIsPercent ? discountValue : 0,
       isCashSale: _isCashSale,
-      settlementDays: _dueAt == null
-          ? null
-          : _dueAt!
-                .difference(
-                  DateTime(_issuedAt.year, _issuedAt.month, _issuedAt.day),
-                )
-                .inDays,
+      settlementDays: _dueAt
+          ?.difference(DateTime(_issuedAt.year, _issuedAt.month, _issuedAt.day))
+          .inDays,
       createdAt: existing?.createdAt,
     );
   }
@@ -406,13 +402,14 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     _status = status;
     if (mounted) {
       setState(() {});
-      if (!silent)
+      if (!silent) {
         showBizSnack(
           context,
           draft
               ? 'پیش‌نویس فاکتور ${FaNum.convert(invoice.number)} ذخیره شد.'
               : 'فاکتور ${FaNum.convert(invoice.number)} ذخیره شد.',
         );
+      }
     }
     return invoice;
   }
@@ -1764,7 +1761,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                           child: OutlinedButton(
                             onPressed: () async {
                               final saved = await _save(draft: true);
-                              if (saved == null || !mounted) return;
+                              if (saved == null || !context.mounted) return;
                               if (context.canPop()) context.pop();
                             },
                             style: OutlinedButton.styleFrom(

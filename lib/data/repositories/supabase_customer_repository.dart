@@ -79,11 +79,11 @@ class SupabaseCustomerRepository implements CustomerRepository {
     final slash = String.fromCharCode(92);
     return value
         .replaceAll(slash, '$slash$slash')
-        .replaceAll('%', '${slash}%')
+        .replaceAll('%', '$slash%')
         .replaceAll('_', '${slash}_')
-        .replaceAll(',', '${slash},')
-        .replaceAll('(', '${slash}(')
-        .replaceAll(')', '${slash})');
+        .replaceAll(',', '$slash,')
+        .replaceAll('(', '$slash(')
+        .replaceAll(')', '$slash)');
   }
 
   dynamic _applySearch(dynamic query, String value) {
@@ -103,17 +103,22 @@ class SupabaseCustomerRepository implements CustomerRepository {
         .where((item) => item['status'] == 'completed')
         .toList(growable: false);
     final cancelled = appointments
-        .where((item) =>
-            item['status'] == 'cancelled' || item['status'] == 'rejected')
+        .where(
+          (item) =>
+              item['status'] == 'cancelled' || item['status'] == 'rejected',
+        )
         .length;
-    final noShow =
-        appointments.where((item) => item['status'] == 'no_show').length;
-    final visits = completed
-        .map((item) =>
-            DateTime.tryParse(item['starts_at']?.toString() ?? ''))
-        .whereType<DateTime>()
-        .toList()
-      ..sort();
+    final noShow = appointments
+        .where((item) => item['status'] == 'no_show')
+        .length;
+    final visits =
+        completed
+            .map(
+              (item) => DateTime.tryParse(item['starts_at']?.toString() ?? ''),
+            )
+            .whereType<DateTime>()
+            .toList()
+          ..sort();
 
     final spent = completed.fold<num>(
       0,
@@ -155,7 +160,10 @@ class SupabaseCustomerRepository implements CustomerRepository {
     for (final raw in rows) {
       final row = Map<String, dynamic>.from(raw);
       grouped
-          .putIfAbsent(row['customer_id'].toString(), () => <Map<String, dynamic>>[])
+          .putIfAbsent(
+            row['customer_id'].toString(),
+            () => <Map<String, dynamic>>[],
+          )
           .add(row);
     }
     return grouped;
@@ -212,13 +220,15 @@ class SupabaseCustomerRepository implements CustomerRepository {
     final ids = rows.map((row) => row['id'].toString()).toList();
     final appointments = await _appointmentsByCustomer(businessId, ids);
 
-    final customers = rows.map<Customer>((raw) {
-      final row = Map<String, dynamic>.from(raw);
-      return _mapCustomer(
-        row,
-        appointments: appointments[row['id'].toString()] ?? const [],
-      );
-    }).toList(growable: false);
+    final customers = rows
+        .map<Customer>((raw) {
+          final row = Map<String, dynamic>.from(raw);
+          return _mapCustomer(
+            row,
+            appointments: appointments[row['id'].toString()] ?? const [],
+          );
+        })
+        .toList(growable: false);
 
     return PageResult<Customer>(
       items: customers,
@@ -252,10 +262,12 @@ class SupabaseCustomerRepository implements CustomerRepository {
     );
 
     return rows
-        .map((row) => _mapCustomer(
-              row,
-              appointments: appointments[row['id'].toString()] ?? const [],
-            ))
+        .map(
+          (row) => _mapCustomer(
+            row,
+            appointments: appointments[row['id'].toString()] ?? const [],
+          ),
+        )
         .toList(growable: false);
   }
 
@@ -374,10 +386,10 @@ class SupabaseCustomerRepository implements CustomerRepository {
     final employeeRows = employeeIds.isEmpty
         ? <Map<String, dynamic>>[]
         : await client
-            .from('employees')
-            .select('id,full_name')
-            .eq('business_id', businessId)
-            .inFilter('id', employeeIds);
+              .from('employees')
+              .select('id,full_name')
+              .eq('business_id', businessId)
+              .inFilter('id', employeeIds);
 
     final serviceRows = await client
         .from('appointment_services')
@@ -401,46 +413,48 @@ class SupabaseCustomerRepository implements CustomerRepository {
           .add(row);
     }
 
-    return rows.map<Appointment>((raw) {
-      final row = Map<String, dynamic>.from(raw);
-      final id = row['id'].toString();
-      final start = DateTime.parse(row['starts_at'].toString()).toLocal();
-      final end = DateTime.parse(row['ends_at'].toString()).toLocal();
-      final services = servicesByAppointment[id] ?? const [];
-      final statusKey = switch (row['status']?.toString()) {
-        'no_show' => 'noShow',
-        'rejected' => 'rejected',
-        final value => value ?? 'pending',
-      };
+    return rows
+        .map<Appointment>((raw) {
+          final row = Map<String, dynamic>.from(raw);
+          final id = row['id'].toString();
+          final start = DateTime.parse(row['starts_at'].toString()).toLocal();
+          final end = DateTime.parse(row['ends_at'].toString()).toLocal();
+          final services = servicesByAppointment[id] ?? const [];
+          final statusKey = switch (row['status']?.toString()) {
+            'no_show' => 'noShow',
+            'rejected' => 'rejected',
+            final value => value ?? 'pending',
+          };
 
-      return Appointment(
-        id: id,
-        reference: row['reference']?.toString() ?? '',
-        customerId: customer.id,
-        customerName: customer.fullName,
-        customerPhone: customer.phone,
-        serviceIds: services
-            .map((service) => service['service_id'].toString())
-            .toList(growable: false),
-        serviceName: services
-            .map((service) => service['title_snapshot']?.toString() ?? '')
-            .where((name) => name.isNotEmpty)
-            .join('، '),
-        employeeId: row['employee_id'].toString(),
-        employeeName: employeeNames[row['employee_id'].toString()] ?? '',
-        startAt: start,
-        durationMinutes: end.difference(start).inMinutes,
-        status: AppointmentStatus.fromKey(statusKey),
-        note: row['note'] as String? ?? '',
-        price: row['price_toman'] as num? ?? 0,
-        createdAt: DateTime.tryParse(row['created_at']?.toString() ?? ''),
-        updatedAt: DateTime.tryParse(row['updated_at']?.toString() ?? ''),
-        rescheduleCount: (row['reschedule_count'] as num?)?.toInt() ?? 0,
-        cancelReason: row['cancel_reason'] as String?,
-        createdBy: row['created_by']?.toString() ?? '',
-        serviceSnapshots: services,
-      );
-    }).toList(growable: false);
+          return Appointment(
+            id: id,
+            reference: row['reference']?.toString() ?? '',
+            customerId: customer.id,
+            customerName: customer.fullName,
+            customerPhone: customer.phone,
+            serviceIds: services
+                .map((service) => service['service_id'].toString())
+                .toList(growable: false),
+            serviceName: services
+                .map((service) => service['title_snapshot']?.toString() ?? '')
+                .where((name) => name.isNotEmpty)
+                .join('، '),
+            employeeId: row['employee_id'].toString(),
+            employeeName: employeeNames[row['employee_id'].toString()] ?? '',
+            startAt: start,
+            durationMinutes: end.difference(start).inMinutes,
+            status: AppointmentStatus.fromKey(statusKey),
+            note: row['note'] as String? ?? '',
+            price: row['price_toman'] as num? ?? 0,
+            createdAt: DateTime.tryParse(row['created_at']?.toString() ?? ''),
+            updatedAt: DateTime.tryParse(row['updated_at']?.toString() ?? ''),
+            rescheduleCount: (row['reschedule_count'] as num?)?.toInt() ?? 0,
+            cancelReason: row['cancel_reason'] as String?,
+            createdBy: row['created_by']?.toString() ?? '',
+            serviceSnapshots: services,
+          );
+        })
+        .toList(growable: false);
   }
 }
 
@@ -455,8 +469,7 @@ class UnavailableCustomerRepository implements CustomerRepository {
     int page = 1,
     int pageSize = 8,
     String sortBy = 'createdAt',
-  }) async =>
-      _unavailable();
+  }) async => _unavailable();
 
   @override
   Future<List<Customer>> fetchAll({String query = ''}) async => _unavailable();
@@ -479,6 +492,5 @@ class UnavailableCustomerRepository implements CustomerRepository {
   @override
   Future<List<Appointment>> fetchAppointmentsForCustomer(
     Customer customer,
-  ) async =>
-      _unavailable();
+  ) async => _unavailable();
 }

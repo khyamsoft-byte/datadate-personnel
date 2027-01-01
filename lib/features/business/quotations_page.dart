@@ -40,12 +40,13 @@ class _QuotationsPageState extends State<QuotationsPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.autoAdd)
+    if (widget.autoAdd) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const QuotationFormPage())),
       );
+    }
   }
 
   String _query = '';
@@ -589,7 +590,9 @@ class _QuotationFormPageState extends State<QuotationFormPage> {
                   expand: true,
                   onPressed: () async {
                     final saved = await _save();
-                    if (saved != null && mounted) Navigator.of(context).pop();
+                    if (saved != null && context.mounted) {
+                      Navigator.of(context).pop();
+                    }
                   },
                 ),
               ),
